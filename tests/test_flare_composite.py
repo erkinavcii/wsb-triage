@@ -9,7 +9,7 @@ import pytest
 
 import flare_tools
 import pipeline
-from conftest import bare_job, wait_job, windows_only
+from conftest import ROOT, bare_job, wait_job, windows_only
 
 PY = sys.executable
 
@@ -88,6 +88,32 @@ def test_timeout_kills_the_child_process_too(tmp_path, monkeypatch):
     time.sleep(0.5)
     out = subprocess.run(["tasklist", "/FI", f"PID eq {child}", "/NH"], capture_output=True, text=True).stdout
     assert child not in out
+
+
+def _alive(pid) -> bool:
+    out = subprocess.run(["tasklist", "/FI", f"PID eq {pid}", "/NH"], capture_output=True, text=True).stdout
+    return str(pid) in out
+
+
+@windows_only
+def test_tools_die_when_safebox_dies(tmp_path):
+    """A tool (and the child it starts) must not outlive a SafeBox process that crashed mid-analysis."""
+    pid_file = tmp_path / "pids.txt"
+    tool = ("import os, subprocess, sys, time; c = subprocess.Popen([sys.executable, '-c', 'import time; time.sleep(120)']); "
+            f"open(r'{pid_file}', 'w').write(f'{{os.getpid()}} {{c.pid}}'); time.sleep(120)")
+    host = (f"import sys; sys.path.insert(0, r'{ROOT}'); import flare_tools; from pathlib import Path; "
+            f"flare_tools.FLARE_DIR = Path(r'{tmp_path}'); "
+            f"flare_tools._run_tool([sys.executable, '-c', {tool!r}], Path(r'{tmp_path / 'o.json'}'), 300, lambda: False)")
+    h = subprocess.Popen([PY, "-c", host])
+    t0 = time.time()
+    while not (pid_file.exists() and pid_file.read_text().strip()) and time.time() - t0 < 30:
+        time.sleep(0.2)
+    pids = pid_file.read_text().split()
+    assert len(pids) == 2 and all(_alive(p) for p in pids)
+    h.kill()                                                         # SafeBox "crashes"
+    h.wait(10)
+    time.sleep(1)
+    assert not any(_alive(p) for p in pids)
 
 
 def test_tools_must_match_pinned_hash(tmp_path, monkeypatch):
@@ -313,6 +339,100 @@ def test_process_tree_lines_nest_children_and_handle_pid_reuse():
     assert any(line.startswith("- later-reuse.exe (2)") for line in lines)
     assert any(line.startswith("- self-parent.exe (7)") for line in lines)
     assert len(lines) == len(procs)
+
+
+# ---------------------------------------------------------------- small fixes (benign hosts, Edge shortcut)
+
+@pytest.mark.parametrize("host,cls", [
+    ("o123.ingest.us.sentry.io", pipeline.CLASS_TELEMETRY), ("crt.usertrust.com", "Windows/Microsoft (gürültü)"),
+    ("Passport.NET", "Windows/Microsoft (gürültü)"), ("verify.contentauthenticity.org", "Adobe"),
+    ("contentcredentials.org", "Adobe"), ("notsentry.io.evil.example", pipeline.CLASS_UNKNOWN),
+])
+def test_benign_hosts(host, cls):
+    assert pipeline.domain_class(host) == cls
+
+
+def test_monitor_status_lines_get_their_turkish_letters_back():
+    assert pipeline.monitor_status_text("Izleniyor: 564 sn kaldi, 29 yeni islem (2 ornekten), 30 baglanti") == \
+        "İzleniyor: 564 sn kaldı · 29 yeni işlem (2 tanesi örnekten) · 30 bağlantı"
+    assert pipeline.monitor_status_text("Ag kaydi durduruluyor ve donusturuluyor\r\n") == "Ağ kaydı durduruluyor ve dönüştürülüyor"
+    assert pipeline.monitor_status_text("x" * 500) == "x" * 200                     # unknown text: passed on, capped
+    # every Set-Status line of the monitor script is translated
+    ps = (ROOT / "sandbox" / "Inside-Sandbox.ps1").read_text(encoding="ascii")
+    import re as _re
+    for lit in _re.findall(r"Set-Status '([^']+)'", ps):
+        assert lit in pipeline._MONITOR_STATUS_TR, lit
+
+
+def test_telemetry_hosts_are_not_unknown_addresses(tmp_path):
+    job = bare_job(tmp_path)
+    job.state["network"] = {"dns": [{"name": "o1.ingest.sentry.io", "class": pipeline.domain_class("o1.ingest.sentry.io"), "count": 3}],
+                            "sni": [], "http": []}
+    pipeline.compute_verdict(job)
+    assert not any("bilinmeyen" in n for n in job.state["verdict"]["notes"])
+
+
+def test_edge_shortcut_change_is_a_note(tmp_path):
+    job = bare_job(tmp_path)
+    lnk = r"C:\Users\WDAGUtilityAccount\AppData\Roaming\Microsoft\Internet Explorer\Quick Launch\Microsoft Edge.lnk"
+    job.state["behavior"] = _beh(Files={"NewCount": 0, "NewExecutables": [], "ModifiedExecutables": [lnk]})
+    pipeline.compute_verdict(job)
+    v = job.state["verdict"]
+    assert not any("çalıştırılabilir dosya değiştirildi" in r for r in v["red"])
+    assert any(n.startswith("Edge kısayolu değişti") for n in v["notes"])
+    job.state["behavior"] = _beh(Files={"NewCount": 0, "NewExecutables": [], "ModifiedExecutables": [lnk, r"C:\Windows\System32\x.exe"]})
+    pipeline.compute_verdict(job)
+    assert any("1 çalıştırılabilir dosya değiştirildi" in r and "x.exe" in r for r in job.state["verdict"]["red"])
+
+
+# ---------------------------------------------------------------- addresses in the code vs. contacted
+
+def test_address_crosscheck_needs_a_sandbox_run(tmp_path):
+    job = bare_job(tmp_path)
+    job.state["static"] = [{"rel": "x.exe", "interesting_urls": ["https://backup-c2.example/gate"], "signature": {}}]
+    pipeline.compute_verdict(job)
+    assert job.state["addresses"] is None
+
+
+def test_address_crosscheck_dormant_and_runtime_only(tmp_path):
+    job = bare_job(tmp_path)
+    job.state["static"] = [{"rel": "x.exe", "signature": {},
+                            "interesting_urls": ["https://backup-c2.example/gate.php", "https://api.used.example/v1",
+                                                 "http://www.microsoft.com/pki/crl", "https://example.org"],
+                            "interesting_ips": ["6.10.0.2"]}]              # a version number read as an IP: ignored
+    floss = {"status": "done", "decoded": ["http://hidden-c2.example/p", "http://45.137.22.9/gate"], "stack": [], "tight": [], "total": 2}
+    pipeline._floss_extras(floss)
+    _flare(job, [{"label": "x.exe", "floss": floss}])
+    job.state["behavior"] = _beh(Network={"Connections": [{"Remote": "45.137.22.20", "Port": 443, "Pid": 5, "Process": "x", "FromSample": True},
+                                                          {"Remote": "45.137.22.30", "Port": 443, "Pid": 5, "Process": "x", "FromSample": True}]})
+    job.state["network"] = {"dns": [{"name": "api.used.example", "class": pipeline.CLASS_UNKNOWN, "from_sample": True, "processes": ["x.exe"], "count": 1},
+                                    {"name": "cdn.example.org", "class": pipeline.CLASS_UNKNOWN, "from_sample": True, "count": 1},
+                                    {"name": "pastebin.com", "class": pipeline.CLASS_ABUSED, "from_sample": True, "processes": ["x.exe"], "count": 1},
+                                    {"name": "settings-win.data.microsoft.com", "class": "Windows/Microsoft (gürültü)", "from_sample": True, "count": 1}],
+                            "sni": [], "http": [], "tcp_targets": [{"target": "45.137.22.20:443", "from_sample": True, "count": 1}],
+                            "resolved_ips": ["45.137.22.30"]}            # the DNS answer for a name listed above
+    pipeline.compute_verdict(job)
+    a = job.state["addresses"]
+    dormant = {d["host"]: d for d in a["dormant"]}
+    assert set(dormant) == {"backup-c2.example", "45.137.22.9", "hidden-c2.example"}       # microsoft.com is noise
+    assert dormant["hidden-c2.example"]["sources"] == ["gizli metin (FLOSS): x.exe"]
+    runtime = {d["host"] for d in a["runtime_only"]}
+    assert runtime == {"pastebin.com", "45.137.22.20"}     # example.org covers cdn.example.org; Microsoft and DNS answers skipped
+    assert a["in_code"] == 5 and a["matched"] == 2
+    assert not any("adres" in r for r in job.state["verdict"]["red"])                     # information, not a finding
+    job.state["static"] = []              # the fake file entries above lack what the report's file table needs
+    pipeline.write_report(job)
+    report = (job.case_dir / "report.md").read_text(encoding="utf-8")
+    assert "## Kod ↔ trafik karşılaştırması" in report and "backup-c2.example" in report
+
+
+def test_address_crosscheck_survives_odd_values(tmp_path):
+    job = bare_job(tmp_path)
+    job.state["static"] = [{"rel": "x", "interesting_urls": [None, 5, "http://[::1]/x", "nohost"], "interesting_ips": ["not-an-ip"]}]
+    job.state["behavior"] = _beh(Network={"Connections": [{"Remote": None}, {"Remote": ["1.2.3.4"], "FromSample": True}]})
+    job.state["network"] = {"dns": [{"name": "", "class": ""}], "tcp_targets": [{"target": None}]}     # written by SafeBox (tshark)
+    pipeline.compute_verdict(job)
+    assert isinstance(job.state["addresses"], dict)
 
 
 # ---------------------------------------------------------------- pipeline integration

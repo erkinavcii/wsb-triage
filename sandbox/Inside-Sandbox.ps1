@@ -690,9 +690,18 @@ $script:RootPid = $null
 $MonitorNames = @('pktmon.exe', 'procmon.exe', 'procmon64.exe', 'wmiprvse.exe', 'conhost.exe', 'auditpol.exe', 'mitmdump.exe', 'windows-redirector.exe')
 $SuspiciousCmdRx = '(?i)-enc(odedcommand)?\s|frombase64string|downloadstring|downloadfile|invoke-webrequest|\biwr\b|invoke-expression|\biex\b|start-bitstransfer|add-mppreference|set-mppreference|-windowstyle\s+hidden|-w\s+hidden|vssadmin.*delete|bcdedit|wevtutil\s+cl|certutil.*(-urlcache|-decode)|bitsadmin.*/transfer|mshta\s+http|regsvr32.*/i:http|rundll32.*javascript|schtasks.*/create|reg\s+add.*\\run\b|netsh\s+advfirewall\s+set.*off|cmd.*/c.*del.*\\'
 
+$script:RetiredSeq = 0
 function Add-Proc([int]$ProcId, [int]$ParentId, [string]$Name, [string]$Path, [string]$Cmd, [string]$SeenAt = '') {
+    # Windows reuses process ids. A new process with an id already in the table is a different process: the old record
+    # is kept under its own key so it still reaches behavior.json (seen live: the sample's ping.exe disappeared once
+    # its pid was given to another process). Lookups by pid keep finding the current process.
+    if ($Procs.ContainsKey($ProcId)) {
+        $script:RetiredSeq++
+        $Procs["retired-$($script:RetiredSeq)"] = $Procs[$ProcId]
+        $Procs.Remove($ProcId)
+    }
     $inTree = ($script:RootPid -and $ProcId -eq $script:RootPid) -or $TreePids.ContainsKey($ParentId)
-    if ($inTree) { $TreePids[$ProcId] = 1 }
+    if ($inTree) { $TreePids[$ProcId] = 1 } elseif ($TreePids.ContainsKey($ProcId)) { $TreePids.Remove($ProcId) }
     $parent = if ($Procs.ContainsKey($ParentId)) { $Procs[$ParentId].Name } else { (Get-Process -Id $ParentId -ErrorAction SilentlyContinue).ProcessName }
     $ts = if ($SeenAt) { $SeenAt } else { (Get-Date).ToString('HH:mm:ss') }
     $rec = [pscustomobject]@{

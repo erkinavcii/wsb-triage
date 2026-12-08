@@ -14,15 +14,19 @@ Bu belgedeki eski fikirlerden yapılanlar, ayrıntıları commit mesajlarında:
 | Örneğin bıraktığı dosyaların ve çalıştırdığı PowerShell'in (4104) incelenmesi | `93ad499` |
 | Panel yeniden tasarımı: adım adım yeni analiz, sekmeli sonuçlar, sayfalama | `92a6c90` |
 | FLOSS / capa, birleşik kurallar, süreç ağacı | `9959f4d` |
+| Küçük düzeltmeler: zararsız adresler (Adobe içerik kimliği, usertrust, Passport.NET, Sentry telemetrisi), Edge kısayolu not oldu, yalnızca statik işte sandbox etiketleri gizlendi, capa / FLOSS Windows Job Object ile SafeBox'la birlikte kapanıyor, sandbox durum satırları Türkçe karakterli | (bu commit) |
+| Kod ↔ trafik karşılaştırması: kodda geçen ama bağlanılmayan ("uyuyan") adresler ve bağlanılan ama hiçbir dosyada geçmeyen adresler, Ağ sekmesinde ve raporda (bulgu değil, bilgi). DNS cevabı olan IP'ler ve düz metindeki sürüm numarası benzeri IP'ler sayılmıyor | (bu commit) |
+| İzleyicide PID yeniden kullanımı: kısa yaşayan bir süreç (canlı denemede örneğin `ping.exe`'si) PID'i başka sürece verilince kayıttan siliniyordu; eski kayıt artık korunuyor | (bu commit) |
 
 ## Doğrulanmamış olanlar (önce bunlar)
 
 Kod ve testler var, ama gerçek koşulda denenmedi:
 
-1. **Yeni panel canlı sandbox çalıştırmasında denenmedi.** Canlı ekran sekmesi, bağlantı analizini başlatma ve sürükle-bırak yükleme yeni arayüzde hiç kullanılmadı.
+1. **Yeni panelde bağlantı analizini başlatma ve sürükle-bırak yükleme denenmedi.** Canlı sandbox çalıştırması (demo paketi, canlı ekran, davranış, süreç ağacı) 8 Aralık'ta denendi.
 2. **Birleşik kurallar gerçek bir zararlıda hiç tetiklenmedi.** Yedi kural (bilgi çalma zinciri, indirip çalıştırma, bıraktığını otomatik başlatma, .NET aracına enjeksiyon, sandbox'ı fark etme, gizli adrese bağlanma, fidye deseni) yalnızca testteki örnek verilerle doğrulandı. Yanlış alarm denemesi tek bir gerçek analizle (Photoshop.2026) yapıldı; hiçbiri tetiklenmedi. Aşağıdaki "Kıyaslama yöntemi" bunun için.
 3. **CAPE ayar çıkarma gerçek zararlıda denenmedi.** Sentetik bir dosyada ve meşru programlarda (eşleşme yok) denendi.
 4. **FLOSS'un gizli metinden C2 bulması** yalnızca testlerle doğrulandı; gerçek bir dosyada FLOSS yalnızca notepad'in tek yığın metnini buldu.
+5. **İzleyicideki PID düzeltmesi canlı sandbox'ta denenmedi** (PowerShell sözdizimi / ASCII testleri geçiyor). Bir sonraki demo çalıştırmasında süreç ağacında `cmd.exe` altında `PING.EXE` görünmeli.
 
 ## Triage (tria.ge) ile karşılaştırmadan kalanlar
 
@@ -51,8 +55,6 @@ Herkese açık ve Triage'da analizi zaten bulunan **bilinen zararlı örnekleri*
 Ölçümler (iki araç aynı anda): notepad.exe 0,35 MB capa 34 sn / FLOSS 52 sn; Magnify.exe 1,3 MB capa 6 dk / FLOSS 10 dakikada bitmedi; 3,6 MB ve 7,6 MB'lık programlar 5 ve 19 dakikada bitmedi. Bu yüzden capa 2 MB, FLOSS 1 MB ile sınırlı; büyük kurulum dosyaları "incelenmedi" diye listeleniyor.
 
 - **Hızlandırma:** İkisi de aynı dosya için ayrı ayrı vivisect çalışma alanı kuruyor. capa'nın `--backend` seçenekleri (Binary Ninja / IDA / Ghidra) daha hızlı ama ek kurulum ister. .NET dosyalarında capa ayrı ve hızlı bir arka uç kullanıyor; .NET için sınır yükseltilebilir (FLOSS .NET'i desteklemiyor zaten). Ölçülmedi.
-- **Sunucu çökerse yetim süreç:** Süre dolunca süreç ağacının tamamı kapatılıyor (`taskkill /T`). Ama SafeBox sunucusu analiz sırasında kapanırsa çalışan capa / FLOSS süreçleri kalabilir. Windows Job Object ile (üst süreç ölünce çocukları da ölsün) çözülebilir.
-- **Statik ↔ dinamik adres karşılaştırması** kısmen yapıldı: FLOSS'un gizli adreslerinden biri sandbox'ta bağlanılırsa birleşik kural kırmızı veriyor. Eksik olan: kodda geçen ama hiç bağlanılmayan adresleri ayrı bir "uyuyan / koşullu bağlantılar" bölümünde göstermek; kodda olmayıp çalışırken ortaya çıkan adresleri ayrıca işaretlemek.
 
 ## Statik analiz: kalan fikir
 
@@ -60,15 +62,7 @@ Herkese açık ve Triage'da analizi zaten bulunan **bilinen zararlı örnekleri*
 
 ## Küçük iyileştirmeler
 
-- **Yanlış alarmlar (Photoshop analizlerinden):**
-  - Yem dosyayı örnekle ilgisi olmayan, kullanıcının açtığı bir programın okuması (sandbox içinde Edge'i açınca Chrome'un "Local State" dosyasını ve masaüstündeki `wallet_keys.txt`'yi okuması) kırmızı değil not olsun. (Bağlantı analizinde Edge için yapıldı; dosya analizinde kullanıcının elle açtığı programlar için değil.)
-  - Edge'in ilk açılışta kendi kısayollarını güncellemesi (`Quick Launch\Microsoft Edge.lnk`) "çalıştırılabilir dosya değiştirildi" sayılmasın.
-- **Bilinen zararsız adresler listesine eklenecekler:**
-  - `contentcredentials.org`, `verify.contentauthenticity.org` (Adobe içerik kimliği)
-  - `crt.usertrust.com` (sertifika kontrolü)
-  - `*.ingest.sentry.io` (uygulama hata raporlama)
-  - `Passport.NET` (Microsoft'un eski giriş adresi, Windows bileşenlerinin belleğinde görülüyor; yeni panelde Photoshop analizinin bellek bölümünde hâlâ görünüyor)
+- **Yanlış alarm (Photoshop analizlerinden):** Yem dosyayı örnekle ilgisi olmayan, kullanıcının açtığı bir programın okuması (sandbox içinde Edge'i açınca Chrome'un "Local State" dosyasını ve masaüstündeki `wallet_keys.txt`'yi okuması) kırmızı değil not olsun. (Bağlantı analizinde Edge için yapıldı; dosya analizinde kullanıcının elle açtığı programlar için değil.)
 - **Disk kullanımı:** Sandbox kapandıktan sonra açılmış disk görüntüsünü (`image_root`, Photoshop'ta ~5,7 GB) silme seçeneği. ISO'daki dosya listesi analiz kaydında saklanır ki "tekrar çalıştır" listesi boş kalmasın; "süre bitince açık bırak" seçiliyse silinmez. Şimdilik kullanıcı elle siliyor.
 - **Özel çizilmiş butonlar:** Adobe kurulumu gibi web tabanlı pencerelerde otomatik tıklayıcı butonları göremiyor (Windows'a buton olarak bildirilmiyorlar). Ekran görüntüsünde butonu görsel olarak bulup tıklamak (OCR / görüntü eşleme) ile çözülebilir.
-- **Statik analiz meta bilgileri:** Yalnızca statik analiz yapılan bir işte iş başlığındaki "Windows Sandbox · 10 dk izleme · internet açık" etiketleri sandbox çalışmadığı hâlde görünüyor; sandbox bekliyorsa "sandbox bekliyor" gibi tek bir etiket yeterli.
 - **Profil README'si:** FLOSS / capa ve birleşik kurallar `erkinavcii` profil README'sindeki SafeBox bölümüne henüz eklenmedi.

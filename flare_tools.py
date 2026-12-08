@@ -155,6 +155,64 @@ def parse_floss(raw: Dict[str, Any]) -> Dict[str, Any]:
     return out
 
 
+_job_handle: Optional[int] = None
+_job_lock = threading.Lock()
+
+
+def _kill_on_close_job() -> Optional[int]:
+    """A Windows job object with "kill on close": every tool process (and the child each one starts) is put in it, and
+    when SafeBox itself exits or crashes, Windows closes the handle and ends them all. Without it a tool started before a
+    crash kept running for as long as it liked. None where it cannot be made (not Windows, API refused)."""
+    global _job_handle
+    if os.name != "nt":
+        return None
+    with _job_lock:
+        if _job_handle is None:
+            _job_handle = 0
+            try:
+                import ctypes
+                from ctypes import wintypes
+
+                class _Basic(ctypes.Structure):
+                    _fields_ = [("PerProcessUserTimeLimit", ctypes.c_int64), ("PerJobUserTimeLimit", ctypes.c_int64),
+                                ("LimitFlags", wintypes.DWORD), ("MinimumWorkingSetSize", ctypes.c_size_t),
+                                ("MaximumWorkingSetSize", ctypes.c_size_t), ("ActiveProcessLimit", wintypes.DWORD),
+                                ("Affinity", ctypes.c_size_t), ("PriorityClass", wintypes.DWORD), ("SchedulingClass", wintypes.DWORD)]
+
+                class _Io(ctypes.Structure):
+                    _fields_ = [(n, ctypes.c_uint64) for n in ("Reads", "Writes", "Others", "ReadBytes", "WriteBytes", "OtherBytes")]
+
+                class _Extended(ctypes.Structure):
+                    _fields_ = [("Basic", _Basic), ("Io", _Io), ("ProcessMemoryLimit", ctypes.c_size_t),
+                                ("JobMemoryLimit", ctypes.c_size_t), ("PeakProcessMemoryUsed", ctypes.c_size_t),
+                                ("PeakJobMemoryUsed", ctypes.c_size_t)]
+
+                k32 = ctypes.WinDLL("kernel32", use_last_error=True)
+                k32.CreateJobObjectW.restype = wintypes.HANDLE
+                k32.CreateJobObjectW.argtypes = [ctypes.c_void_p, wintypes.LPCWSTR]
+                k32.SetInformationJobObject.argtypes = [wintypes.HANDLE, ctypes.c_int, ctypes.c_void_p, wintypes.DWORD]
+                k32.AssignProcessToJobObject.argtypes = [wintypes.HANDLE, wintypes.HANDLE]
+                h = k32.CreateJobObjectW(None, None)
+                info = _Extended()
+                info.Basic.LimitFlags = 0x2000                     # JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE
+                if h and k32.SetInformationJobObject(h, 9, ctypes.byref(info), ctypes.sizeof(info)):   # extended limits
+                    _job_handle = int(h)
+            except (OSError, AttributeError, ValueError):
+                _job_handle = 0
+        return _job_handle or None
+
+
+def _assign_to_job(p: "subprocess.Popen[bytes]") -> bool:
+    h = _kill_on_close_job()
+    if not h:
+        return False
+    try:
+        import ctypes
+        return bool(ctypes.WinDLL("kernel32").AssignProcessToJobObject(h, int(p._handle)))   # type: ignore[attr-defined]
+    except (OSError, AttributeError, ValueError):
+        return False
+
+
 def _kill_tree(p: "subprocess.Popen[bytes]") -> None:
     """capa.exe and floss.exe are PyInstaller one-file builds: the started process unpacks itself and runs the real
     work in a child process. Killing only the parent left that child running (seen live: 20+ minutes, 1.7 GB each),
@@ -181,6 +239,9 @@ def _run_tool(cmd: List[str], out_file: Path, timeout: int, should_stop: Callabl
                                  cwd=str(FLARE_DIR), creationflags=NO_WINDOW)
     except OSError as e:
         return "error", f"{type(e).__name__}: {e}"[:300]
+    # Assigned right after start: the one-file bootloader needs well over a second to unpack before it starts its child,
+    # and children of a process in a job join the job too.
+    _assign_to_job(p)
     t0 = time.monotonic()
     err_box: List[bytes] = []
     reader = threading.Thread(target=lambda: err_box.append(p.stderr.read() if p.stderr else b""), daemon=True)

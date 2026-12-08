@@ -2343,6 +2343,34 @@ _WINDOW_SETTLE_SEC = 3.0      # after the sandbox desktop is up, before touching
 _WINDOW_WATCH_SEC = 10.0      # how often "show the sandbox window" checks that the viewer is still there
 
 
+# The monitor script inside the sandbox is ASCII-only (Windows PowerShell 5.1 reads a BOM-less script as the ANSI
+# code page), so its status lines have no Turkish letters. They are put back here for the panel.
+_MONITOR_STATUS_TR = {
+    "preparing": "Hazırlanıyor",
+    "Ornek sandbox icine kopyalaniyor": "Örnek sandbox içine kopyalanıyor",
+    "Disk goruntusu sandbox diskine kopyalaniyor": "Disk görüntüsü sandbox diskine kopyalanıyor",
+    "Temiz sistem goruntusu (baseline) aliniyor": "Karşılaştırma için temiz sistem görüntüsü alınıyor",
+    "Bellek dokumu aliniyor (ornek islemleri)": "Örneğin işlemlerinin bellek dökümü alınıyor",
+    "Ag kaydi durduruluyor ve donusturuluyor": "Ağ kaydı durduruluyor ve dönüştürülüyor",
+    "Son sistem goruntusu aliniyor ve karsilastiriliyor": "Son sistem görüntüsü alınıyor ve karşılaştırılıyor",
+    "done": "İzleme bitti, sonuçlar toplanıyor",
+}
+_MONITOR_WATCH_RX = re.compile(r"^Izleniyor: (\d+) sn kaldi, (\d+) yeni islem \((\d+) ornekten\), (\d+) baglanti$")
+
+
+def monitor_status_text(raw: str) -> str:
+    """status.txt is written inside the sandbox (untrusted): known lines are translated, anything else is passed on
+    capped (the panel escapes it)."""
+    s = (raw or "").strip()
+    if s in _MONITOR_STATUS_TR:
+        return _MONITOR_STATUS_TR[s]
+    m = _MONITOR_WATCH_RX.match(s)
+    if m:
+        left, procs, sample, conns = m.groups()
+        return f"İzleniyor: {left} sn kaldı · {procs} yeni işlem ({sample} tanesi örnekten) · {conns} bağlantı"
+    return s[:200]
+
+
 def _arrange_sandbox_window_when_ready(job: Job, front: bool, wait_sec: int = 300) -> None:
     """Shows the sandbox on screen ("show the sandbox window") or keeps it behind the other windows.
 
@@ -2407,7 +2435,7 @@ def _observe_sandbox_loop(job: Job, out: Path, duration: int, check_alive_fn) ->
                 last_beat, last_beat_t = beat, now
         if sample_started_t is None and _timeline_has(out, ("Sample started", "No runnable file")):
             sample_started_t = now
-        status = _read_text_quiet(out / "status.txt")
+        status = monitor_status_text(_read_text_quiet(out / "status.txt"))
         if status:
             job.state["sandbox"]["status_text"] = status
             job.state["stages"]["sandbox"]["msg"] = status
@@ -2916,8 +2944,14 @@ NOISE = ("microsoft.com", "windowsupdate.com", "windows.com", "msftconnecttest.c
          "live.net", "bing.com", "bing.net", "msn.com", "office.com", "office.net", "office365.com", "microsoftonline.com", "msedge.net",
          "akadns.net", "digicert.com", "verisign.com", "sectigo.com", "globalsign.com", "lencr.org", "msocsp.com", "skype.com",
          "xboxlive.com", "microsoftstore.com", "onestore.ms", "aka.ms", "msauth.net", "msftauth.net", "gfx.ms", "sfx.ms",
-         "login.windows.net", "graph.windows.net", "delivery.mp.microsoft.com")
-ADOBE = ("adobe.com", "adobe.io", "adobelogin.com", "adobess.com", "adobedtm.com", "typekit.net", "behance.net", "adobecc.com", "adobe.net", "omtrdc.net")
+         "login.windows.net", "graph.windows.net", "delivery.mp.microsoft.com",
+         "usertrust.com",          # Sectigo / USERTrust certificate checks (crt., ocsp.)
+         "passport.net")           # Microsoft's old sign-in host, seen in Windows components' memory
+ADOBE = ("adobe.com", "adobe.io", "adobelogin.com", "adobess.com", "adobedtm.com", "typekit.net", "behance.net", "adobecc.com", "adobe.net", "omtrdc.net",
+         "contentcredentials.org", "contentauthenticity.org")      # Content Credentials (C2PA), led by Adobe
+# Crash / error reporting services ordinary programs send to. Shown, but not listed as unknown addresses.
+TELEMETRY = ("sentry.io", "bugsnag.com", "crashlytics.com")
+CLASS_TELEMETRY = "Hata raporlama / telemetri"
 # Infrastructure anyone can rent: Windows uses some of it too, but so does malware (e.g. data sent to *.blob.core.windows.net).
 SHARED_CLOUD = ("windows.net", "azureedge.net", "azurefd.net", "trafficmanager.net", "azurewebsites.net", "cloudapp.azure.com",
                 "akamaized.net", "akamaiedge.net", "akamaihd.net", "edgekey.net", "edgesuite.net", "amazonaws.com", "cloudfront.net",
@@ -2961,6 +2995,8 @@ def domain_class(d: str) -> str:
         return "Adobe"
     if _match(host_only, NOISE):
         return "Windows/Microsoft (gürültü)"
+    if _match(host_only, TELEMETRY):
+        return CLASS_TELEMETRY
     if _match(host_only, SHARED_CLOUD):
         return CLASS_CLOUD
     ip_obj = _clean_ip(host_only)
@@ -3033,6 +3069,8 @@ def correlate_network_processes(
             tok = tok.strip().lower()
             if _clean_ip(tok):
                 dom_ips.setdefault(name, set()).add(tok)
+    # Addresses that were DNS answers: a connection to one of them is a connection to a name already listed.
+    net["resolved_ips"] = sorted({ip for v in dom_ips.values() for ip in v})[:5000]
 
     def _finish_procs(score_map: Dict[str, bool]) -> tuple[List[str], bool]:
         ordered = sorted(score_map.items(), key=lambda kv: (not kv[1], kv[0].lower()))
@@ -3358,7 +3396,8 @@ def _crack_points(st: Dict[str, Any]) -> int:
 
 
 _MEM_URL_RX = re.compile(r"https?://([A-Za-z0-9][A-Za-z0-9.-]*)", re.I)
-_MEM_SKIP_CLASSES = {"Windows/Microsoft (gürültü)", "Yerel (gürültü)", "Adobe"}
+_EDGE_SHORTCUT_RX = re.compile(r"\\Microsoft Edge( Beta| Dev| Canary)?\.lnk$", re.I)
+_MEM_SKIP_CLASSES = {"Windows/Microsoft (gürültü)", "Yerel (gürültü)", "Adobe", "Hata raporlama / telemetri"}
 
 
 def _split_memory_findings(items: List[Any]) -> Tuple[List[str], List[str], List[str]]:
@@ -3797,6 +3836,110 @@ def _composite_rules(s: Dict[str, Any], b: Optional[Dict[str, Any]], url_mode: b
     return out
 
 
+# ---------------------------------------------------------------- addresses in the code vs. addresses contacted
+_ADDR_SKIP_CLASSES = {"Windows/Microsoft (gürültü)", "Yerel (gürültü)", "Hata raporlama / telemetri", "Adobe"}
+
+
+def _norm_host(raw: Any) -> str:
+    h = str(raw or "").strip().lower()
+    if "://" in h:
+        h = flare_tools.url_host(h)
+    h = h.split("/", 1)[0]
+    if h.startswith("[") and "]" in h:
+        return h[1:h.index("]")]
+    if h.count(":") == 1:
+        h = h.split(":", 1)[0]
+    return h.rstrip(".")
+
+
+def _host_matches(code_host: str, contacted: set) -> bool:
+    if code_host in contacted:
+        return True
+    if _clean_ip(code_host):
+        return False
+    return any(c.endswith("." + code_host) or code_host.endswith("." + c) for c in contacted if not _clean_ip(c))
+
+
+def _address_crosscheck(s: Dict[str, Any], families_out: List[Dict[str, Any]]) -> Optional[Dict[str, Any]]:
+    """Addresses written in the sample's files (plain strings, strings FLOSS rebuilt, C2 from a family config) against
+    the addresses seen on the network in the sandbox. "dormant": in the code, never contacted (a backup C2, or code that
+    only runs on some date / outside a sandbox). "runtime_only": contacted by the sample but in none of its files
+    (decoded at run time or fetched from elsewhere). Information for the analyst, not a finding: ordinary programs carry
+    many addresses they never use. Only meaningful after a sandbox run."""
+    b = s.get("behavior") if isinstance(s.get("behavior"), dict) else None
+    net = s.get("network") if isinstance(s.get("network"), dict) else None
+    if not b and not net:
+        return None
+    code: Dict[str, List[str]] = {}
+
+    def add_code(host: str, source: str) -> None:
+        h = _norm_host(host)
+        if not h or ("." not in h and not _clean_ip(h)) or domain_class(h) in _ADDR_SKIP_CLASSES:
+            return
+        src = code.setdefault(h, [])
+        if source not in src and len(src) < 4:
+            src.append(source)
+
+    for st in s.get("static") or []:
+        label = str(st.get("rel") or st.get("file_name") or "?")
+        for u in st.get("interesting_urls") or []:
+            add_code(u, f"metin: {label}")
+        # Bare IPs in plain strings are mostly version numbers ("6.10.0.2", seen in the Photoshop package); only the
+        # ones inside a URL (above), rebuilt by FLOSS or taken from a family config count.
+    for f in _flare_files(s):
+        for u in (f.get("floss") or {}).get("urls") or []:
+            add_code(u, f"gizli metin (FLOSS): {f.get('label')}")
+    for fam in families_out:
+        for c in fam.get("c2") or []:
+            add_code(c, f"{fam.get('family')} ayarı (C2): {fam.get('label')}")
+
+    contacted: set = set()
+    by_sample: Dict[str, List[str]] = {}
+    net = net or {}
+    for row in (net.get("dns") or []) + (net.get("sni") or []) + (net.get("http") or []):
+        if not isinstance(row, dict):
+            continue
+        h = _norm_host(row.get("name") or row.get("host"))
+        if h:
+            contacted.add(h)
+            if row.get("from_sample"):
+                by_sample.setdefault(h, [str(p) for p in (row.get("processes") or [])][:3])
+    for row in (net.get("tcp_targets") or []) + (net.get("udp_targets") or []):
+        if isinstance(row, dict):
+            h = _norm_host(str(row.get("target") or "").rpartition(":")[0] or row.get("target"))
+            if h:
+                contacted.add(h)
+                if row.get("from_sample"):
+                    by_sample.setdefault(h, [str(p) for p in (row.get("processes") or [])][:3])
+    if b:
+        for c in (b.get("Network") or {}).get("Connections") or []:
+            if isinstance(c, dict):
+                h = _norm_host(c.get("Remote"))
+                if h:
+                    contacted.add(h)
+                    if c.get("FromSample") is True:
+                        by_sample.setdefault(h, [str(c.get("Process") or "")])
+        hs = b.get("Https") if isinstance(b.get("Https"), dict) else {}
+        contacted |= {_norm_host(f.get("host")) for f in hs.get("flows") or [] if isinstance(f, dict)}
+        if b.get("FakeNetRequests"):
+            contacted |= {_norm_host(d) for d in _extract_fakenet_targets(b.get("FakeNetRequests") or [])[0]}
+    contacted.discard("")
+    resolved = {str(x) for x in net.get("resolved_ips") or []}
+    for row in ((b or {}).get("Network") or {}).get("DnsCache") or []:
+        if isinstance(row, dict):
+            resolved |= {t.strip().lower() for t in re.split(r"[,;\s]+", str(row.get("Data") or "")) if _clean_ip(t.strip())}
+    for ip in [h for h in by_sample if _clean_ip(h) and h in resolved]:
+        del by_sample[ip]                     # a DNS answer: the name it belongs to is listed already
+
+    dormant = [{"host": h, "class": domain_class(h), "sources": src} for h, src in sorted(code.items())
+               if not _host_matches(h, contacted)]
+    code_hosts = set(code)
+    runtime_only = [{"host": h, "class": domain_class(h), "processes": procs} for h, procs in sorted(by_sample.items())
+                    if domain_class(h) not in _ADDR_SKIP_CLASSES and not _host_matches(h, code_hosts)]
+    return {"dormant": dormant[:200], "runtime_only": runtime_only[:200],
+            "in_code": len(code), "matched": sum(1 for h in code if _host_matches(h, contacted))}
+
+
 def compute_verdict(job: Job) -> None:
     with job.lock:
         _compute_verdict(job)
@@ -4017,8 +4160,16 @@ def _compute_verdict(job: Job) -> None:
         if sus:
             red.append(f"{len(sus)} işlem şüpheli komut satırıyla çalıştı (gizli/şifreli PowerShell, indirme, Defender müdahalesi...).")
         mod_exec = (b.get("Files") or {}).get("ModifiedExecutables") or []
+        # Edge rewrites its own shortcuts the first time it starts (seen live: Quick Launch\Microsoft Edge.lnk). Malware
+        # also edits browser shortcuts (to add --load-extension ...), and the shortcut's new target is not recorded, so
+        # this stays a note instead of disappearing.
+        edge_lnk = [str(x) for x in mod_exec if _EDGE_SHORTCUT_RX.search(str(x))]
+        mod_exec = [x for x in mod_exec if str(x) not in edge_lnk]
         if mod_exec:
             red.append(f"Mevcut {len(mod_exec)} çalıştırılabilir dosya değiştirildi: {', '.join(mod_exec[:4])}")
+        if edge_lnk:
+            notes.append(f"Edge kısayolu değişti ({len(edge_lnk)}): Edge ilk açılışta kendi kısayollarını günceller; zararlılar da "
+                         f"tarayıcı kısayoluna argüman ekleyebilir. {', '.join(edge_lnk[:2])}")
         for dh in (b.get("Files") or {}).get("DroppedHashes") or []:
             if not isinstance(dh, dict):
                 continue
@@ -4194,6 +4345,7 @@ def _compute_verdict(job: Job) -> None:
     if known_good:
         verdict_obj["known_good"] = known_good
     s["verdict"] = verdict_obj
+    s["addresses"] = _address_crosscheck(s, families_out)
 
 
 def _proc_tree_lines(procs: List[Dict[str, Any]], limit: int = 200) -> List[str]:
@@ -4408,6 +4560,20 @@ def write_report(job: Job) -> None:
             L += ["", "### UDP hedefleri"] + [f"- {u['target']} ×{u['count']}{_ptag(u)}" for u in net["udp_targets"][:60]]
         if net.get("doh_domains"):
             L += ["", "### Tespit edilen DoH sunucuları"] + [f"- `{d}`" for d in net["doh_domains"]]
+    addr = s.get("addresses") or {}
+    if addr.get("dormant") or addr.get("runtime_only"):
+        L += ["", "## Kod ↔ trafik karşılaştırması", "",
+              f"Dosyalarda {addr.get('in_code', 0)} adres geçiyor, {addr.get('matched', 0)} tanesine sandbox'ta bağlanıldı "
+              "(Microsoft / Adobe / telemetri adresleri hariç). Bu listeler tek başına bulgu değildir.", ""]
+        if addr.get("dormant"):
+            L += ["### Kodda geçen ama hiç bağlanılmayan adresler",
+                  "Yedek komuta sunucusu ya da yalnızca belli koşulda (tarih, ülke, sandbox dışı) çalışan bağlantı olabilir.", ""]
+            L += [f"- `{d['host']}` — {d['class']} — {'; '.join(d.get('sources') or [])}" for d in addr["dormant"][:80]]
+        if addr.get("runtime_only"):
+            L += ["", "### Örneğin bağlandığı ama hiçbir dosyada geçmeyen adresler",
+                  "Adres çalışırken çözülmüş ya da başka bir yerden (Pastebin, Telegram...) alınmış olabilir.", ""]
+            L += [f"- `{d['host']}` — {d['class']}" + (f" ← {', '.join(d['processes'])}" if d.get("processes") else "")
+                  for d in addr["runtime_only"][:80]]
     L += ["", "## Sınırlar", "", "- Zararlılar sandbox'ı fark edip sessiz kalabilir veya izleme süresinden uzun bekleyebilir.",
           "- Windows arka plan trafiği kayda karışır; 'gürültü' sınıflandırması tahmindir.", "- Temiz sonuç riski azaltır, güvenli olduğunu kanıtlamaz."]
     (job.case_dir / "report.md").write_text("\n".join(L), encoding="utf-8")
@@ -4545,7 +4711,7 @@ def escape_html(s: Any) -> str:
     return str(s).replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;").replace('"', "&quot;").replace("'", "&#39;")
 
 
-_NOISE_DOMAIN_CLASSES = {"Windows/Microsoft (gürültü)", "Yerel (gürültü)"}
+_NOISE_DOMAIN_CLASSES = {"Windows/Microsoft (gürültü)", "Yerel (gürültü)", "Hata raporlama / telemetri"}
 _SHA256_RE = re.compile(r"^[0-9a-f]{64}$")
 
 

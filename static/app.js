@@ -708,14 +708,19 @@ function renderJob(st) {
   $('jobTitle').textContent = o.mode === 'url' || st.mode === 'url' ? st.sample : baseName(st.sample);
   $('jobSample').textContent = st.sample;
   const chip = (t, tone = '') => `<span class="chip ${tone}">${t}</span>`;
+  // Sandbox settings only mean something once the sandbox ran or is about to; a static-only job says just that.
+  const sbStatus = ((st.stages || {}).sandbox || {}).status;
+  const sbUsed = ['running', 'done', 'error'].includes(sbStatus) || (sbStatus === 'pending' && o.run_sandbox !== false) || !!st.behavior;
   setHtml($('jobMeta'), [
     chip(esc(statusTr[st.status] || st.status), statusTone[st.status] || ''),
     chip(esc(st.created || '')),
-    chip(o.sandbox_backend === 'vbox' ? 'VirtualBox' : 'Windows Sandbox'),
-    chip(`${asNum(o.duration_min)} dk izleme`),
-    chip(o.network ? 'internet açık' : 'internet kapalı', o.network ? '' : 'tone-info'),
-    o.decrypt_https ? chip('HTTPS çözülüyor', 'cat-net') : '',
-    o.enable_vgpu ? chip('GPU açık', 'tone-high') : '',
+    ...(sbUsed ? [
+      chip(o.sandbox_backend === 'vbox' ? 'VirtualBox' : 'Windows Sandbox'),
+      chip(`${asNum(o.duration_min)} dk izleme`),
+      chip(o.network ? 'internet açık' : 'internet kapalı', o.network ? '' : 'tone-info'),
+      o.decrypt_https ? chip('HTTPS çözülüyor', 'cat-net') : '',
+      o.enable_vgpu ? chip('GPU açık', 'tone-high') : '',
+    ] : [chip('yalnızca statik inceleme (dosya çalıştırılmadı)', 'tone-info')]),
   ].join(''));
   renderActions(st);
   setHtml($('stageList'), `<div class="progress">${Object.values(st.stages || {}).map(s => `<div class="pstep s-${esc(s.status)}" title="${esc(s.msg || '')}">
@@ -938,7 +943,7 @@ function behaviorCategories(st, b, live) {
 function lcard(key, title, items, tone, size = 8) {
   const pg = paginate('lc:' + key, items, size);
   return `<div class="lcard tone-${tone}"><div class="lcard-head"><span class="dot"></span><span class="lcard-title">${esc(title)}</span><span class="count">${items.length}</span></div>
-    <div class="lcard-body">${pg.items.map(x => `<div class="lrow mono">${esc(typeof x === 'object' ? JSON.stringify(x) : x)}</div>`).join('')}${pg.ctrl}</div></div>`;
+    <div class="lcard-body">${items.length ? pg.items.map(x => `<div class="lrow mono">${esc(typeof x === 'object' ? JSON.stringify(x) : x)}</div>`).join('') : '<div class="lrow faint">Yok</div>'}${pg.ctrl}</div></div>`;
 }
 function categoryHtml(c) {
   const full = c.boxes.filter(x => x.items.length), clean = c.boxes.filter(x => !x.items.length);
@@ -1042,6 +1047,15 @@ function renderNetworkTab(st, ctx) {
   const listen = asArr((b.Network || {}).NewListening), fake = asArr(b.FakeNetRequests);
   const extra = [https.length ? lcard('https', 'Çözülmüş HTTPS istekleri', https, 'med') : '', listen.length ? lcard('listen', 'Yeni dinleyen portlar (TCP)', listen, 'crit') : '', fake.length ? lcard('fake', 'FakeNet\'in yakaladığı istekler', fake, 'med') : ''].filter(Boolean);
   if (extra.length) parts.push(`<div class="grid-2">${extra.join('')}</div>`);
+  const addr = st.addresses || null;
+  if (addr && (asObjs(addr.dormant).length || asObjs(addr.runtime_only).length)) {
+    const dormant = asObjs(addr.dormant).map(d => `${d.host}  — ${asArr(d.sources).join('; ')}`);
+    const runtime = asObjs(addr.runtime_only).map(d => `${d.host}  (${d.class})${asArr(d.processes).length ? '  ← ' + asArr(d.processes).join(', ') : ''}`);
+    parts.push(`<div class="card"><div class="card-head"><div><h3>Kod ↔ trafik karşılaştırması</h3>
+        <p>Dosyalarda ${asNum(addr.in_code)} adres geçiyor, ${asNum(addr.matched)} tanesine sandbox'ta bağlanıldı (Microsoft / Adobe / telemetri hariç). Sıradan programlarda da kullanılmayan adresler bulunur; bu listeler tek başına bulgu değildir.</p></div></div>
+      <div class="grid-2 mt">${lcard('dormant', 'Kodda geçen ama hiç bağlanılmayan', dormant, dormant.length ? 'med' : 'info')}${lcard('runtime', 'Bağlanılan ama hiçbir dosyada geçmeyen', runtime, runtime.length ? 'high' : 'info')}</div>
+      <p class="tiny faint mt">Bağlanılmayan adres yedek komuta sunucusu ya da yalnızca belli koşulda (tarih, ülke, sandbox dışı) çalışan kod olabilir. Dosyada geçmeyen adres çalışırken çözülmüş ya da başka bir yerden alınmış olabilir.</p></div>`);
+  }
   if (ctx.conns.length) {
     const pg = paginate('conns', ctx.conns, 15);
     parts.push(`<div class="card"><div class="card-head"><div><h3>Sandbox'taki TCP bağlantıları <span class="count">${ctx.conns.length}</span></h3><p>İzleyicinin işlem tablosundan gördüğü bağlantılar.</p></div></div>
