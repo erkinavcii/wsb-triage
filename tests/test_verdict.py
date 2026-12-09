@@ -936,6 +936,115 @@ def test_installer_that_never_started_is_flagged(tmp_path):
     assert any("Kurulum başlamamış" in n and "autoplay.exe" in n for n in v["notes"])
 
 
+def _done_job(tmp_path, behavior, name="job"):
+    job = bare_job(tmp_path, name)
+    job.state["status"] = "done"
+    for k in ("extract", "inventory", "static", "vt", "sandbox", "report"):
+        job.state["stages"][k]["status"] = "done"
+    job.state["behavior"] = pipeline.sanitize_sandbox_json(behavior)
+    pipeline.compute_verdict(job)
+    return job.state["verdict"]
+
+
+@pytest.mark.parametrize("buttons,state", [
+    (["< Back", "Next >", "Cancel"], "waiting"),                 # a wizard page nobody answered
+    (["Install", "Cancel", "..."], "waiting"),                    # 7-Zip's first page
+    (["...", "Install", "Cancel", "Close"], "waiting"),           # seen live: the title bar's X listed as "Close"
+    (["Kabul ediyorum", "İptal"], "waiting"),
+    (["Cancel"], "running"),                                      # still copying when the time ran out
+    (["< Back", "Finish"], None),                                 # finished, waiting to be closed
+    (["Close"], None),
+    (["Kapat"], None),
+    ([], None),                                                   # a program's own window, no buttons
+    (["Bold", "Italic", "Save"], None),                           # a program's own buttons
+])
+def test_setup_window_still_open_at_the_end(tmp_path, buttons, state):
+    """The user's worry: an installer stuck on a page reads as "harmless". A setup page still waiting (or still busy)
+    when the time ran out makes the result incomplete, with the window named."""
+    b = {"Target": "payload.exe", "Processes": [{"Name": "setup.exe", "Pid": 7, "InTree": True},
+                                                {"Name": "setup.tmp", "Pid": 8, "InTree": True}],
+         "AutoClicks": ["Button: Next (pid=8)"],
+         "PendingWindows": [{"Pid": 8, "Process": "setup.tmp", "Title": "Setup - Tool", "Buttons": buttons}]}
+    v = _done_job(tmp_path, b)
+    if state is None:
+        assert not v.get("install_pending") and "Kurulum" not in v["not_run"]
+        return
+    assert v["install_pending"]["state"] == state and v["install_pending"]["title"] == "Setup - Tool"
+    assert "Kurulum" in v["not_run"] and v["incomplete"] is True and not v.get("install_not_started")
+    note = next(n for n in v["notes"] if n.startswith("Kurulum bitmedi"))
+    assert "'Setup - Tool' penceresi (setup.tmp)" in note
+    assert ("bir seçim bekliyordu" in note and "Kurulumu ben ilerleteceğim" in note) if state == "waiting" else "hâlâ çalışıyordu" in note
+
+
+def test_setup_window_in_manual_mode_points_to_the_finish_button(tmp_path):
+    b = {"Target": "x.exe", "ManualInstall": True, "Processes": [{"Name": "x.exe", "Pid": 3, "InTree": True}],
+         "PendingWindows": [{"Pid": 3, "Process": "x.exe", "Title": "", "Buttons": ["Next >"]}]}
+    v = _done_job(tmp_path, b)
+    assert any("Kurulumu bitirdim" in n for n in v["notes"]) and v["install_pending"]["state"] == "waiting"
+
+
+def test_pending_windows_are_sanitized():
+    clean = pipeline.sanitize_sandbox_json({"PendingWindows": [
+        {"Pid": True, "Process": 5, "Title": "x" * 500, "Buttons": ["a", {"b": 1}, *["c"] * 20]}, "junk", *[{}] * 10],
+        "ManualInstall": "yes"})
+    w = clean["PendingWindows"]
+    assert len(w) == 6 and w[0]["Pid"] == 0 and w[0]["Process"] == "5" and len(w[0]["Title"]) == 160
+    assert w[0]["Buttons"][0] == "a" and len(w[0]["Buttons"]) == 12 and clean["ManualInstall"] is False
+
+
+def test_manual_install_turns_off_clicks_and_shows_the_window(tmp_path):
+    job = bare_job(tmp_path)
+    assert pipeline.sandbox_config(job, 600, False)["SimulateUser"] is True
+    job.state["options"]["manual_install"] = True
+    cfg = pipeline.sandbox_config(job, 600, False)
+    assert cfg["SimulateUser"] is False and cfg["ManualInstall"] is True
+    job.state["mode"] = "url"
+    job.state["options"].update({"url": "https://x.example/a.exe", "run_download": True})
+    assert pipeline.sandbox_config(job, 600, True)["SimulateUser"] is False          # no clicks for the download either
+    assert "manual_install" in pipeline._SANDBOX_OVERRIDE_KEYS and pipeline.DEFAULT_OPTIONS["manual_install"] is False
+
+
+def test_finished_install_stops_after_a_grace_period(tmp_path, monkeypatch):
+    job = bare_job(tmp_path)
+    job.tools_dir.mkdir(parents=True, exist_ok=True)
+    job.state["stages"]["sandbox"]["status"] = "running"
+    sleeps = []
+    monkeypatch.setattr(pipeline.time, "sleep", lambda s: sleeps.append(s))
+    started = []
+
+    class FakeThread:
+        def __init__(self, target, daemon):
+            self.target = target
+
+        def start(self):
+            started.append(self.target)
+
+    monkeypatch.setattr(pipeline.threading, "Thread", FakeThread)
+    pipeline.request_stop(job, after_sec=120)
+    assert job.state["sandbox"]["finish_at"] and not (job.tools_dir / "stop.flag").exists()
+    pipeline.request_stop(job, after_sec=120)                      # a second click schedules nothing more
+    assert len(started) == 1
+    started[0]()
+    assert sleeps == [120] and (job.tools_dir / "stop.flag").exists()
+    (job.tools_dir / "stop.flag").unlink()
+    job.state["sandbox"].pop("finish_at")
+    pipeline.request_stop(job, after_sec=99999)                    # capped
+    job.state["stages"]["sandbox"]["status"] = "done"              # the run ended on its own meanwhile
+    started[1]()
+    assert sleeps[-1] == 1800 and not (job.tools_dir / "stop.flag").exists()
+    pipeline.request_stop(job)                                     # "stop now" still works at once
+    assert (job.tools_dir / "stop.flag").exists()
+
+
+def test_monitor_lists_sample_windows_left_open():
+    ps = (Path(pipeline.__file__).parent / "sandbox" / "Inside-Sandbox.ps1").read_text(encoding="utf-8").replace("\r\n", "\n")
+    assert "function Get-PendingWindows" in ps and "$pendingWindows = @(Get-PendingWindows)" in ps
+    assert ps.index("$pendingWindows = @(Get-PendingWindows)") < ps.index("$memFindings = @(Scan-ProcessMemory)")
+    assert "PendingWindows  = @($pendingWindows)" in ps and "ManualInstall   = $ManualInstall" in ps
+    assert "@('Close', 'Minimize', 'Maximize', 'Restore') -contains [string]$b.Current.AutomationId" in ps
+    assert "# UI Automation also when nothing is clicked" in ps and "\nif (-not $TestMode) {\n    try {\n        Add-Type -AssemblyName UIAutomationClient" in ps
+
+
 @pytest.mark.parametrize("extra", [
     {"Processes": [{"Name": "autoplay.exe", "Pid": 1, "InTree": True}, {"Name": "Set-up.exe", "Pid": 2, "InTree": True}]},
     {"AutoClicks": ["Install"]},
@@ -1003,6 +1112,62 @@ def test_memory_dump_yara_red_for_sample_note_for_browser_and_dumps_deleted(tmp_
     assert any("msedge.exe" in x for x in v["notes"]) and not any("msedge.exe" in x for x in v["red"])
     assert v["score"] == 10 and v["label"] == "Bilinen zararlı"
     assert any(t["id"] == "T1555.003" and t["level"] == "red" for t in v["attack"])
+
+
+def test_memory_hits_also_in_clean_explorer_are_notes(tmp_path):
+    """7-Zip's official installer was red 10/10: its dump matched LSASS / AMSI / clipboard / UAC rules on strings that
+    come from Windows itself. A rule that matches the clean explorer.exe reference with the same strings is noise."""
+    out = tmp_path / "output"
+    lsass = ("MiniDump" + "WriteDump lsass comsvcs.dll").encode()
+    _write_dump(out, "explorer_500_base.xbin", lsass)
+    _write_dump(out, "7z2501-x64_10052.xbin", lsass)
+    _write_dump(out, "evil_77.xbin", lsass + b" " + ("seku" + "rlsa::logonpasswords").encode())   # a string the reference lacks
+    hits = pipeline.scan_memory_dumps(out)
+    assert any(h.get("baseline") and h["proc"] == "explorer.exe" for h in hits)
+    sample, base = pipeline.split_baseline_hits(hits)
+    assert base and all(h.get("baseline") for h in base) and not any(h.get("baseline") for h in sample)
+    by_proc = {h["proc"]: h for h in sample if h["rule"] == "SafeBox_LSASS_Credential_Dump"}
+    assert by_proc["7z2501-x64.exe"].get("in_baseline") is True
+    assert not by_proc["evil.exe"].get("in_baseline")
+
+    job = bare_job(tmp_path, "memnoise")
+    job.state["status"] = "done"
+    job.state["behavior"] = pipeline.sanitize_sandbox_json({"Target": "7z2501-x64.exe"})
+    job.state["behavior"]["MemoryYara"] = [h for h in sample if h["proc"] != "evil.exe"]
+    job.state["behavior"]["MemoryYaraBaseline"] = base
+    pipeline.compute_verdict(job)
+    v = job.state["verdict"]
+    assert not any("Bellek dökümünde" in x for x in v["red"]) and v["score"] != 10
+    assert any("7z2501-x64.exe" in x and "Windows Gezgini" in x for x in v["notes"])
+
+    job.state["behavior"]["MemoryYara"] = sample                  # the real dumper keeps its red finding
+    pipeline.compute_verdict(job)
+    assert any("evil.exe" in x and "LSASS" in x for x in job.state["verdict"]["red"])
+
+
+def test_memory_dump_names_with_baseline_and_family_scan_skips_it(tmp_path, monkeypatch):
+    m = pipeline._MEMDUMP_RX.match("explorer_4120_base.xbin")
+    assert m and m.group("base") and not m.group("early") and m.group("proc") == "explorer"
+    assert not pipeline._MEMDUMP_RX.match("explorer_4120_early_base.xbin")
+    out = tmp_path / "output"
+    _write_dump(out, "explorer_4120_base.xbin", b"x" * 64)
+    _write_dump(out, "payload_9_early.xbin", b"x" * 64)
+    seen = []
+    monkeypatch.setattr(pipeline, "config_extractor_available", lambda: True)
+    monkeypatch.setattr(pipeline, "run_config_extractor", lambda files: seen.extend(files) or {"ok": True, "results": []})
+    pipeline._memory_family_scan(bare_job(tmp_path, "fam"), out)
+    assert [f["label"] for f in seen] == ["payload.exe (pid 9, erken döküm)"]
+
+
+def test_monitor_dumps_a_clean_explorer_first_and_skips_windows_dll_code():
+    ps = (Path(pipeline.__file__).parent / "sandbox" / "Inside-Sandbox.ps1").read_text(encoding="utf-8").replace("\r\n", "\n")
+    assert "function Dump-Baseline" in ps and '("explorer_{0}_base.xbin" -f $ex.Id)' in ps
+    assert ps.index("$baselineDump = @(Dump-Baseline)") < ps.index("if ($targetFile) {\n    $wd = $targetFile.DirectoryName")
+    assert "$memDumps = @($baselineDump) + @($script:EarlyDumpList) + @(Dump-ProcessMemory)" in ps
+    assert "K32GetMappedFileNameW" in ps and "SystemImageRx.IsMatch(f)" in ps and "mainImage" in ps
+    # mitmdump's own _MEI folder (WinDivert DLLs were copied out as "dropped by the sample" in a live run)
+    assert "'^(.*\\\\_MEI[0-9a-z]+\\\\)mitmproxy_windows\\\\'" in ps and "$ip.StartsWith($_, [StringComparison]::OrdinalIgnoreCase)" in ps
+    assert pipeline.monitor_status_text("Temiz Windows Gezgini bellegi aliniyor (karsilastirma icin)").startswith("Karşılaştırma")
 
 
 @pytest.mark.parametrize("red,crack,notes,missing,score", [

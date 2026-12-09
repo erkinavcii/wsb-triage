@@ -220,15 +220,15 @@ async function hardenVm() {
 }
 
 // ---------------------------------------------------------------- new analysis wizard
-const OPT_IDS = ['optNetwork', 'optHttps', 'optFakeNet', 'optShowWindow', 'optKeepOpen', 'optVgpu', 'optSimUser', 'optStdUser', 'optHoneyfiles', 'optUpload', 'optSandbox', 'optNotify'];
+const OPT_IDS = ['optNetwork', 'optHttps', 'optFakeNet', 'optShowWindow', 'optKeepOpen', 'optVgpu', 'optSimUser', 'optStdUser', 'optHoneyfiles', 'optUpload', 'optSandbox', 'optNotify', 'optManual'];
 const DEFAULTS = {
   optNetwork: true, optHttps: false, optFakeNet: false, optShowWindow: false, optKeepOpen: false, optVgpu: false,
-  optSimUser: true, optStdUser: false, optHoneyfiles: true, optUpload: true, optSandbox: true, optNotify: true,
+  optSimUser: true, optStdUser: false, optHoneyfiles: true, optUpload: true, optSandbox: true, optNotify: true, optManual: false,
   durationInput: '10', memoryInput: '4096',
 };
 const PRESETS = [
   { id: 'standard', title: 'Standart', tone: 'tone-accent', desc: 'Çoğu dosya için. İnternet açık (ev ağı engelli), yem dosyalar ve otomatik tıklama açık.', tags: ['10 dk', '4 GB', 'İnternet açık'], set: {} },
-  { id: 'installer', title: 'Büyük kurulum', tone: 'cat-proc', desc: 'Adobe, oyun gibi uzun süren kurulumlar. Pencere ekranda açılır; gerekirse düğmelere kendiniz basarsınız.', tags: ['30 dk', '8 GB', 'Pencere ekranda'], set: { durationInput: '30', memoryInput: '8192', optShowWindow: true } },
+  { id: 'installer', title: 'Büyük kurulum', tone: 'cat-proc', desc: 'Adobe, oyun gibi uzun süren kurulumlar. Pencere ekrana gelir, kurulumu siz ilerletirsiniz; bitince \"Kurulumu bitirdim\"e basarsınız.', tags: ['30 dk', '8 GB', 'Kurulumu siz ilerletirsiniz'], set: { durationInput: '30', memoryInput: '8192', optShowWindow: true, optSimUser: false, optManual: true } },
   { id: 'suspicious', title: 'Şüpheli dosya', tone: 'tone-high', desc: 'Crack, keygen ya da tanımadığınız bir kaynaktan gelen dosya. Şifreli trafik de çözülür; nereye ne gönderdiği görünür.', tags: ['15 dk', 'HTTPS çözülür', 'Yem dosyalar'], set: { durationInput: '15', optHttps: true } },
   { id: 'offline', title: 'İnternetsiz', tone: 'cat-net', desc: 'Örnek dışarıya hiç çıkamaz. Bağlanmak istediği adresler sahte DNS / HTTP sunucusuyla yakalanır.', tags: ['İnternet kapalı', 'FakeNet'], set: { optNetwork: false, optFakeNet: true } },
   { id: 'static', title: 'Yalnızca statik', tone: 'cat-file', desc: 'Dosya çalıştırılmaz: statik analiz ve VirusTotal. Sandbox adımını sonra isterseniz elle başlatırsınız.', tags: ['Çalıştırılmaz', 'Hızlı'], set: { optSandbox: false } },
@@ -240,7 +240,7 @@ const GROUP_OPTS = {
 const OPT_SHORT = {
   optNetwork: 'İnternet açık', optHttps: 'HTTPS çözülür', optFakeNet: 'FakeNet', optShowWindow: 'Pencere ekranda', optKeepOpen: 'Sonunda açık kalır',
   optVgpu: 'Ekran kartı (GPU)', optSimUser: 'Sahte kullanıcı', optStdUser: 'Standart kullanıcı', optHoneyfiles: 'Yem dosyalar',
-  optUpload: "Bilinmeyenler VT'ye yüklenir", optSandbox: 'Sandbox otomatik', optNotify: 'Bildirim',
+  optUpload: "Bilinmeyenler VT'ye yüklenir", optSandbox: 'Sandbox otomatik', optNotify: 'Bildirim', optManual: 'Kurulumu siz ilerletirsiniz',
 };
 const URL_LOCK = { optNetwork: true, optHttps: true, optSimUser: false };
 let wizStep = 0, wizMax = 0, srcMode = 'file', presetId = 'standard', setGroup = 'run';
@@ -291,6 +291,26 @@ function goStep(n) {
   wizMax = Math.max(wizMax, wizStep);
   renderWizard();
 }
+// "Who advances the installer": SafeBox (auto-clicks) or the user (window on screen, no clicks). The two switches it
+// drives are locked while the user does it, so the summary cannot show a contradiction.
+function installModeApplies() { return srcMode === 'file' || $('optRunDownload').checked; }
+function setInstallMode(mode) {
+  const manual = mode === 'manual';
+  writeVal('optManual', manual);
+  writeVal('optShowWindow', manual);
+  if (!(srcMode === 'url' && 'optSimUser' in URL_LOCK)) writeVal('optSimUser', !manual);
+  renderWizard();
+}
+function syncInstallMode() {
+  const manual = $('optManual').checked && installModeApplies();
+  ['optShowWindow', 'optSimUser'].forEach(id => {
+    const urlLocked = srcMode === 'url' && id in URL_LOCK;
+    $(id).disabled = manual || urlLocked;
+    $(id).closest('.opt').classList.toggle('locked', manual || urlLocked);
+  });
+  $('installModeBox').classList.toggle('hidden', !installModeApplies());
+  document.querySelectorAll('[data-install-mode]').forEach(b => b.classList.toggle('active', (b.dataset.installMode === 'manual') === manual));
+}
 function goGroup(g) {
   setGroup = g;
   document.querySelectorAll('#setNav [data-group]').forEach(b => b.classList.toggle('active', b.dataset.group === g));
@@ -317,7 +337,8 @@ function wizardWarnings() {
   if (!$('optSandbox').checked && srcMode === 'file') w.push(['tone-info', 'Dosya çalıştırılmayacak', 'Yalnızca statik analiz ve VirusTotal yapılır. Davranış incelemesi için sonradan "Sandbox\'ta çalıştır"a basın.']);
   if ($('optHttps').checked && srcMode === 'file') w.push(['tone-info', 'HTTPS çözme açık', 'Sertifika sabitleyen programlar (bazı kurulumlar, güncelleyiciler) bağlanamayabilir; bu davranışı değiştirebilir.']);
   if (srcMode === 'url' && $('optRunDownload').checked) w.push(['tone-med', 'İndirilen dosya sandbox\'ta çalıştırılacak', 'Bağlantının indirdiği program açılıp izlenir. Sandbox tek kullanımlık ve ev ağı engelli; yine de bu, bir dosyayı çalıştırmak demektir.']);
-  if ($('optShowWindow').checked) w.push(['tone-info', 'Sandbox penceresi ekrana gelecek', 'Kurulum sırasında düğmelere kendiniz basabilirsiniz; analiz bitene kadar pencereyi kapatmayın.']);
+  if ($('optManual').checked && installModeApplies()) w.push(['tone-info', 'Kurulumu siz ilerleteceksiniz', `Sandbox penceresi ekrana gelecek ve otomatik tıklama kapalı. Kurulumu bitirince paneldeki "Kurulumu bitirdim" düğmesine basın: 2 dakika daha izlenir, sonra kapanır. Basmazsanız ${$('durationInput').value} dakika sonunda biter; kurulum o zamana kadar bitmediyse sonuçta "Kurulum bitmedi" uyarısı çıkar.`]);
+  else if ($('optShowWindow').checked) w.push(['tone-info', 'Sandbox penceresi ekrana gelecek', 'Kurulum sırasında düğmelere kendiniz basabilirsiniz; analiz bitene kadar pencereyi kapatmayın.']);
   return w;
 }
 function renderSummary() {
@@ -333,6 +354,7 @@ function renderSummary() {
     item('Profil', `<div class="strong">${esc(preset ? preset.title : 'Özel ayarlar')}</div><div class="small muted">${esc(preset ? preset.desc : 'Profilden farklı ayarlar seçildi.')}</div>`, edit(1)),
     item('Çalıştırma', srcMode === 'url' ? `<div class="small">Bağlantı Edge ile açılır.${$('optRunDownload').checked ? ' İndirilen ilk çalıştırılabilir dosya da çalıştırılır.' : ' İndirilen dosya çalıştırılmaz.'}</div>`
       : `<div class="small">Hedef: <span class="mono">${esc($('targetInput').value.trim() || 'otomatik seçilir')}</span>${$('targetArgsInput').value.trim() ? ` · argüman <span class="mono">${esc($('targetArgsInput').value.trim())}</span>` : ''}${$('dllExportInput').value.trim() ? ` · export <span class="mono">${esc($('dllExportInput').value.trim())}</span>` : ''}</div>`
+      + (installModeApplies() ? `<div class="small">${$('optManual').checked ? 'Kurulumu <b>siz ilerletirsiniz</b> (pencere ekranda, otomatik tıklama kapalı).' : ($('optSimUser').checked ? 'Kurulumu <b>SafeBox ilerletir</b> (otomatik tıklama).' : 'Kurulum düğmelerine kimse basmaz.')}</div>` : '')
       + `<div class="small muted">${esc(sel('durationInput'))} izlenir · ${esc(sel('memoryInput'))} bellek</div>`, edit(2, 'run')),
     item('Ortam ve pencere', `<div class="small">${esc(sel('backendInput'))}</div><div class="sum-list mt">${on(GROUP_OPTS.env)}</div>`, edit(2, 'env')),
     item('Ağ', `<div class="sum-list">${on(GROUP_OPTS.net)}${off(['optNetwork'])}</div>`, edit(2, 'net')),
@@ -344,6 +366,7 @@ function renderSummary() {
 }
 function renderWizard() {
   presetId = matchPreset();
+  syncInstallMode();
   document.querySelectorAll('[data-pane]').forEach(p => p.classList.toggle('hidden', +p.dataset.pane !== wizStep));
   const prob = sourceProblem();
   document.querySelectorAll('#stepper .step').forEach(b => {
@@ -381,7 +404,7 @@ $('wizNext').onclick = () => {
 };
 $('wizBack').onclick = () => goStep(wizStep - 1);
 $('wizSkip').onclick = () => goStep(3);
-[...OPT_IDS, 'durationInput', 'memoryInput', 'backendInput', 'targetInput', 'targetArgsInput', 'dllExportInput', 'pwInput'].forEach(id => $(id).addEventListener('change', () => renderWizard()));
+[...OPT_IDS, 'optRunDownload', 'durationInput', 'memoryInput', 'backendInput', 'targetInput', 'targetArgsInput', 'dllExportInput', 'pwInput'].forEach(id => $(id).addEventListener('change', () => renderWizard()));
 ['pathInput', 'urlInput'].forEach(id => $(id).addEventListener('input', () => renderWizard()));
 ['pathInput', 'urlInput'].forEach(id => $(id).addEventListener('keydown', e => { if (e.key === 'Enter' && !sourceProblem()) goStep(1); }));
 
@@ -413,6 +436,7 @@ function options() {
     seed_honeyfiles: $('optHoneyfiles').checked,
     fake_net: $('optFakeNet').checked,
     run_download: srcMode === 'url' && $('optRunDownload').checked,
+    manual_install: $('optManual').checked && installModeApplies(),
     notify: $('optNotify').checked,
     sandbox_backend: $('backendInput').value,
     vbox_vm: $('vboxVmInput').value,
@@ -615,7 +639,7 @@ $('btnCleanup').onclick = async () => {
 // ---------------------------------------------------------------- global click delegation
 document.addEventListener('click', e => {
   const t = e.target.closest('[data-open-job],[data-analyze],[data-close],[data-vt-query],[data-vt-upload],[data-intel-query],[data-preview],[data-preview-mode],[data-yara-file],'
-    + '[data-pg-key],[data-tab],[data-act],[data-src],[data-step],[data-group],[data-preset],[data-goto-step],[data-jobs-filter],[data-static-filter],[data-files-sub],[data-proc-filter]');
+    + '[data-pg-key],[data-tab],[data-act],[data-src],[data-step],[data-group],[data-preset],[data-install-mode],[data-goto-step],[data-jobs-filter],[data-static-filter],[data-files-sub],[data-proc-filter]');
   if (!t || t.disabled) return;
   const d = t.dataset;
   if (d.openJob) openJob(d.openJob);
@@ -634,6 +658,7 @@ document.addEventListener('click', e => {
   else if (d.step !== undefined) goStep(parseInt(d.step, 10));
   else if (d.group) goGroup(d.group);
   else if (d.preset) applyPreset(d.preset);
+  else if (d.installMode) setInstallMode(d.installMode);
   else if (d.gotoStep !== undefined) { if (d.gotoGroup) goGroup(d.gotoGroup); goStep(parseInt(d.gotoStep, 10)); }
   else if (d.jobsFilter) { jobsFilter = d.jobsFilter; pages.jobs = 0; renderJobsList(); }
   else if (d.staticFilter) { staticFilter = d.staticFilter; pages.static = 0; if (activeJob) renderJob(activeJob); }
@@ -656,7 +681,9 @@ async function doAction(act) {
       case 'pcap': await post(`/api/jobs/${enc}/open?what=pcap`); break;
       case 'procmon': await post(`/api/jobs/${enc}/open?what=procmon`); break;
       case 'stop': await post(`/api/jobs/${enc}/stop`); break;
+      case 'finish-install': await post(`/api/jobs/${enc}/stop?after=120`); setTimeout(pollJob, 300); break;
       case 'sandbox': openSandboxModal(st); break;
+      case 'sandbox-manual': openSandboxModal(st, { manual: true }); break;
       case 'report': {
         const r = await fetch(`/api/jobs/${enc}/report`, { headers: SAFEBOX_TOKEN ? { 'X-SafeBox-Token': SAFEBOX_TOKEN } : {} });
         if (!r.ok) throw new Error('HTTP ' + r.status);
@@ -756,6 +783,11 @@ function renderJob(st) {
 function renderActions(st) {
   const sb = (st.stages.sandbox || {}).status, enc = encodeURIComponent(st.id);
   const main = [];
+  if (sb === 'running' && (st.options || {}).manual_install) {
+    const at = String((st.sandbox || {}).finish_at || '');
+    main.push(at ? `<span class="chip tone-ok">${ic('check')} Kurulum bitti olarak işaretlendi · ${esc(at.slice(11, 16))}'de durur</span>`
+      : `<button class="btn btn-primary" data-act="finish-install" title="Kurulumu bitirdiyseniz basın: kurulan programın ilk davranışı için 2 dakika daha izlenir, sonra izleme biter.">${ic('check')} Kurulumu bitirdim</button>`);
+  }
   if (sb === 'running') main.push(`<button class="btn btn-danger" data-act="stop">${ic('stop')} İzlemeyi şimdi bitir</button>`);
   else if (st.status !== 'running' && ['waiting', 'unavailable', 'error', 'done'].includes(sb))
     main.push(`<button class="btn btn-primary" data-act="sandbox">${ic('play')} ${sb === 'done' ? "Sandbox'ta tekrar çalıştır" : "Sandbox'ta çalıştır"}</button>`);
@@ -806,7 +838,21 @@ function renderBanner(st) {
     } else if (sb.status === 'done' && (st.verdict || {}).install_not_started) {
       html += callout('tone-med', 'alert', 'Kurulum başlamamış görünüyor — sonuç eksik',
         [`<span class="mono">${esc(target)}</span> çalıştı ama hiçbir alt işlem başlatmadı ve otomatik tıklayıcı hiçbir düğmeye basamadı. Büyük olasılıkla bir düğmeye (ör. "Install") basılmasını bekledi; kurulumun ne yaptığı incelenmedi.`,
-          "Ne yapabilirsiniz: <b>Sandbox'ta tekrar çalıştır</b> → listeden asıl kurulum dosyasını seçin (ör. <span class=\"mono\">Set-up.exe</span>) ve/veya <b>Pencereyi ekranda göster</b>'i açıp düğmeye kendiniz basın."]);
+          "Ne yapabilirsiniz: <b>Sandbox'ta tekrar çalıştır</b> → listeden asıl kurulum dosyasını seçin (ör. <span class=\"mono\">Set-up.exe</span>) ve/veya <b>Kurulumu ben ilerleteceğim</b>'i seçip düğmeye kendiniz basın.",
+          `<button class="btn btn-sm mt-sm" data-act="sandbox-manual">${ic('play')} Kurulumu ben ilerleteceğim — tekrar çalıştır</button>`]);
+    } else if (sb.status === 'done' && (st.verdict || {}).install_pending) {
+      const p = st.verdict.install_pending, who = `<span class="mono">${esc(p.process || '')}</span>${p.title ? ` — "${esc(p.title)}"` : ''}`;
+      const btns = asArr(p.buttons).map(x => `<span class="chip">${esc(x)}</span>`).join(' ');
+      const manual = !!(st.options || {}).manual_install;
+      html += p.state === 'running'
+        ? callout('tone-med', 'alert', 'Kurulum bitmedi — sonuç eksik',
+          [`Süre dolduğunda kurulum hâlâ sürüyordu: ${who} ${btns}`, 'Kurulumun yalnızca bir kısmı izlendi. İzleme süresini uzatıp tekrar çalıştırın.',
+            `<button class="btn btn-sm mt-sm" data-act="sandbox">${ic('play')} Süreyi uzatıp tekrar çalıştır</button>`])
+        : callout('tone-med', 'alert', 'Kurulum bitmedi — sonuç eksik',
+          [`Süre dolduğunda kurulum bir seçim bekliyordu: ${who} ${btns}`,
+            'Bu sonuç yalnızca kurulumun başını kapsıyor; kurulumun ne yaptığı tam görülmedi. "Zararsız" sonucuna bu yüzden güvenmeyin.',
+            manual ? 'Kurulum ekranları sonuna kadar (Finish / Kapat) ilerletilmeden izleme bitti. Tekrar çalıştırıp kurulumu tamamlayın, <b>Kurulumu bitirdim</b>\'e ondan sonra basın.' : '',
+            `<button class="btn btn-sm mt-sm" data-act="sandbox-manual">${ic('play')} Kurulumu ben ilerleteceğim — tekrar çalıştır</button>`].filter(Boolean));
     }
   }
   setHtml($('jobBanner'), `<div class="stack-sm">${html}</div>`);
@@ -898,7 +944,9 @@ function behaviorCategories(st, b, live) {
     const P = b.Persistence || {}, D = b.Defender || {}, F = b.Files || {};
     const advPers = asArr(P.WmiSubscriptions).concat(asArr(P.AppInitDlls), asArr(P.BitsJobs), asArr(P.PsProfiles), asArr(P.ComHijacks), asArr(P.ActiveSetup));
     const hosts = asArr((b.Hosts || {}).Added).concat(asArr((b.Hosts || {}).Removed).map(x => `[silindi] ${x}`));
-    const memYara = asObjs(b.MemoryYara).map(h => `${h.rule} — ${h.proc} (pid ${h.pid}): ${h.description}`);
+    const memLine = h => `${h.rule} — ${h.proc} (pid ${h.pid}): ${h.description}`;
+    const memYara = asObjs(b.MemoryYara).filter(h => !h.in_baseline).map(memLine);
+    const memNoise = asObjs(b.MemoryYara).filter(h => h.in_baseline).map(memLine);
     const pm = asArr((st.procmon_summary || {}).SensitiveEvents);
     return [
       { title: 'Kalıcılık', cat: 'cat-pers', boxes: [
@@ -922,6 +970,7 @@ function behaviorCategories(st, b, live) {
       ] },
       { title: 'Bellek', cat: 'cat-mem', boxes: [
         { key: 'memyara', title: 'Bellek dökümünde YARA eşleşmeleri', items: memYara, tone: 'crit' },
+        { key: 'memnoise', title: 'Temiz Windows Gezgini\'nde de eşleşenler (ortam gürültüsü)', items: memNoise, tone: 'info' },
         { key: 'memlive', title: 'Canlı bellek taraması', items: asArr(b.MemoryFindings), tone: 'crit' },
       ] },
       { title: 'Kararlılık ve etkileşim', cat: 'cat-proc', boxes: [
@@ -1306,7 +1355,12 @@ function renderLogTab(st) {
 }
 
 // ---------------------------------------------------------------- Sandbox launch modal
-function openSandboxModal(st) {
+function syncSbModalManual() {
+  const manual = $('sbModalManual').checked;
+  if (manual) { $('sbModalShowWindow').checked = true; $('sbModalSimUser').checked = false; }
+  ['sbModalShowWindow', 'sbModalSimUser'].forEach(id => { $(id).disabled = manual; $(id).closest('.opt').classList.toggle('locked', manual); });
+}
+function openSandboxModal(st, preset = {}) {
   const o = st.options || {};
   const targets = asArr(st.runnable_targets);
   $('sbModalTarget').innerHTML = '<option value="">Otomatik seç</option>' + targets.map(t => `<option value="${esc(t)}"${o.target === t ? ' selected' : ''}>${esc(t)}</option>`).join('');
@@ -1328,6 +1382,13 @@ function openSandboxModal(st) {
   const isUrl = st.mode === 'url';
   $('sbModalRunDlRow').classList.toggle('hidden', !isUrl);
   $('sbModalRunDl').checked = !!o.run_download;
+  $('sbModalManual').checked = preset.manual !== undefined ? !!preset.manual : !!o.manual_install;
+  $('sbModalManual').onchange = () => {
+    if (!$('sbModalManual').checked) { $('sbModalSimUser').checked = true; $('sbModalShowWindow').checked = false; }
+    syncSbModalManual();
+  };
+  syncSbModalManual();
+  if (preset.manual && parseInt($('sbModalDuration').value, 10) < 30) $('sbModalDuration').value = '30';
   ['sbModalTarget', 'sbModalTargetCustom', 'sbModalArgs', 'sbModalDllExport'].forEach(id => { $(id).closest('.field').classList.toggle('hidden', isUrl); });
   $('sbModalUser').value = o.vbox_user || '';
   $('sbModalPass').value = '';
@@ -1360,6 +1421,7 @@ $('btnSbModalStart').onclick = async () => {
     seed_honeyfiles: $('sbModalHoney').checked,
     fake_net: $('sbModFakeNet').checked,
     run_download: activeJob.mode === 'url' && $('sbModalRunDl').checked,
+    manual_install: $('sbModalManual').checked,
     sandbox_backend: $('sbModalBackend').value,
     vbox_vm: $('sbModalVm').value || '',
     vbox_snapshot: $('sbModalSnap').value || '',

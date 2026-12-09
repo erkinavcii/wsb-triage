@@ -198,6 +198,35 @@ $i2 = 'I' + 'nvoke-' + 'WebRequest' + ' a'
     assert got["iex"] == "True" and got["iwr"] == "True" and got["plain"] == "False", out
 
 
+@pytest.mark.skipif(not __import__("conftest").WINDOWS, reason="needs Windows PowerShell")
+def test_monitor_runs_with_invariant_culture(tmp_path):
+    """The rest of the monitor (-like, -replace, .ToLower(): 'PING.EXE'.ToLower() is 'p<dotless i>ng.exe' on Turkish
+    Windows) is fixed by one culture line at the top, before any function, and again in the FakeNet threads."""
+    import subprocess
+    from pathlib import Path
+    mon = Path(pipeline.__file__).parent / "sandbox" / "Inside-Sandbox.ps1"
+    text = mon.read_text(encoding="ascii")
+    line = "[System.Threading.Thread]::CurrentThread.CurrentCulture = [System.Globalization.CultureInfo]::InvariantCulture"
+    assert text.index(line) < text.index("\nfunction ") and text.count(line) == 3
+    for worker in ("$dnsScript = {", "$httpScript = {"):
+        body = text[text.index(worker):]
+        assert body.index(line) < body.index("try {"), worker
+    script = r"""
+[Threading.Thread]::CurrentThread.CurrentCulture = 'tr-TR'
+'before=' + ('PING.EXE'.ToLower() -eq 'ping.exe')
+%s
+'lower=' + ('PING.EXE'.ToLower() -eq 'ping.exe') + ' msi=' + ('.MSI'.ToLower() -eq '.msi')
+'like=' + ('C:\WINDOWS\System32\x.dll' -like '*\windows\*') + ' replace=' + (('INSTALL' -replace 'install', 'x') -eq 'x')
+""" % line
+    ps1 = tmp_path / "culture_test.ps1"
+    ps1.write_text(script, encoding="ascii")
+    out = subprocess.run(pipeline._windows_powershell() + ["-ExecutionPolicy", "Bypass", "-File", str(ps1)],
+                         env=pipeline._windows_powershell_env(), capture_output=True, text=True, timeout=120).stdout
+    got = dict(kv.split("=") for kv in out.split() if "=" in kv)
+    assert got["before"] == "False", out                       # the bug is real under tr-TR
+    assert got["lower"] == got["msi"] == got["like"] == got["replace"] == "True", out
+
+
 def test_monitor_opens_links_in_edge_and_saves_downloads():
     from pathlib import Path
     ps = (Path(pipeline.__file__).parent / "sandbox" / "Inside-Sandbox.ps1").read_text(encoding="utf-8")

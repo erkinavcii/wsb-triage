@@ -188,6 +188,7 @@ class JobRequest(BaseModel):
     seed_honeyfiles: Optional[bool] = True
     fake_net: Optional[bool] = False
     run_download: Optional[bool] = False
+    manual_install: Optional[bool] = False
     sandbox_backend: Optional[str] = "wsb"
     vbox_vm: Optional[str] = ""
     vbox_snapshot: Optional[str] = ""
@@ -211,6 +212,7 @@ class SandboxStartRequest(BaseModel):
     seed_honeyfiles: Optional[bool] = None
     fake_net: Optional[bool] = None
     run_download: Optional[bool] = None
+    manual_install: Optional[bool] = None
     sandbox_backend: Optional[str] = None
     vbox_vm: Optional[str] = None
     vbox_snapshot: Optional[str] = None
@@ -516,8 +518,9 @@ def jobs_cleanup(req: CleanupRequest):
 
 
 @app.post("/api/jobs/{case_id}/stop")
-def job_stop(case_id: str):
-    pipeline.request_stop(_job(case_id))
+def job_stop(case_id: str, after: int = 0):
+    """after > 0: "I finished the install", keep watching that many seconds (capped) before stopping."""
+    pipeline.request_stop(_job(case_id), after_sec=after)
     return {"status": "ok"}
 
 

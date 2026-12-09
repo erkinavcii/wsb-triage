@@ -23,7 +23,7 @@ SafeBox is a lightweight, local web-based triage and malware analysis workbench 
   </tr>
 </table>
 
-A new analysis is a four-step wizard: pick the source (file, folder, archive or link), pick a profile (Standard, Large installer, Suspicious file, Offline, Static only), adjust grouped settings if needed, then review and start. Results are split into paginated Summary, Behavior, Network, Files, Intel, Screen and Log tabs. *(The UI is in Turkish.)*
+A new analysis is a four-step wizard: pick the source (file, folder, archive or link), pick a profile (Standard, Large installer, Suspicious file, Offline, Static only) and who advances the installer, adjust grouped settings if needed, then review and start. Results are split into paginated Summary, Behavior, Network, Files, Intel, Screen and Log tabs. *(The UI is in Turkish.)*
 
 ---
 
@@ -34,13 +34,15 @@ A new analysis is a four-step wizard: pick the source (file, folder, archive or 
   - Samples and tools mapped strictly **Read-Only** (`C:\Analysis\input`, `C:\Analysis\tools`); only output is writable (`C:\Analysis\output`).
   - Configurable sandbox RAM allocation (2 GB up to 16 GB).
   - Automated LAN blocking firewall inside the sandbox: keeps internet access active for C2 observation while protecting local home/office subnets and host endpoints.
-  - Optional **simulated user interaction** (gentle cursor movement and UI Automation clicks scoped strictly to the sample's process tree) to bypass idle evasion or advance installer prompts.
+  - Optional **simulated user interaction** (gentle cursor movement and UI Automation clicks scoped strictly to the sample's process tree) to bypass idle evasion or advance installer prompts. The monitor runs with the invariant culture, so button and path matching behaves the same on every Windows language (on Turkish Windows "Install" did not match "install").
+  - **Who advances the installer:** SafeBox (auto-clicks) or you: the sandbox window comes to the front, nothing is clicked for you, and **"I finished the install"** ends the run two minutes later (so the installed program's first start is still recorded). Either way, a setup window still waiting for an answer (Next / Install / I agree) or still copying when the time runs out marks the result **incomplete ("setup not finished")**, with the window and its buttons named, instead of letting a half-run installer read as clean.
   - **Honeyfiles:** decoy browser profiles, wallet and document files; reading or encrypting them is a red finding.
   - **Offline mode with FakeNet:** internet off, a fake DNS / HTTP server inside the sandbox records every address the sample tries to reach.
   - Optional **standard-user run** to surface privilege-escalation attempts, and an optional **VirtualBox** backend (network isolation + clean snapshot from the UI) for samples that detect Windows Sandbox.
 - **Link (URL) Analysis:**
   - A link is never opened on the host. Edge opens it inside the sandbox with its own profile (no SmartScreen or download prompts), with internet and HTTPS decryption on.
   - The redirect chain is recorded, a VirusTotal URL report is looked up (the address only), and every file it downloads is copied out encoded and analyzed on the host without being run. Edge starting a non-Edge program is a red finding.
+  - Optional **run the download** (off by default): once the download finishes, the first runnable file (`.exe`, `.msi`, script) is started the way a user would open it and joins the sample's process tree; installer buttons are clicked only in that program's windows, never in web pages.
 - **HTTPS Decryption (optional):**
   - `mitmproxy` runs inside the sandbox with its CA trusted (system store plus `SSL_CERT_FILE` / `NODE_EXTRA_CA_CERTS`, QUIC blocked) and logs method, full URL, status, sizes and the first 1 KB sent. Data sent to abused services (Telegram, Discord webhooks, paste sites) is red.
 - **Deep Live Behavioral Monitoring & Attribution:**
@@ -52,7 +54,7 @@ A new analysis is a four-step wizard: pick the source (file, folder, archive or 
   - **PowerShell script blocks (event 4104):** ScriptBlockLogging is enabled before the baseline; blocks from the sample's PowerShell processes are reassembled and analyzed as decoded code (`-EncodedCommand` / base64 layers arrive as plain text).
 - **Dropped Files, Memory & Malware Family / C2 Config:**
   - Executables and scripts the sample drops (unsigned, suspicious locations first) are copied out XOR-encoded and get the same static analysis, signature, YARA and config extraction on the host, never run. A file the host antivirus removes is reported red.
-  - **Memory dumps:** private and executable memory of the sample's processes (an early dump after 6 s, since stealers exit fast, and one at the end) is scanned with YARA in RAM and then deleted.
+  - **Memory dumps:** private and executable memory of the sample's processes (an early dump after 6 s, since stealers exit fast, and one at the end) is scanned with YARA in RAM and then deleted. The code of Windows' own DLLs is left out (its API names matched our rules and made the official 7-Zip installer red), and a clean `explorer.exe` is dumped before the sample starts: a rule that matches it with the same strings is environment noise, a note instead of a red finding.
   - **Family and C2 config extraction** with [CAPE parsers](https://github.com/CAPESandbox/CAPE-parsers) (66 families) on the riskiest files and on carved PE images from the memory dumps. Runs in a separate process and environment; config addresses become C2 IOCs.
 - **Capabilities & Hidden Strings (capa / FLOSS, optional):**
   - Mandiant's [capa](https://github.com/mandiant/capa) lists what the riskiest unsigned programs can do, and [FLOSS](https://github.com/mandiant/flare-floss) recovers the strings they only build at run time; both run next to the sandbox and never execute the file.

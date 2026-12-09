@@ -1,6 +1,6 @@
 # Gelecek fikirler
 
-Henüz yapılmamış, üzerinde konuşulmuş geliştirmeler. Son güncelleme: 28 Kasım 2026, commit `9959f4d`. Proje bu noktada bir süre rafa kalkıyor; geri dönüldüğünde önce "Doğrulanmamış olanlar" bölümüne bakılmalı.
+Henüz yapılmamış, üzerinde konuşulmuş geliştirmeler. Son güncelleme: 9 Aralık 2026. Proje bu noktada bir süre rafa kalkıyor; geri dönüldüğünde önce "Doğrulanmamış olanlar" bölümüne bakılmalı.
 
 ## Yapılanlar (Kasım 2026)
 
@@ -14,19 +14,15 @@ Bu belgedeki eski fikirlerden yapılanlar, ayrıntıları commit mesajlarında:
 | Örneğin bıraktığı dosyaların ve çalıştırdığı PowerShell'in (4104) incelenmesi | `93ad499` |
 | Panel yeniden tasarımı: adım adım yeni analiz, sekmeli sonuçlar, sayfalama | `92a6c90` |
 | FLOSS / capa, birleşik kurallar, süreç ağacı | `9959f4d` |
-| Küçük düzeltmeler: zararsız adresler (Adobe içerik kimliği, usertrust, Passport.NET, Sentry telemetrisi), Edge kısayolu not oldu, yalnızca statik işte sandbox etiketleri gizlendi, capa / FLOSS Windows Job Object ile SafeBox'la birlikte kapanıyor, sandbox durum satırları Türkçe karakterli | (bu commit) |
-| Kod ↔ trafik karşılaştırması: kodda geçen ama bağlanılmayan ("uyuyan") adresler ve bağlanılan ama hiçbir dosyada geçmeyen adresler, Ağ sekmesinde ve raporda (bulgu değil, bilgi). DNS cevabı olan IP'ler ve düz metindeki sürüm numarası benzeri IP'ler sayılmıyor | (bu commit) |
-| Bağlantı analizinde "indirilen dosyayı da çalıştır" seçeneği (varsayılan kapalı): indirme bitince ilk çalıştırılabilir dosya açılır, örneğin ağacına girer, otomatik tıklama yalnızca onun pencerelerinde. Canlı denemede 7-Zip kurulumu indirildi, çalıştırıldı ve "Install"a basıldı | (bu commit) |
-| İzleyicide Türkçe "I" hatası: Windows PowerShell'in `-match`'i sistem diline göre çalıştığından Türkçe Windows'ta `'Install' -match '(?i)install'` yanlıştı. Otomatik tıklayıcı "Install" / "I Agree" düğmelerine hiç basamıyordu; `Invoke-Expression`, `IEX`, `Invoke-WebRequest` içeren komutlar şüpheli işaretlenmiyordu. Metin eşleşmeleri artık dilden bağımsız | (bu commit) |
-| İzleyicide PID yeniden kullanımı: kısa yaşayan bir süreç (canlı denemede örneğin `ping.exe`'si) PID'i başka sürece verilince kayıttan siliniyordu; eski kayıt artık korunuyor | (bu commit) |
-
-## Açık hata: bellek dökümü YARA'sında yanlış alarm (öncelikli)
-
-Bağlantı analizinde "indirileni çalıştır" ile resmi 7-Zip kurulumu (`7z2501-x64.exe`) çalıştırıldı, otomatik tıklayıcı "Install"a bastı ve kurulum bitti. Sonuç **kırmızı 10/10** çıktı: kurulum sürecinin bellek dökümünde `SafeBox_LSASS_Credential_Dump` (kritik) ile AMSI/ETW, pano, UAC ve yama kuralları eşleşti. Aynı dökümde birbiriyle ilgisiz 5 kuralın eşleşmesi, metinlerin 7-Zip'ten değil, sürecin yüklediği Windows kabuk / COM bileşenlerinin bellekteki izlerinden geldiğini gösteriyor (boştaki `powershell.exe` de 6 kural eşleştirmişti). Bu, dosya analizinde de kurulum programlarında olabilir; 4. madde yalnızca görünür kıldı.
-
-- **Önerilen çözüm:** Temel görüntü alınırken sandbox'taki temiz `explorer.exe`'nin de bellek dökümü alınır ve aynı kurallarla taranır. Temiz Explorer'da da eşleşen kurallar o çalıştırma için "ortam gürültüsü" sayılır; örnek süreçlerinde yalnızca bu kurallar eşleşiyorsa kırmızı değil not olur ("aynı metinler temiz Windows Gezgini'nin belleğinde de var").
-- **Ek olarak:** Döküm şu an özel bellekle birlikte yüklenen tüm DLL'lerin çalıştırılabilir bölümlerini de alıyor; yalnızca programın kendi görüntüsü ve özel bellek alınabilir.
-- Kanıt: `cases\20261209-121245_www.7-zip.org` (zaman çizelgesi ve `state.json` içindeki `MemoryYara`).
+| Küçük düzeltmeler: zararsız adresler (Adobe içerik kimliği, usertrust, Passport.NET, Sentry telemetrisi), Edge kısayolu not oldu, yalnızca statik işte sandbox etiketleri gizlendi, capa / FLOSS Windows Job Object ile SafeBox'la birlikte kapanıyor, sandbox durum satırları Türkçe karakterli | `0c0987e` |
+| Kod ↔ trafik karşılaştırması: kodda geçen ama bağlanılmayan ("uyuyan") adresler ve bağlanılan ama hiçbir dosyada geçmeyen adresler, Ağ sekmesinde ve raporda (bulgu değil, bilgi). DNS cevabı olan IP'ler ve düz metindeki sürüm numarası benzeri IP'ler sayılmıyor | `0c0987e` |
+| Bağlantı analizinde "indirilen dosyayı da çalıştır" seçeneği (varsayılan kapalı): indirme bitince ilk çalıştırılabilir dosya açılır, örneğin ağacına girer, otomatik tıklama yalnızca onun pencerelerinde. Canlı denemede 7-Zip kurulumu indirildi, çalıştırıldı ve "Install"a basıldı | `fb3ccf1` |
+| İzleyicide Türkçe "I" hatası: Windows PowerShell'in `-match`'i sistem diline göre çalıştığından Türkçe Windows'ta `'Install' -match '(?i)install'` yanlıştı. Otomatik tıklayıcı "Install" / "I Agree" düğmelerine hiç basamıyordu; `Invoke-Expression`, `IEX`, `Invoke-WebRequest` içeren komutlar şüpheli işaretlenmiyordu. Metin eşleşmeleri artık dilden bağımsız | `fb3ccf1` |
+| İzleyicide PID yeniden kullanımı: kısa yaşayan bir süreç (canlı denemede örneğin `ping.exe`'si) PID'i başka sürece verilince kayıttan siliniyordu; eski kayıt artık korunuyor | `0c0987e` |
+| Bellek dökümü YARA'sında yanlış alarm: resmi 7-Zip kurulumu kırmızı 10/10 çıkıyordu (LSASS, AMSI, pano, UAC kuralları). Döküm artık Windows'un kendi DLL'lerinin (System32, SysWOW64, WinSxS, .NET) kodunu almıyor (programın kendi görüntüsü her zaman alınır); ayrıca örnek başlamadan temiz `explorer.exe`'nin belleği taranıyor, orada da aynı metinlerle eşleşen kurallar kırmızı değil not. Canlı denemede 7-Zip dökümü 44 MB'tan 0,8 MB'a indi, eşleşme kalmadı, sonuç 4/10 | (bu commit) |
+| HTTPS çözmede mitmproxy'nin kendi `_MEI` klasöründeki WinDivert DLL'leri "örneğin bıraktığı dosya" diye dışarı alınıp capa / FLOSS'tan geçiriliyordu | (bu commit) |
+| İzleyicinin geri kalanı da Türkçe dil ayarından etkileniyordu: `-like`, `-match`, `-replace`, `Sort-Object` ve `ToLower()` sistem diline göre çalışıyor (`'PING.EXE'.ToLower()` → `pıng.exe`, `'.MSI'.ToLower()` → `.msı`, `'C:\WINDOWS' -like '*\windows*'` yanlış). İzleyici artık en başta ve FakeNet iş parçacıklarında dilden bağımsız (invariant) kültüre geçiyor. Canlı denemede uçtan uca çalıştı. Not: `@{}` sözlüklerinin metin anahtarları hâlâ dile bağlı, ama anahtarlar `ToLower()` ile yazıldığından sorun olmuyor | (bu commit) |
+| "Kurulumu kim ilerletecek?" seçimi (sihirbazda ve "Sandbox'ta tekrar çalıştır"da): SafeBox (otomatik tıklama) ya da kullanıcı (pencere öne gelir, tıklama kapalı, "Kurulumu bitirdim" izlemeyi 2 dk sonra bitirir). İzleyici süre sonunda örneğin açık kalan pencerelerini ve düğmelerini kaydediyor; hâlâ seçim bekleyen (Next / Install / Kabul) ya da yalnızca İptal düğmesi olan kurulum penceresi sonucu "Kurulum bitmedi" diye eksik işaretliyor (özette uyarı + "Kurulumu ben ilerleteceğim — tekrar çalıştır" düğmesi). Önceki kontrol yalnızca hiç başlamamış kurulumları görüyordu | (bu commit) |
 
 ## Doğrulanmamış olanlar (önce bunlar)
 
@@ -73,5 +69,4 @@ Herkese açık ve Triage'da analizi zaten bulunan **bilinen zararlı örnekleri*
 
 - **Yanlış alarm (Photoshop analizlerinden):** Yem dosyayı örnekle ilgisi olmayan, kullanıcının açtığı bir programın okuması (sandbox içinde Edge'i açınca Chrome'un "Local State" dosyasını ve masaüstündeki `wallet_keys.txt`'yi okuması) kırmızı değil not olsun. (Bağlantı analizinde Edge için yapıldı; dosya analizinde kullanıcının elle açtığı programlar için değil.)
 - **Disk kullanımı:** Sandbox kapandıktan sonra açılmış disk görüntüsünü (`image_root`, Photoshop'ta ~5,7 GB) silme seçeneği. ISO'daki dosya listesi analiz kaydında saklanır ki "tekrar çalıştır" listesi boş kalmasın; "süre bitince açık bırak" seçiliyse silinmez. Şimdilik kullanıcı elle siliyor.
-- **Özel çizilmiş butonlar:** Adobe kurulumu gibi web tabanlı pencerelerde otomatik tıklayıcı butonları göremiyor (Windows'a buton olarak bildirilmiyorlar). Ekran görüntüsünde butonu görsel olarak bulup tıklamak (OCR / görüntü eşleme) ile çözülebilir.
-- **Profil README'si:** FLOSS / capa ve birleşik kurallar `erkinavcii` profil README'sindeki SafeBox bölümüne henüz eklenmedi.
+- **Özel çizilmiş butonlar:** Adobe kurulumu gibi web tabanlı pencerelerde otomatik tıklayıcı butonları göremiyor (Windows'a buton olarak bildirilmiyorlar). Ekran görüntüsünde butonu görsel olarak bulup tıklamak (OCR / görüntü eşleme) ile çözülebilir. Takılan kurulum artık "Kurulum bitmedi" diye işaretleniyor ve "Kurulumu ben ilerleteceğim" ile elle bitirilebiliyor; otomatik tıklama yine de bu düğmeleri göremiyor.

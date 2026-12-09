@@ -19,6 +19,11 @@ param(
 
 $ErrorActionPreference = 'Continue'
 $ProgressPreference = 'SilentlyContinue'
+# The same results on every Windows language. The sandbox carries the host's language, and Windows PowerShell's
+# -like / -match / -replace / -split / Sort-Object and .ToLower() follow it: on Turkish Windows "I" lower-cases to a
+# dotless i, so 'PING.EXE'.ToLower() is 'p(dotless i)ng.exe' and 'C:\WINDOWS' -like '*\windows*' is False. Set before anything
+# else runs; the FakeNet runspaces set it again (new threads start with the system culture).
+[System.Threading.Thread]::CurrentThread.CurrentCulture = [System.Globalization.CultureInfo]::InvariantCulture
 if (-not $InputDir)  { $InputDir  = Join-Path $BasePath 'input' }
 if (-not $ToolsDir)  { $ToolsDir  = Join-Path $BasePath 'tools' }
 if (-not $OutputDir) { $OutputDir = Join-Path $BasePath 'output' }
@@ -126,7 +131,9 @@ $AutoClickBtnRx = '(?i)^(next|i.?leri|install|y.?kle|i\s*agree|accept|agree|kabu
 $AutoSkipBtnRx = '(?i)(cancel|iptal|decline|reddet|back|geri)'
 $LicenseAcceptRx = '(?i)(i\s*accept|i\s*agree|accept\s+the\s+(agreement|terms|license)|kabul\s*ediyorum|lisans.*kabul|onayl.yorum)'
 $AdwareSkipRx = '(?i)(toolbar|opera|avast|mcafee|norton|yandex|bing|yahoo|sponsor|optional|onerilen|recommended\s+offer)'
-if ($SimulateUser -and -not $TestMode) {
+$ManualInstall = [bool]($cfg.PSObject.Properties['ManualInstall'] -and $cfg.ManualInstall)
+# UI Automation also when nothing is clicked: the end-of-run check of the sample's open windows needs it.
+if (-not $TestMode) {
     try {
         Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes -ErrorAction SilentlyContinue
         Add-Type -TypeDefinition @"
@@ -309,6 +316,50 @@ function Invoke-FakeUser {
     } catch {
         if (-not $script:SimErrLogged) { $script:SimErrLogged = $true; Log "auto-click round failed: $($_.Exception.Message)" }
     }
+}
+
+# Windows of the sample (in link mode: of the program the link downloaded) still open when the observation ends, with
+# the buttons on them. An installer still showing "Next" / "Install" never finished: the run covered only its start.
+# The host decides what the buttons mean; here they are only listed (6 windows, 12 buttons each).
+function Get-PendingWindows {
+    if ($TestMode) { return @() }
+    $out = @()
+    try {
+        $scope = if ($cfg.PSObject.Properties['Url'] -and $cfg.Url) { $DownloadPids } else { $TreePids }
+        if (-not $scope -or $scope.Count -eq 0) { return @() }
+        $root = [System.Windows.Automation.AutomationElement]::RootElement
+        $wins = $root.FindAll([System.Windows.Automation.TreeScope]::Children, [System.Windows.Automation.Condition]::TrueCondition)
+        $btnCond = New-Object System.Windows.Automation.PropertyCondition([System.Windows.Automation.AutomationElement]::ControlTypeProperty, [System.Windows.Automation.ControlType]::Button)
+        $clsCond = New-Object System.Windows.Automation.PropertyCondition([System.Windows.Automation.AutomationElement]::ClassNameProperty, 'Button')
+        $actCond = New-Object System.Windows.Automation.OrCondition($btnCond, $clsCond)
+        foreach ($w in $wins) {
+            if ($out.Count -ge 6) { break }
+            try {
+                $wpid = [int]$w.Current.ProcessId
+                if (-not $scope.ContainsKey($wpid) -or $w.Current.IsOffscreen) { continue }
+                $names = @()
+                foreach ($b in $w.FindAll([System.Windows.Automation.TreeScope]::Descendants, $actCond)) {
+                    try {
+                        $n = ([string]$b.Current.Name).Trim()
+                        if (-not $n -or -not $b.Current.IsEnabled -or $b.Current.IsOffscreen) { continue }
+                        # The title bar's own minimize / maximize / X: UI Automation reports X as a button named
+                        # "Close" (seen live on 7-Zip's first page), which is not the setup's Close / Finish.
+                        if (@('Close', 'Minimize', 'Maximize', 'Restore') -contains [string]$b.Current.AutomationId) { continue }
+                        if ($n.Length -gt 40) { $n = $n.Substring(0, 40) }
+                        if ($names -notcontains $n) { $names += $n }
+                        if ($names.Count -ge 12) { break }
+                    } catch {}
+                }
+                $title = ([string]$w.Current.Name).Trim()
+                if ($title.Length -gt 120) { $title = $title.Substring(0, 120) }
+                $pname = ''
+                try { $pname = (Get-Process -Id $wpid -ErrorAction Stop).ProcessName + '.exe' } catch {}
+                $out += [ordered]@{ Pid = $wpid; Process = $pname; Title = $title; Buttons = @($names) }
+            } catch {}
+        }
+    } catch { Log "Open-window check failed: $($_.Exception.Message)" }
+    if ($out.Count) { Log ('Sample windows still open: ' + (@($out | ForEach-Object { "$($_.Process) '$($_.Title)' [" + ($_.Buttons -join ', ') + ']' }) -join '; ')) }
+    return $out
 }
 
 # ------------------------------------------------------------------ honeyfiles (infostealer / ransomware decoys)
@@ -1215,6 +1266,17 @@ public static class SafeBoxMem {
     [DllImport("kernel32.dll", SetLastError = true)]
     public static extern bool ReadProcessMemory(IntPtr hProcess, IntPtr lpBaseAddress, byte[] lpBuffer, int dwSize, out IntPtr lpNumberOfBytesRead);
 
+    [DllImport("kernel32.dll", CharSet = CharSet.Unicode, EntryPoint = "K32GetMappedFileNameW")]
+    public static extern uint GetMappedFileName(IntPtr hProcess, IntPtr lpv, StringBuilder lpFilename, uint nSize);
+
+    [DllImport("kernel32.dll", CharSet = CharSet.Unicode, EntryPoint = "K32GetProcessImageFileNameW")]
+    public static extern uint GetProcessImageFileName(IntPtr hProcess, StringBuilder lpImageFileName, uint nSize);
+
+    // Windows' own DLLs (System32, SysWOW64, WinSxS, .NET Framework). Their code holds API and system names that
+    // our rules look for (MiniDumpWriteDump, EtwEventWrite, AmsiScanBuffer ...), so it is left out of the dumps.
+    private static readonly Regex SystemImageRx = new Regex(@"\\Windows\\(System32|SysWOW64|WinSxS|Microsoft\.NET|assembly)\\",
+        RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+
     private static readonly string[] Indicators = new string[] {
         "api.telegram.org/bot",
         "discord.com/api/webhooks",
@@ -1258,11 +1320,18 @@ public static class SafeBoxMem {
 
     // Writes the process's private and executable memory (where unpacked / injected code lives) to a file,
     // XOR-encoded with key so the host's antivirus does not flag or delete the dump before it is scanned.
-    // Mapped data files are skipped. Returns the number of bytes written.
+    // Mapped data files and the code of Windows' own DLLs are skipped (the program's own image is always kept,
+    // even when it runs from System32). Returns the number of bytes written.
     public static long DumpProcess(int pid, string path, long maxBytes, byte[] key) {
         IntPtr hProc = OpenProcess(0x0410, false, pid);
         if (hProc == IntPtr.Zero) return 0;
         long written = 0;
+        Dictionary<long, bool> skipImage = new Dictionary<long, bool>();
+        string mainImage = "";
+        try {
+            StringBuilder mi = new StringBuilder(1024);
+            if (GetProcessImageFileName(hProc, mi, 1024) > 0) mainImage = mi.ToString();
+        } catch {}
         try {
             using (System.IO.FileStream fs = new System.IO.FileStream(path, System.IO.FileMode.Create, System.IO.FileAccess.Write)) {
                 long addr = 0;
@@ -1284,7 +1353,22 @@ public static class SafeBoxMem {
                     bool readable = (mbi.Protect & 0xEE) != 0;
                     bool executable = (mbi.Protect & 0xF0) != 0;
                     bool isPrivate = mbi.Type == 0x20000;
-                    if (committed && !noAccess && !guard && readable && (isPrivate || executable)) {
+                    bool take = isPrivate || executable;
+                    if (take && !isPrivate && mbi.Type == 0x1000000 && committed) {
+                        long ab = mbi.AllocationBase.ToInt64();
+                        bool skip;
+                        if (!skipImage.TryGetValue(ab, out skip)) {
+                            skip = false;
+                            try {
+                                StringBuilder sb = new StringBuilder(1024);
+                                string f = GetMappedFileName(hProc, mbi.AllocationBase, sb, 1024) > 0 ? sb.ToString() : "";
+                                skip = f.Length > 0 && SystemImageRx.IsMatch(f) && !string.Equals(f, mainImage, StringComparison.OrdinalIgnoreCase);
+                            } catch {}
+                            skipImage[ab] = skip;
+                        }
+                        if (skip) take = false;
+                    }
+                    if (committed && !noAccess && !guard && readable && take) {
                         long offset = 0;
                         while (offset < regionSize && written < maxBytes) {
                             int toRead = (int)Math.Min(buf.Length, Math.Min(regionSize - offset, maxBytes - written));
@@ -1394,6 +1478,26 @@ function Dump-ProcessMemory {
     }
     if ($out.Count) { Log ("Memory dumps: " + ($out -join '; ')) }
     return $out
+}
+
+# Reference dump of the clean Windows shell (explorer.exe), taken before the sample starts. A rule that matches
+# here as well matches the Windows environment, not the sample; the host compares the two.
+function Dump-Baseline {
+    if ($TestMode) { return @() }
+    try {
+        $ex = Get-Process -Name explorer -ErrorAction Stop | Sort-Object StartTime | Select-Object -First 1
+        $dir = Join-Path $OutputDir 'memdumps'
+        New-Item -ItemType Directory -Force -Path $dir | Out-Null
+        $file = Join-Path $dir ("explorer_{0}_base.xbin" -f $ex.Id)
+        $n = [SafeBoxMem]::DumpProcess($ex.Id, $file, [long]67108864, $MemDumpKey)
+        if ($n -gt 0) {
+            $line = "explorer.exe pid=$($ex.Id) baseline $([Math]::Round($n / 1MB, 1)) MB"
+            Log "Memory dump: $line"
+            return @($line)
+        }
+        Remove-Item -LiteralPath $file -Force -ErrorAction SilentlyContinue
+    } catch { Log "Baseline memory dump failed: $($_.Exception.Message)" }
+    return @()
 }
 
 # Early dumps: stealers often take what they want and exit within seconds, long before the end-of-run dump.
@@ -1565,8 +1669,15 @@ function Save-DroppedFiles($Items) {
     $dir = Join-Path $OutputDir 'dropped'
     $skipRx = '\\EBWebView\\|\\Microsoft\\Edge\\|\\WindowsApps\\|\\SandboxWork\\|\\mitmproxy_windows\\|\\Package Cache\\|\\WinSxS\\'
     $hotRx = '\\AppData\\|\\Temp\\|\\ProgramData\\|\\Users\\Public\\'
+    # mitmdump (HTTPS decryption) unpacks itself into %TEMP%\_MEI<hex>\, WinDivert DLLs included: the whole _MEI folder
+    # that holds its mitmproxy_windows part is ours (a sample built with PyInstaller has its own _MEI folder).
+    $mitmRoots = @($Items | ForEach-Object {
+            $m = [regex]::Match([string]$_.Path, '^(.*\\_MEI[0-9a-z]+\\)mitmproxy_windows\\', 'IgnoreCase, CultureInvariant')
+            if ($m.Success) { $m.Groups[1].Value } } | Select-Object -Unique)
     $cands = @($Items | Where-Object {
-            $_.SigStatus -ne 'Valid' -and -not (Test-Rx ([string]$_.Path) $skipRx) -and [long]$_.Size -le 33554432 -and
+            $ip = [string]$_.Path
+            -not @($mitmRoots | Where-Object { $ip.StartsWith($_, [StringComparison]::OrdinalIgnoreCase) }).Count -and
+            $_.SigStatus -ne 'Valid' -and -not (Test-Rx $ip $skipRx) -and [long]$_.Size -le 33554432 -and
             -not ($cfg.Url -and [string]$_.Path -match '\\Downloads\\') } |
         Sort-Object @{ E = { if (Test-Rx ([string]$_.Path) $hotRx) { 0 } else { 1 } } }, @{ E = { [long]$_.Size } } |
         Select-Object -First 25)
@@ -1669,6 +1780,7 @@ function Start-FakeNet {
     $script:FakeNetState.Stop = $false
     $dnsScript = {
         param($state)
+        [System.Threading.Thread]::CurrentThread.CurrentCulture = [System.Globalization.CultureInfo]::InvariantCulture
         try {
             $udp = New-Object System.Net.Sockets.UdpClient([System.Net.IPEndPoint]::new([System.Net.IPAddress]::Loopback, 53))
             $udp.Client.ReceiveTimeout = 500
@@ -1714,6 +1826,7 @@ function Start-FakeNet {
 
     $httpScript = {
         param($state)
+        [System.Threading.Thread]::CurrentThread.CurrentCulture = [System.Globalization.CultureInfo]::InvariantCulture
         try {
             $tcp = New-Object System.Net.Sockets.TcpListener([System.Net.IPAddress]::Loopback, 80)
             $tcp.Start()
@@ -1869,6 +1982,8 @@ function Stop-HttpsDecrypt {
 # ------------------------------------------------------------------ 3. run sample + watch
 Start-HttpsDecrypt
 Start-FakeNet
+Set-Status 'Temiz Windows Gezgini bellegi aliniyor (karsilastirma icin)'
+$baselineDump = @(Dump-Baseline)
 $watchStart = (Get-Date).AddSeconds(-2)
 $startedAt = Get-Date
 if ($targetFile) {
@@ -1970,11 +2085,12 @@ while ((Get-Date) -lt $end) {
     Start-Sleep -Seconds 1
 }
 Update-Watch $watchStart
+$pendingWindows = @(Get-PendingWindows)
 Import-AuditProcesses $startedAt
 Update-HoneyReads $startedAt
 $memFindings = @(Scan-ProcessMemory)
 Set-Status 'Bellek dokumu aliniyor (ornek islemleri)'
-$memDumps = @($script:EarlyDumpList) + @(Dump-ProcessMemory)
+$memDumps = @($baselineDump) + @($script:EarlyDumpList) + @(Dump-ProcessMemory)
 $downloads = @(Save-Downloads)
 $crashes = @(Get-CrashEvents $startedAt)
 Test-LanBlock
@@ -2131,7 +2247,9 @@ $result = [ordered]@{
     DownloadSkipped = @($script:DlSkipped)
     FakeNetRequests = @($fakeNetReqs)
     AutoClicks      = @($script:ClickedActions)
-    Processes       = @($Procs.Values | Where-Object { $MonitorNames -notcontains ([string]$_.Name).ToLower() } | Sort-Object FirstSeen)
+    PendingWindows  = @($pendingWindows)
+    ManualInstall   = $ManualInstall
+    Processes      = @($Procs.Values | Where-Object { $MonitorNames -notcontains ([string]$_.Name).ToLower() } | Sort-Object FirstSeen)
     Network         = [ordered]@{
         Connections  = @($Conns.Values | Sort-Object FirstSeen)
         DnsCache     = @($DnsSeen.Values | Sort-Object Name)

@@ -6,7 +6,7 @@
   <title>SafeBox</title>
   <meta name="safebox-token" content="" />
   <link rel="icon" href="data:," />
-  <link rel="stylesheet" href="/static/styles.css?v=8" />
+  <link rel="stylesheet" href="/static/styles.css?v=10" />
 </head>
 <body>
 
@@ -125,6 +125,20 @@
               </div>
               <div class="preset-grid" id="presetGrid"></div>
               <div id="presetNote"></div>
+              <div id="installModeBox" class="stack-sm">
+                <div class="group-head"><h3>Kurulumu kim ilerletecek?</h3><p>Kurulum programlarında sonucun ne kadarını kapsadığını belirler.</p></div>
+                <div class="preset-grid preset-grid-2">
+                  <button type="button" class="preset tone-accent" data-install-mode="auto">
+                    <span class="preset-title"><span class="dot"></span>SafeBox ilerletsin</span>
+                    <span class="preset-desc">Next, Install, Kabul gibi düğmelere otomatik basar. Özel çizilmiş düğmelerde (ör. Adobe) takılabilir; takılırsa sonuçta "Kurulum bitmedi" uyarısı çıkar.</span>
+                  </button>
+                  <button type="button" class="preset cat-proc" data-install-mode="manual">
+                    <span class="preset-title"><span class="dot"></span>Ben ilerleteceğim</span>
+                    <span class="preset-desc">Sandbox penceresi ekrana gelir, otomatik tıklama kapanır; düğmelere siz basarsınız. Bitince panelde "Kurulumu bitirdim"e basın, 2 dakika daha izlenip kapanır.</span>
+                  </button>
+                </div>
+                <input type="checkbox" id="optManual" class="hidden" />
+              </div>
             </div>
 
             <!-- step 3: settings -->
@@ -374,6 +388,7 @@
       <div class="modal-head"><h3>Sandbox'ta çalıştır</h3><button data-close="sandboxModal" class="btn btn-sm btn-icon btn-ghost" title="Kapat"><i data-ic="x"></i></button></div>
       <div class="modal-body">
         <div class="section-title cat-proc"><span class="dot"></span> Hedef</div>
+        <label class="opt"><input type="checkbox" class="switch" id="sbModalManual" /><span class="opt-text"><span class="opt-title">Kurulumu ben ilerleteceğim</span><span class="opt-desc">Pencere ekrana gelir, otomatik tıklama kapanır. Kurulumu bitirince panelde "Kurulumu bitirdim"e basın; 2 dakika daha izlenip kapanır.</span></span></label>
         <label class="opt hidden" id="sbModalRunDlRow"><input type="checkbox" class="switch" id="sbModalRunDl" /><span class="opt-text"><span class="opt-title">İndirilen dosyayı da çalıştır</span><span class="opt-desc">Bağlantının indirdiği ilk çalıştırılabilir dosya sandbox'ta açılır ve izlenir.</span></span></label>
         <div class="grid-2" id="sbModalTargetGrid">
           <div class="field span-all"><label class="label" for="sbModalTarget">Çalıştırılacak dosya</label><select id="sbModalTarget" class="select"></select></div>
@@ -451,6 +466,6 @@
     </div>
   </div>
 
-  <script src="/static/app.js?v=8" defer></script>
+  <script src="/static/app.js?v=10" defer></script>
 </body>
 </html>

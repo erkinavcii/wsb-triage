@@ -80,6 +80,8 @@ DEFAULT_OPTIONS = {
     "seed_honeyfiles": True,
     "fake_net": False,
     "run_download": False,          # link mode: run the downloaded file in the sandbox
+    # The user advances the installer: window on screen, no auto-clicks, "I finished the install" ends the run a bit later
+    "manual_install": False,
     "sandbox_backend": "wsb",
     "vbox_vm": "",
     "vbox_snapshot": "",
@@ -848,7 +850,7 @@ def cleanup_jobs(days: int) -> List[str]:
 _SANDBOX_OVERRIDE_KEYS = {
     "target", "target_args", "dll_export", "duration_min", "memory_mb",
     "network", "keep_sandbox_open", "show_sandbox_window", "enable_vgpu", "decrypt_https", "simulate_user", "run_as_standard_user",
-    "seed_honeyfiles", "fake_net", "run_download", "sandbox_backend", "vbox_vm", "vbox_snapshot", "vbox_user",
+    "seed_honeyfiles", "fake_net", "run_download", "manual_install", "sandbox_backend", "vbox_vm", "vbox_snapshot", "vbox_user",
 }
 
 
@@ -1972,8 +1974,8 @@ def _memory_family_scan(job: Job, out: Path) -> List[Dict[str, Any]]:
     files = []
     for p in sorted(d.iterdir()):
         m = _MEMDUMP_RX.match(p.name)
-        if m and p.is_file() and p.stat().st_size <= _MEMDUMP_MAX_FILE:
-            when = ", erken döküm" if m.group("early") else ""
+        if m and not m.group("base") and p.is_file() and p.stat().st_size <= _MEMDUMP_MAX_FILE:
+            when =", erken döküm" if m.group("early") else ""
             files.append({"label": f"{m.group('proc')}.exe (pid {m.group('pid')}{when})", "path": str(p),
                           "xor_key": MEMDUMP_KEY.hex()})
     if not files:
@@ -2352,6 +2354,7 @@ _MONITOR_STATUS_TR = {
     "Disk goruntusu sandbox diskine kopyalaniyor": "Disk görüntüsü sandbox diskine kopyalanıyor",
     "Temiz sistem goruntusu (baseline) aliniyor": "Karşılaştırma için temiz sistem görüntüsü alınıyor",
     "Bellek dokumu aliniyor (ornek islemleri)": "Örneğin işlemlerinin bellek dökümü alınıyor",
+    "Temiz Windows Gezgini bellegi aliniyor (karsilastirma icin)": "Karşılaştırma için temiz Windows Gezgini'nin belleği alınıyor",
     "Ag kaydi durduruluyor ve donusturuluyor": "Ağ kaydı durduruluyor ve dönüştürülüyor",
     "Son sistem goruntusu aliniyor ve karsilastiriliyor": "Son sistem görüntüsü alınıyor ve karşılaştırılıyor",
     "done": "İzleme bitti, sonuçlar toplanıyor",
@@ -2528,6 +2531,7 @@ def sandbox_config(job: Job, duration: int, https_ok: bool) -> Dict[str, Any]:
     """config.json the monitor inside the sandbox reads."""
     url_mode = job.state.get("mode") == "url"
     run_download = url_mode and bool(job.opt("run_download"))
+    manual = bool(job.opt("manual_install"))
     return {
         "Target": job.opt("target") or "",
         "TargetArgs": job.opt("target_args") or "",
@@ -2539,8 +2543,9 @@ def sandbox_config(job: Job, duration: int, https_ok: bool) -> Dict[str, Any]:
         "BlockLan": bool(job.opt("network")),
         "FakeNet": bool(job.opt("fake_net")),
         # Link mode keeps the auto-clicker off on web pages; with "run the download" the monitor clicks only in the
-        # downloaded program's windows.
-        "SimulateUser": (bool(job.opt("simulate_user")) and not url_mode) or run_download,
+        # downloaded program's windows. When the user advances the installer themself, nothing is clicked for them.
+        "SimulateUser": ((bool(job.opt("simulate_user")) and not url_mode) or run_download) and not manual,
+        "ManualInstall": manual,
         "DecryptHttps": https_ok,
         "Url": str(job.opt("url") or "") if url_mode else "",
         "RunDownload": run_download,
@@ -2572,6 +2577,7 @@ def stage_sandbox(job: Job) -> None:
             out.mkdir()
         tools = job.tools_dir
         (tools / "stop.flag").unlink(missing_ok=True)
+        job.state.setdefault("sandbox", {}).pop("finish_at", None)      # "I finished the install" of an earlier run
         shutil.copy2(MONITOR_SCRIPT, tools / "Inside-Sandbox.ps1")
         want_https = bool(job.opt("decrypt_https")) and bool(job.opt("network")) and backend == "wsb"
         https_ok = want_https and mitm_available()
@@ -2625,7 +2631,7 @@ def stage_sandbox(job: Job) -> None:
             job.log("Windows Sandbox başlatıldı. Örnek bir kurulum penceresi açarsa sandbox penceresinin içinden ilerleyebilirsiniz.")
             wsb_sid = sbm.launch_sandbox(wsb)
             env_started = True
-            _arrange_sandbox_window_when_ready(job, bool(job.opt("show_sandbox_window")))
+            _arrange_sandbox_window_when_ready(job, bool(job.opt("show_sandbox_window")) or bool(job.opt("manual_install")))
             _observe_sandbox_loop(job, out, duration, sbm.sandbox_state)
 
         if job.state.pop("cancel_requested", None):
@@ -2642,13 +2648,18 @@ def stage_sandbox(job: Job) -> None:
             job.log("İzleyici durdu; 'kapatma' seçili olmadığı için ortam açık bırakıldı. İçindekileri ana bilgisayara kopyalamayın.")
 
         mem_yara: List[Dict[str, Any]] = []
+        mem_base: List[Dict[str, Any]] = []
         mem_families: List[Dict[str, Any]] = []
         if (out / MEMDUMP_DIR).is_dir():
             job.stage("sandbox", "running", "Bellek dökümleri YARA ile taranıyor...")
             try:
-                mem_yara = scan_memory_dumps(out, keep=True)
+                mem_yara, mem_base = split_baseline_hits(scan_memory_dumps(out, keep=True))
                 job.log(f"Bellek dökümü taraması: {len(mem_yara)} YARA eşleşmesi"
                         + (": " + ", ".join(f"{h['rule']} ({h['proc']})" for h in mem_yara[:6]) if mem_yara else "."))
+                if mem_base:
+                    noise = sum(1 for h in mem_yara if h.get("in_baseline"))
+                    job.log(f"Temiz Windows Gezgini'nin belleğinde {len(mem_base)} kural eşleşti ("
+                            + ", ".join(h["rule"] for h in mem_base[:8]) + f"); örneğin {noise} eşleşmesi ortam gürültüsü sayıldı.")
                 job.stage("sandbox", "running", "Bellek dökümlerinde zararlı ailesi / ayar aranıyor...")
                 mem_families = _memory_family_scan(job, out)
                 if mem_families:
@@ -2674,6 +2685,7 @@ def stage_sandbox(job: Job) -> None:
         if beh:
             beh.get("Files", {}).pop("NewFilesSample", None)
             beh["MemoryYara"] = mem_yara
+            beh["MemoryYaraBaseline"] = mem_base
             beh["MemoryFamilies"] = mem_families
             if isinstance(beh.get("Https"), dict) or (out / "https_log.jsonl").is_file():
                 hs = beh.get("Https") if isinstance(beh.get("Https"), dict) else {}
@@ -2755,7 +2767,11 @@ def live_screen_path(job: Job) -> Optional[Path]:
 # ---------------------------------------------------------------- memory dumps (YARA on unpacked code)
 MEMDUMP_DIR = "memdumps"
 MEMDUMP_KEY = b"SafeBoxMemDump!7"            # same as $MemDumpKey in Inside-Sandbox.ps1
-_MEMDUMP_RX = re.compile(r"^(?P<proc>[A-Za-z0-9_][A-Za-z0-9_.-]{0,59})_(?P<pid>\d{1,7})(?P<early>_early)?\.xbin$")
+# <proc>_<pid>.xbin (end of run), <proc>_<pid>_early.xbin (while running), explorer_<pid>_base.xbin (clean Windows
+# shell before the sample started, the reference for environment noise).
+_MEMDUMP_RX = re.compile(r"^(?P<proc>[A-Za-z0-9_][A-Za-z0-9_.-]{0,59})_(?P<pid>\d{1,7})(?:(?P<early>_early)|(?P<base>_base))?\.xbin$")
+_BASELINE_NOTE = ("aynı metinler örnek başlamadan önce alınan temiz Windows Gezgini'nin belleğinde de var; "
+                  "Windows ortamından geliyor, tek başına kanıt değil")
 _MEMDUMP_MAX_FILE = 64 * 1024 * 1024 + 4096
 _MEMDUMP_CHUNK = 16 * 1024 * 1024
 _MEMDUMP_OVERLAP = 64 * 1024
@@ -2785,12 +2801,13 @@ def _xor_decode(data: bytes, key: bytes, offset: int = 0) -> bytes:
 def scan_memory_dumps(out: Path, keep: bool = False) -> List[Dict[str, Any]]:
     """YARA over the memory dumps the monitor wrote (output/memdumps/*.xbin). Packed or encrypted samples show
     their real code and strings only in memory. The dumps are decoded only in RAM and deleted afterwards (they
-    contain the sample's unpacked code and are large). Returns one entry per (process, rule)."""
+    contain the sample's unpacked code and are large). Returns one entry per (process, rule); the clean explorer.exe
+    reference dump has "baseline": True. "strings" is the union over all chunks."""
     d = out / MEMDUMP_DIR
     results: List[Dict[str, Any]] = []
     if not d.is_dir():
         return results
-    seen: set = set()
+    seen: Dict[Tuple[str, int, str, bool], Dict[str, Any]] = {}
     try:
         for p in sorted(d.iterdir()):
             m = _MEMDUMP_RX.match(p.name)
@@ -2798,6 +2815,7 @@ def scan_memory_dumps(out: Path, keep: bool = False) -> List[Dict[str, Any]]:
                 continue
             proc = m.group("proc") + ".exe"
             pid = int(m.group("pid"))
+            base = bool(m.group("base"))
             with open(p, "rb") as fh:
                 pos = 0
                 prev_tail = b""
@@ -2809,18 +2827,39 @@ def scan_memory_dumps(out: Path, keep: bool = False) -> List[Dict[str, Any]]:
                     pos += len(raw)
                     prev_tail = data[-_MEMDUMP_OVERLAP:]
                     for hit in yara_scanner.scan_bytes(data, proc):
-                        key = (proc.lower(), pid, hit["rule"])
+                        key = (proc.lower(), pid, hit["rule"], base)
                         if key in seen:
+                            prev = seen[key]["strings"]
+                            prev.extend(s for s in hit.get("strings") or [] if s not in prev and len(prev) < 16)
                             continue
-                        seen.add(key)
-                        results.append({"proc": proc, "pid": pid, "rule": hit["rule"],
-                                        "severity": str(hit.get("severity") or "medium").lower(),
-                                        "description": hit.get("description") or hit["rule"],
-                                        "strings": hit.get("strings") or []})
+                        entry = {"proc": proc, "pid": pid, "rule": hit["rule"],
+                                 "severity": str(hit.get("severity") or "medium").lower(),
+                                 "description": hit.get("description") or hit["rule"],
+                                 "strings": list(hit.get("strings") or [])}
+                        if base:
+                            entry["baseline"] = True
+                        seen[key] = entry
+                        results.append(entry)
     finally:
         if not keep:
             shutil.rmtree(d, ignore_errors=True)
     return results
+
+
+def split_baseline_hits(hits: List[Dict[str, Any]]) -> Tuple[List[Dict[str, Any]], List[Dict[str, Any]]]:
+    """Separates the clean-explorer reference hits from the sample's, and marks a sample hit "in_baseline" when the
+    same rule matched the reference with (at least) the same strings: then it is the Windows environment talking,
+    not the sample. A sample hit with a string the reference lacks stays a finding."""
+    base = [h for h in hits if h.get("baseline")]
+    sample = [h for h in hits if not h.get("baseline")]
+    ref: Dict[str, set] = {}
+    for h in base:
+        ref.setdefault(str(h.get("rule")), set()).update(h.get("strings") or [])
+    for h in sample:
+        r = str(h.get("rule"))
+        if r in ref and set(h.get("strings") or []) <= ref[r]:
+            h["in_baseline"] = True
+    return sample, base
 
 
 def quarantine_output(out: Path) -> List[str]:
@@ -2925,6 +2964,16 @@ def sanitize_sandbox_json(d: Any) -> Optional[Dict[str, Any]]:
         d["DownloadRun"] = ({k: str(dr.get(k) or "")[:400] for k in ("Name", "Started", "Command", "Error")}
                             | {"Pid": dr["Pid"] if isinstance(dr.get("Pid"), int) and not isinstance(dr.get("Pid"), bool) else 0}
                             if isinstance(dr, dict) else None)
+    if "PendingWindows" in d:
+        v = d["PendingWindows"]
+        d["PendingWindows"] = [
+            {"Pid": w["Pid"] if isinstance(w.get("Pid"), int) and not isinstance(w.get("Pid"), bool) else 0,
+             "Process": str(w.get("Process") or "")[:80], "Title": str(w.get("Title") or "")[:160],
+             "Buttons": [str(x)[:60] for x in (w.get("Buttons") if isinstance(w.get("Buttons"), list) else [])
+                         if isinstance(x, (str, int, float))][:12]}
+            for w in (v if isinstance(v, list) else []) if isinstance(w, dict)][:6]
+    if "ManualInstall" in d:
+        d["ManualInstall"] = d["ManualInstall"] is True
     for path in _OBJ_LISTS:
         p = parent(path)
         if p is not None:
@@ -2949,9 +2998,31 @@ def sanitize_sandbox_json(d: Any) -> Optional[Dict[str, Any]]:
     return d
 
 
-def request_stop(job: Job) -> None:
-    (job.tools_dir / "stop.flag").write_text(_now(), encoding="utf-8")
-    job.log("İzlemeyi erken bitirme isteği gönderildi.")
+FINISH_GRACE_SEC = 120      # "I finished the install": keep watching this long (first start, post-install tasks)
+
+
+def request_stop(job: Job, after_sec: int = 0) -> None:
+    """Ends the observation early. after_sec > 0 ("I finished the install"): the sandbox keeps being watched that long
+    first, so what the installed program does right after setup is still recorded; never later than the planned end."""
+    after_sec = max(0, min(int(after_sec or 0), 1800))
+    if not after_sec:
+        (job.tools_dir / "stop.flag").write_text(_now(), encoding="utf-8")
+        job.log("İzlemeyi erken bitirme isteği gönderildi.")
+        return
+    if job.state.get("sandbox", {}).get("finish_at"):
+        return                                    # already scheduled
+    when = time.time() + after_sec
+    job.state.setdefault("sandbox", {})["finish_at"] = datetime.fromtimestamp(when).strftime("%Y-%m-%d %H:%M:%S")
+    job.save()
+    job.log(f"Kurulumun bittiği bildirildi; {after_sec // 60} dakika daha izlenip izleme bitirilecek.")
+
+    def later():
+        time.sleep(after_sec)
+        if job.state.get("stages", {}).get("sandbox", {}).get("status") == "running":
+            (job.tools_dir / "stop.flag").write_text(_now(), encoding="utf-8")
+            job.log("Kurulum sonrası izleme süresi doldu; izleme bitiriliyor.")
+
+    threading.Thread(target=later, daemon=True).start()
 
 
 # ======================================================================== 6. network + report
@@ -3659,6 +3730,56 @@ def _installer_never_started(b: Dict[str, Any]) -> str:
             "kendiniz basın.")
 
 
+# Buttons on a sample window still open when the observation ended. A finished setup shows Finish / Close; a setup page
+# waiting for an answer shows Next / Install / I agree / OK; a setup still copying shows only Cancel.
+_SETUP_DONE_BTN_RX = re.compile(r"^\W*(finish|bitir|close|kapat|done|exit|çık|restart|reboot|yeniden\s+başlat)", re.I)
+_SETUP_PROMPT_BTN_RX = re.compile(r"^\W*(next|ileri|install|yükle|kur\b|i\s*agree|agree|accept|kabul|devam|continue|browse|"
+                                  r"gözat|yes|evet|no\b|hayır|skip|atla|retry|yeniden\s+dene|customi[sz]e|özelleştir|"
+                                  r"upgrade|güncelle|repair|onar|ok\b|tamam)", re.I)
+_SETUP_CANCEL_BTN_RX = re.compile(r"^\W*(cancel|iptal|abort|durdur|stop)\b", re.I)
+
+
+def _install_pending(b: Dict[str, Any]) -> Dict[str, Any]:
+    """The sample's setup was still open when the observation ended: waiting for an answer ("waiting") or still busy
+    with only Cancel on it ("running"). Then the run saw only the start of the installation and must not read as a
+    clean result. Returns {"state", "process", "title", "buttons", "note"}, or {}."""
+    if not isinstance(b, dict):
+        return {}
+    found: Dict[str, Any] = {}
+    for w in b.get("PendingWindows") or []:
+        if not isinstance(w, dict):
+            continue
+        btns = [str(x) for x in w.get("Buttons") or []]
+        # A page that still asks (Next / Install) is not finished even if "Close" is listed too: the title bar's X is
+        # reported as a "Close" button by older monitors.
+        if any(_SETUP_PROMPT_BTN_RX.search(x) for x in btns):
+            state = "waiting"
+        elif any(_SETUP_DONE_BTN_RX.search(x) for x in btns):
+            continue
+        elif btns and all(_SETUP_CANCEL_BTN_RX.search(x) or re.match(r"^\W*(<\s*)?(back|geri)\b", x, re.I) for x in btns):
+            state = "running"
+        else:
+            continue                                # a program's own window, not a setup page
+        if not found or (state == "waiting" and found["state"] == "running"):
+            found = {"state": state, "process": str(w.get("Process") or "?"), "title": str(w.get("Title") or ""),
+                     "buttons": btns[:8]}
+    if not found:
+        return {}
+    who = f"'{found['title']}' penceresi ({found['process']})" if found["title"] else f"{found['process']} penceresi"
+    manual = bool(b.get("ManualInstall"))
+    if found["state"] == "waiting":
+        found["note"] = (f"Kurulum bitmedi: süre dolduğunda {who} hâlâ açıktı ve bir seçim bekliyordu (düğmeler: "
+                         + ", ".join(found["buttons"]) + "). Bu sonuç yalnızca kurulumun başını kapsıyor; kurulumun ne yaptığı "
+                         "tam görülmedi. " + ("Kurulum ekranları sonuna kadar (Finish / Kapat) ilerletilmeden izleme bitti; "
+                                              "tekrar çalıştırıp kurulumu tamamladıktan sonra 'Kurulumu bitirdim'e basın."
+                                              if manual else "'Sandbox'ta tekrar çalıştır'da 'Kurulumu ben ilerleteceğim'i "
+                                              "seçip kurulumu kendiniz tamamlayın."))
+    else:
+        found["note"] = (f"Kurulum bitmedi: süre dolduğunda {who} hâlâ çalışıyordu (yalnızca İptal düğmesi vardı). "
+                         "Bu sonuç kurulumun yalnızca bir kısmını kapsıyor; izleme süresini uzatıp tekrar çalıştırın.")
+    return found
+
+
 def _flare_files(s: Dict[str, Any]) -> List[Dict[str, Any]]:
     return [f for f in ((s.get("flare") or {}).get("files") or []) if isinstance(f, dict)]
 
@@ -3826,7 +3947,8 @@ def _composite_rules(s: Dict[str, Any], b: Optional[Dict[str, Any]], url_mode: b
         if host_conns:
             ev.append(f"{host_conns[0].get('Process')} ağ bağlantısı kurdu ({host_conns[0].get('Remote')}:{host_conns[0].get('Port')})")
         ev += [f"capa: '{x}' enjeksiyon yeteneği" for x in capa_has("inject")][:2]
-        mem = [h for h in b.get("MemoryYara") or [] if isinstance(h, dict) and re.search(r"Hollow|Inject", str(h.get("rule")), re.I)]
+        mem = [h for h in b.get("MemoryYara") or [] if isinstance(h, dict) and not h.get("in_baseline")
+               and re.search(r"Hollow|Inject", str(h.get("rule")), re.I)]
         if mem:
             ev.append(f"bellekte {mem[0].get('rule')}")
         if ev:
@@ -4240,9 +4362,13 @@ def _compute_verdict(job: Job) -> None:
             base = proc.rsplit(".", 1)[0]
             if _BROWSER_ENGINE_RX.match(base) and sev != "critical":
                 continue                 # Chromium's own memory matches medium/high rules; only critical ones are worth a note
-            if _SCRIPT_ENGINE_RX.match(base) or _BROWSER_ENGINE_RX.match(base):   # first: engines match crack rules too
+            engine = _SCRIPT_ENGINE_RX.match(base) or _BROWSER_ENGINE_RX.match(base)
+            if engine or h.get("in_baseline"):   # first: engines and the Windows environment match crack rules too
+                why = (_ENGINE_NOTE if _SCRIPT_ENGINE_RX.match(base) else
+                       "tarayıcı motorunun kendi belleğinde bu kalıplar normalde de bulunur; tek başına kanıt değil"
+                       if engine else _BASELINE_NOTE)
                 g = mem_note_groups.setdefault((proc.lower(), str(h.get("rule"))), {"proc": proc, "rule": h.get("rule"),
-                                               "desc": h.get("description"), "pids": [], "browser": bool(_BROWSER_ENGINE_RX.match(base))})
+                                               "desc": h.get("description"), "pids": [], "why": why})
                 g["pids"].append(str(h.get("pid")))
             elif h.get("rule") in CRACK_YARA_RULES:
                 crack.append(msg_m)
@@ -4252,8 +4378,7 @@ def _compute_verdict(job: Job) -> None:
                 notes.append(msg_m + " (bellekte görüldü; tek başına kesin kanıt değil)")
         for g in mem_note_groups.values():
             who = f"pid {g['pids'][0]}" if len(g["pids"]) == 1 else f"{len(g['pids'])} süreç"
-            why = "tarayıcı motorunun kendi belleğinde bu kalıplar normalde de bulunur; tek başına kanıt değil" if g["browser"] else _ENGINE_NOTE
-            notes.append(f"Bellek dökümünde YARA [{g['rule']}]: {g['proc']} ({who}) — {g['desc']} ({why})")
+            notes.append(f"Bellek dökümünde YARA [{g['rule']}]: {g['proc']} ({who}) — {g['desc']} ({g['why']})")
         hs = b.get("Https") if isinstance(b.get("Https"), dict) else {}
         if hs.get("Requested"):
             if str(hs.get("Status")) not in ("done", "running"):
@@ -4343,6 +4468,7 @@ def _compute_verdict(job: Job) -> None:
     stg = s["stages"]
     finished = s.get("status") not in ("running",)
     missing = []
+    pending: Dict[str, Any] = {}
     if finished:
         if stg["vt"]["status"] != "done":
             missing.append("VirusTotal")
@@ -4358,12 +4484,16 @@ def _compute_verdict(job: Job) -> None:
                          "dosyanın davranışı incelenmedi — bu sonuç temiz olduğu anlamına gelmez. "
                          + " ".join(x for x in (str((s.get("sandbox") or {}).get("image_note") or ""),
                                                  str(b.get("TargetNote") or "")) if x))
-        elif not url_mode:
-            stalled = _installer_never_started(b)
+        else:
+            stalled = "" if url_mode else _installer_never_started(b)
             if stalled:
                 missing.append("Kurulum")
                 notes.append(stalled)
-    level = "red" if red else ("yellow" if (notes or crack) else ("green" if finished else "pending"))
+            pending = _install_pending(b)
+            if pending and not stalled:
+                missing.append("Kurulum")
+                notes.append(pending["note"])
+    level ="red" if red else ("yellow" if (notes or crack) else ("green" if finished else "pending"))
     verdict_obj: Dict[str, Any] = {"level": level, "red": red, "notes": notes, "crack": crack, "not_run": missing}
     verdict_obj.update(_score(red, crack, notes, missing, finished))
     verdict_obj["attack"] = _attack_techniques(red, crack, notes)
@@ -4371,8 +4501,10 @@ def _compute_verdict(job: Job) -> None:
         verdict_obj["composite"] = [{k: c[k] for k in ("id", "level", "title", "evidence")} for c in composite]
     if families_out:
         verdict_obj["families"] = families_out
-    if "Kurulum" in missing:
+    if "Kurulum" in missing and not pending:
         verdict_obj["install_not_started"] = True
+    if pending:
+        verdict_obj["install_pending"] = {k: pending[k] for k in ("state", "process", "title", "buttons")}
     if known_good:
         verdict_obj["known_good"] = known_good
     s["verdict"] = verdict_obj
@@ -4541,7 +4673,9 @@ def write_report(job: Job) -> None:
                     ("Çöken programlar (Windows hata kayıtları)", b.get("Crashes")),
                     ("Çözülmüş HTTPS istekleri", [f"{f.get('method')} {f.get('url')} → {f.get('status')} (gönderilen {f.get('req_bytes')} bayt)"
                                                   for f in ((b.get("Https") or {}).get("flows") or [])[:100] if isinstance(f, dict)]),
-                    ("Bellek dökümü YARA eşleşmeleri", [f"{h.get('rule')} — {h.get('proc')} (pid {h.get('pid')})" for h in b.get("MemoryYara") or [] if isinstance(h, dict)]),
+                    ("Bellek dökümü YARA eşleşmeleri", [f"{h.get('rule')} — {h.get('proc')} (pid {h.get('pid')})"
+                                                      + (" — temiz Windows Gezgini'nde de var" if h.get("in_baseline") else "")
+                                                      for h in b.get("MemoryYara") or [] if isinstance(h, dict)]),
                     ("Yeni zamanlanmış görevler", (b.get("Persistence") or {}).get("Tasks")), ("Otomatik başlatma kayıtları", (b.get("Persistence") or {}).get("RunKeys")),
                     ("Başlangıç klasörü", (b.get("Persistence") or {}).get("Startup")),
                     ("WMI kalıcılık abonelikleri", (b.get("Persistence") or {}).get("WmiSubscriptions")),
@@ -4558,6 +4692,8 @@ def write_report(job: Job) -> None:
                     ("Bellek taraması bulguları (MemoryFindings)", b.get("MemoryFindings")),
                     ("FakeNet yakalanan istekler", b.get("FakeNetRequests")),
                     ("Otomatik kurulum tıklamaları (AutoClicks)", b.get("AutoClicks")),
+                    ("Süre sonunda açık kalan pencereler", [f"{w.get('Process')} '{w.get('Title')}' — düğmeler: {', '.join(w.get('Buttons') or []) or 'yok'}"
+                                                            for w in b.get("PendingWindows") or [] if isinstance(w, dict)]),
                     ("Yeni çalıştırılabilir dosyalar", (b.get("Files") or {}).get("NewExecutables")),
                     ("Değiştirilen çalıştırılabilir dosyalar", (b.get("Files") or {}).get("ModifiedExecutables"))]
         for title, items in sections:
