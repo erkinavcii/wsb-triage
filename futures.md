@@ -16,7 +16,17 @@ Bu belgedeki eski fikirlerden yapılanlar, ayrıntıları commit mesajlarında:
 | FLOSS / capa, birleşik kurallar, süreç ağacı | `9959f4d` |
 | Küçük düzeltmeler: zararsız adresler (Adobe içerik kimliği, usertrust, Passport.NET, Sentry telemetrisi), Edge kısayolu not oldu, yalnızca statik işte sandbox etiketleri gizlendi, capa / FLOSS Windows Job Object ile SafeBox'la birlikte kapanıyor, sandbox durum satırları Türkçe karakterli | (bu commit) |
 | Kod ↔ trafik karşılaştırması: kodda geçen ama bağlanılmayan ("uyuyan") adresler ve bağlanılan ama hiçbir dosyada geçmeyen adresler, Ağ sekmesinde ve raporda (bulgu değil, bilgi). DNS cevabı olan IP'ler ve düz metindeki sürüm numarası benzeri IP'ler sayılmıyor | (bu commit) |
+| Bağlantı analizinde "indirilen dosyayı da çalıştır" seçeneği (varsayılan kapalı): indirme bitince ilk çalıştırılabilir dosya açılır, örneğin ağacına girer, otomatik tıklama yalnızca onun pencerelerinde. Canlı denemede 7-Zip kurulumu indirildi, çalıştırıldı ve "Install"a basıldı | (bu commit) |
+| İzleyicide Türkçe "I" hatası: Windows PowerShell'in `-match`'i sistem diline göre çalıştığından Türkçe Windows'ta `'Install' -match '(?i)install'` yanlıştı. Otomatik tıklayıcı "Install" / "I Agree" düğmelerine hiç basamıyordu; `Invoke-Expression`, `IEX`, `Invoke-WebRequest` içeren komutlar şüpheli işaretlenmiyordu. Metin eşleşmeleri artık dilden bağımsız | (bu commit) |
 | İzleyicide PID yeniden kullanımı: kısa yaşayan bir süreç (canlı denemede örneğin `ping.exe`'si) PID'i başka sürece verilince kayıttan siliniyordu; eski kayıt artık korunuyor | (bu commit) |
+
+## Açık hata: bellek dökümü YARA'sında yanlış alarm (öncelikli)
+
+Bağlantı analizinde "indirileni çalıştır" ile resmi 7-Zip kurulumu (`7z2501-x64.exe`) çalıştırıldı, otomatik tıklayıcı "Install"a bastı ve kurulum bitti. Sonuç **kırmızı 10/10** çıktı: kurulum sürecinin bellek dökümünde `SafeBox_LSASS_Credential_Dump` (kritik) ile AMSI/ETW, pano, UAC ve yama kuralları eşleşti. Aynı dökümde birbiriyle ilgisiz 5 kuralın eşleşmesi, metinlerin 7-Zip'ten değil, sürecin yüklediği Windows kabuk / COM bileşenlerinin bellekteki izlerinden geldiğini gösteriyor (boştaki `powershell.exe` de 6 kural eşleştirmişti). Bu, dosya analizinde de kurulum programlarında olabilir; 4. madde yalnızca görünür kıldı.
+
+- **Önerilen çözüm:** Temel görüntü alınırken sandbox'taki temiz `explorer.exe`'nin de bellek dökümü alınır ve aynı kurallarla taranır. Temiz Explorer'da da eşleşen kurallar o çalıştırma için "ortam gürültüsü" sayılır; örnek süreçlerinde yalnızca bu kurallar eşleşiyorsa kırmızı değil not olur ("aynı metinler temiz Windows Gezgini'nin belleğinde de var").
+- **Ek olarak:** Döküm şu an özel bellekle birlikte yüklenen tüm DLL'lerin çalıştırılabilir bölümlerini de alıyor; yalnızca programın kendi görüntüsü ve özel bellek alınabilir.
+- Kanıt: `cases\20261209-121245_www.7-zip.org` (zaman çizelgesi ve `state.json` içindeki `MemoryYara`).
 
 ## Doğrulanmamış olanlar (önce bunlar)
 
@@ -33,9 +43,8 @@ Kod ve testler var, ama gerçek koşulda denenmedi:
 [Triage](https://tria.ge/) (Recorded Future Sandbox) eksiklerimizi görmek için ölçüt olarak kullanıldı. İlk dört büyük fark (aile / ayar çıkarma, HTTPS çözme, bellek dökümü taraması, puan + ATT&CK) yapıldı. Kalanlar, önem sırasıyla:
 
 1. **Triage'ı istihbarat kaynağı olarak eklemek.** MalwareBazaar / Hybrid Analysis gibi hash ile API sorgusu (ücretsiz kayıt + API anahtarı, `https://tria.ge/api/v0/`, resmi Python istemcisi `hatching/triage`). Başkası taratmışsa puan, aile ve C2 ayarı yükleme yapmadan rapora gelir. Kolay (mevcut `intel_client.py`'nin bir benzeri), getirisi orta: VirusTotal / MalwareBazaar / Hybrid Analysis zaten var.
-2. **Bağlantı analizinde indirilen dosyayı çalıştırma seçeneği.** Şu an indirilen dosya çalıştırılmadan inceleniyor; davranışı için ikinci bir analiz gerekiyor. Aynı sandbox'ta, varsayılanı kapalı bir seçenekle indirilen dosyayı çalıştırıp izlemek. Dikkat: Edge'in kendi izlerini örneğinkilerden ayırma kuralları (`_edge_noise`) bu modda da geçerli olmalı.
-3. **JA3 / JA4 (TLS istemci parmak izi).** tshark ile ağ kaydından kolayca çıkar, ama tek başına anlamı yok: bilinen zararlı parmak izleri listesiyle karşılaştırılması gerekir. Ayrıca **HTTPS çözme açıkken dışarı çıkan el sıkışması mitmproxy'nin kendisine ait olur**, örneğin değil; yani yalnızca HTTPS çözme kapalıyken anlamlı. En düşük öncelik.
-4. **Linux, macOS, Android konukları:** kapsam Windows olduğu için eksik sayılmıyor.
+2. **JA3 / JA4 (TLS istemci parmak izi).** tshark ile ağ kaydından kolayca çıkar, ama tek başına anlamı yok: bilinen zararlı parmak izleri listesiyle karşılaştırılması gerekir. Ayrıca **HTTPS çözme açıkken dışarı çıkan el sıkışması mitmproxy'nin kendisine ait olur**, örneğin değil; yani yalnızca HTTPS çözme kapalıyken anlamlı. En düşük öncelik.
+3. **Linux, macOS, Android konukları:** kapsam Windows olduğu için eksik sayılmıyor.
 
 ### ⚠️ Triage'ı kullanırken dikkat
 

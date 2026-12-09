@@ -6,7 +6,7 @@
   <title>SafeBox</title>
   <meta name="safebox-token" content="" />
   <link rel="icon" href="data:," />
-  <link rel="stylesheet" href="/static/styles.css?v=7" />
+  <link rel="stylesheet" href="/static/styles.css?v=8" />
 </head>
 <body>
 
@@ -141,6 +141,7 @@
                 <div>
                   <div data-group-pane="run" class="stack">
                     <div class="group-head"><h3>Çalıştırma</h3><p>Sandbox'ta neyin, ne kadar süre ve hangi kaynaklarla çalıştırılacağı.</p></div>
+                    <label class="opt hidden" id="runDownloadRow"><input type="checkbox" class="switch" id="optRunDownload" /><span class="opt-text"><span class="opt-title">İndirilen dosyayı da çalıştır <span class="chip tone-med">Davranış izlenir</span></span><span class="opt-desc">Bağlantının indirdiği ilk çalıştırılabilir dosya (.exe, .msi, betik) indirme bitince sandbox'ta açılır ve davranışı izlenir; otomatik tıklama yalnızca onun pencerelerinde çalışır. Arşivler ve belgeler açılmaz. Kapalıyken indirilen dosya yalnızca çalıştırılmadan incelenir.</span></span></label>
                     <div class="grid-2">
                       <div class="field span-all">
                         <label class="label" for="targetInput">Çalıştırılacak dosya</label>
@@ -373,7 +374,8 @@
       <div class="modal-head"><h3>Sandbox'ta çalıştır</h3><button data-close="sandboxModal" class="btn btn-sm btn-icon btn-ghost" title="Kapat"><i data-ic="x"></i></button></div>
       <div class="modal-body">
         <div class="section-title cat-proc"><span class="dot"></span> Hedef</div>
-        <div class="grid-2">
+        <label class="opt hidden" id="sbModalRunDlRow"><input type="checkbox" class="switch" id="sbModalRunDl" /><span class="opt-text"><span class="opt-title">İndirilen dosyayı da çalıştır</span><span class="opt-desc">Bağlantının indirdiği ilk çalıştırılabilir dosya sandbox'ta açılır ve izlenir.</span></span></label>
+        <div class="grid-2" id="sbModalTargetGrid">
           <div class="field span-all"><label class="label" for="sbModalTarget">Çalıştırılacak dosya</label><select id="sbModalTarget" class="select"></select></div>
           <div class="field"><label class="label" for="sbModalTargetCustom">Listede yoksa yolu yazın</label><input id="sbModalTargetCustom" class="input" type="text" placeholder="Göreli yol" /></div>
           <div class="field"><label class="label" for="sbModalArgs">Komut satırı argümanı</label><input id="sbModalArgs" class="input" type="text" /></div>
@@ -449,6 +451,6 @@
     </div>
   </div>
 
-  <script src="/static/app.js?v=7" defer></script>
+  <script src="/static/app.js?v=8" defer></script>
 </body>
 </html>

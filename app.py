@@ -187,6 +187,7 @@ class JobRequest(BaseModel):
     run_as_standard_user: Optional[bool] = False
     seed_honeyfiles: Optional[bool] = True
     fake_net: Optional[bool] = False
+    run_download: Optional[bool] = False
     sandbox_backend: Optional[str] = "wsb"
     vbox_vm: Optional[str] = ""
     vbox_snapshot: Optional[str] = ""
@@ -209,6 +210,7 @@ class SandboxStartRequest(BaseModel):
     run_as_standard_user: Optional[bool] = None
     seed_honeyfiles: Optional[bool] = None
     fake_net: Optional[bool] = None
+    run_download: Optional[bool] = None
     sandbox_backend: Optional[str] = None
     vbox_vm: Optional[str] = None
     vbox_snapshot: Optional[str] = None

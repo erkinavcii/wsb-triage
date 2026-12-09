@@ -282,6 +282,7 @@ function setSrcMode(mode) {
     el.closest('.opt').classList.toggle('locked', mode === 'url');
   });
   ['targetInput', 'targetArgsInput', 'dllExportInput'].forEach(id => { $(id).disabled = mode === 'url'; });
+  $('runDownloadRow').classList.toggle('hidden', mode !== 'url');
   renderWizard();
 }
 function goStep(n) {
@@ -298,7 +299,7 @@ function goGroup(g) {
 
 function renderPresets() {
   const note = srcMode === 'url'
-    ? `<div class="callout tone-low">${ic('info')}<div><div class="callout-title">Bağlantı modu</div><div class="callout-body">Bağlantılar için internet ve HTTPS çözme her zaman açık, otomatik tıklama kapalıdır. Profil yalnızca süre, bellek ve diğer ayarları belirler.</div></div></div>` : '';
+    ? `<div class="callout tone-low">${ic('info')}<div><div class="callout-title">Bağlantı modu</div><div class="callout-body">Bağlantılar için internet ve HTTPS çözme her zaman açık, web sayfalarında otomatik tıklama kapalıdır. Profil yalnızca süre, bellek ve diğer ayarları belirler. İndirilen dosyanın da çalıştırılması Ayarlar → Çalıştırma'dan açılır.</div></div></div>` : '';
   setHtml($('presetGrid'), PRESETS.map(p => `<button class="preset ${p.tone} ${presetId === p.id ? 'active' : ''}" data-preset="${p.id}">
       <span class="preset-title"><span class="dot"></span>${esc(p.title)}</span>
       <span class="preset-desc">${esc(p.desc)}</span>
@@ -315,6 +316,7 @@ function wizardWarnings() {
   if (!$('optNetwork').checked && !$('optFakeNet').checked && srcMode === 'file') w.push(['tone-info', 'İnternet kapalı, FakeNet de kapalı', 'Örnek hiçbir yere bağlanamaz; ağ davranışı hakkında bilgi toplanmaz.']);
   if (!$('optSandbox').checked && srcMode === 'file') w.push(['tone-info', 'Dosya çalıştırılmayacak', 'Yalnızca statik analiz ve VirusTotal yapılır. Davranış incelemesi için sonradan "Sandbox\'ta çalıştır"a basın.']);
   if ($('optHttps').checked && srcMode === 'file') w.push(['tone-info', 'HTTPS çözme açık', 'Sertifika sabitleyen programlar (bazı kurulumlar, güncelleyiciler) bağlanamayabilir; bu davranışı değiştirebilir.']);
+  if (srcMode === 'url' && $('optRunDownload').checked) w.push(['tone-med', 'İndirilen dosya sandbox\'ta çalıştırılacak', 'Bağlantının indirdiği program açılıp izlenir. Sandbox tek kullanımlık ve ev ağı engelli; yine de bu, bir dosyayı çalıştırmak demektir.']);
   if ($('optShowWindow').checked) w.push(['tone-info', 'Sandbox penceresi ekrana gelecek', 'Kurulum sırasında düğmelere kendiniz basabilirsiniz; analiz bitene kadar pencereyi kapatmayın.']);
   return w;
 }
@@ -329,7 +331,7 @@ function renderSummary() {
   const items = [
     item('Kaynak', `<div class="strong break">${esc(srcMode === 'url' ? src : baseName(src))}</div><div class="faint small mono break">${esc(srcMode === 'url' ? 'Bağlantı · sandbox içindeki Edge\'de açılır' : src)}</div>${$('pwInput').value && srcMode === 'file' ? '<div class="small muted">Arşiv şifresi girildi</div>' : ''}`, edit(0)),
     item('Profil', `<div class="strong">${esc(preset ? preset.title : 'Özel ayarlar')}</div><div class="small muted">${esc(preset ? preset.desc : 'Profilden farklı ayarlar seçildi.')}</div>`, edit(1)),
-    item('Çalıştırma', srcMode === 'url' ? '<div class="small">Bağlantı Edge ile açılır.</div>'
+    item('Çalıştırma', srcMode === 'url' ? `<div class="small">Bağlantı Edge ile açılır.${$('optRunDownload').checked ? ' İndirilen ilk çalıştırılabilir dosya da çalıştırılır.' : ' İndirilen dosya çalıştırılmaz.'}</div>`
       : `<div class="small">Hedef: <span class="mono">${esc($('targetInput').value.trim() || 'otomatik seçilir')}</span>${$('targetArgsInput').value.trim() ? ` · argüman <span class="mono">${esc($('targetArgsInput').value.trim())}</span>` : ''}${$('dllExportInput').value.trim() ? ` · export <span class="mono">${esc($('dllExportInput').value.trim())}</span>` : ''}</div>`
       + `<div class="small muted">${esc(sel('durationInput'))} izlenir · ${esc(sel('memoryInput'))} bellek</div>`, edit(2, 'run')),
     item('Ortam ve pencere', `<div class="small">${esc(sel('backendInput'))}</div><div class="sum-list mt">${on(GROUP_OPTS.env)}</div>`, edit(2, 'env')),
@@ -410,6 +412,7 @@ function options() {
     run_as_standard_user: $('optStdUser').checked,
     seed_honeyfiles: $('optHoneyfiles').checked,
     fake_net: $('optFakeNet').checked,
+    run_download: srcMode === 'url' && $('optRunDownload').checked,
     notify: $('optNotify').checked,
     sandbox_backend: $('backendInput').value,
     vbox_vm: $('vboxVmInput').value,
@@ -1322,6 +1325,10 @@ function openSandboxModal(st) {
   $('sbModalStdUser').checked = !!o.run_as_standard_user;
   $('sbModalHoney').checked = o.seed_honeyfiles !== false;
   $('sbModFakeNet').checked = !!o.fake_net;
+  const isUrl = st.mode === 'url';
+  $('sbModalRunDlRow').classList.toggle('hidden', !isUrl);
+  $('sbModalRunDl').checked = !!o.run_download;
+  ['sbModalTarget', 'sbModalTargetCustom', 'sbModalArgs', 'sbModalDllExport'].forEach(id => { $(id).closest('.field').classList.toggle('hidden', isUrl); });
   $('sbModalUser').value = o.vbox_user || '';
   $('sbModalPass').value = '';
   const syncVbox = () => {
@@ -1352,6 +1359,7 @@ $('btnSbModalStart').onclick = async () => {
     run_as_standard_user: $('sbModalStdUser').checked,
     seed_honeyfiles: $('sbModalHoney').checked,
     fake_net: $('sbModFakeNet').checked,
+    run_download: activeJob.mode === 'url' && $('sbModalRunDl').checked,
     sandbox_backend: $('sbModalBackend').value,
     vbox_vm: $('sbModalVm').value || '',
     vbox_snapshot: $('sbModalSnap').value || '',

@@ -108,6 +108,8 @@ $SimulateUser = [bool]($cfg.PSObject.Properties['SimulateUser'] -and $cfg.Simula
 $FakeNet = [bool]($cfg.PSObject.Properties['FakeNet'] -and $cfg.FakeNet)
 $SeedHoneyfiles = if ($cfg.PSObject.Properties['SeedHoneyfiles']) { [bool]$cfg.SeedHoneyfiles } else { $true }
 $RunAsStandardUser = [bool]($cfg.PSObject.Properties['RunAsStandardUser'] -and $cfg.RunAsStandardUser)
+# Link mode: run the file the link downloads (off unless chosen). Auto-clicks then only touch that program's windows.
+$RunDownload = [bool]($cfg.PSObject.Properties['RunDownload'] -and $cfg.RunDownload -and $cfg.PSObject.Properties['Url'] -and $cfg.Url)
 $TargetArgs = if ($cfg.PSObject.Properties['TargetArgs'] -and $cfg.TargetArgs) { [string]$cfg.TargetArgs } else { '' }
 $DllExport = if ($cfg.PSObject.Properties['DllExport'] -and $cfg.DllExport) { [string]$cfg.DllExport } else { '' }
 $isAdmin = ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)
@@ -118,6 +120,7 @@ $script:SimLast = [datetime]::MinValue
 $script:SimRng = New-Object System.Random
 $script:ClickedBtns = @{}
 $script:AutoClicks = 0
+$script:SimDiag = 0
 $script:ClickedActions = New-Object System.Collections.ArrayList
 $AutoClickBtnRx = '(?i)^(next|i.?leri|install|y.?kle|i\s*agree|accept|agree|kabul|devam|continue|finish|bitir|tamam|ok)(\s*>+)*$'
 $AutoSkipBtnRx = '(?i)(cancel|iptal|decline|reddet|back|geri)'
@@ -140,6 +143,13 @@ public static class SafeBoxInput {
     } catch {}
 }
 
+# Case-insensitive match that does not depend on the system language. Windows PowerShell's -match follows the current
+# culture: on Turkish Windows "I" lower-cases to a dotless i, so 'Install' -match '(?i)install' was False (seen live:
+# the auto-clicker never pressed "Install", and Invoke-Expression / IEX / Invoke-WebRequest were not flagged).
+function Test-Rx([string]$Text, [string]$Pattern) {
+    if (-not $Text) { return $false }
+    return [regex]::IsMatch($Text, $Pattern, [System.Text.RegularExpressions.RegexOptions]'IgnoreCase, CultureInvariant')
+}
 function Add-ClickedAction([string]$Entry) {
     if ($script:ClickedActions.Count -lt 50) {
         [void]$script:ClickedActions.Add($Entry)
@@ -170,15 +180,36 @@ function Invoke-FakeUser {
         $root = [System.Windows.Automation.AutomationElement]::RootElement
         if (-not $root) { return }
         $wins = $root.FindAll([System.Windows.Automation.TreeScope]::Children, [System.Windows.Automation.Condition]::TrueCondition)
+        # Link mode: never click inside web pages; only the downloaded program's windows (when it was started).
+        $clickScope = if ($cfg.PSObject.Properties['Url'] -and $cfg.Url) { $DownloadPids } else { $TreePids }
+        # Diagnostics for the first rounds with something in scope: which top-level windows UI Automation sees
+        # (pid:name, * = in scope). Without this a clicker that never clicks leaves no trace.
+        $diag = ($script:SimDiag -lt 4 -and $clickScope.Count -gt 0)
+        if ($diag) {
+            $script:SimDiag++
+            $seen = @()
+            foreach ($w in $wins) {
+                try {
+                    $p = [int]$w.Current.ProcessId
+                    $n = [string]$w.Current.Name
+                    if ($n.Length -gt 30) { $n = $n.Substring(0, 30) }
+                    $seen += ('{0}:{1}{2}' -f $p, $n, $(if ($clickScope.ContainsKey($p)) { '*' } else { '' }))
+                } catch { $seen += '?' }
+            }
+            Log ('auto-click scan: scope=' + (@($clickScope.Keys) -join ',') + ' windows=' + ($seen -join ' | '))
+        }
+        # One window failing (Edge opens and closes windows all the time; one closed during the scan throws) must not
+        # end the whole round: each window has its own try, and the first error is logged once.
         foreach ($w in $wins) {
+          try {
             $wpid = [int]$w.Current.ProcessId
-            if (-not $TreePids.ContainsKey($wpid)) { continue }
+            if (-not $clickScope.ContainsKey($wpid)) { continue }
 
             $radioCond = New-Object System.Windows.Automation.PropertyCondition([System.Windows.Automation.AutomationElement]::ControlTypeProperty, [System.Windows.Automation.ControlType]::RadioButton)
             $radios = $w.FindAll([System.Windows.Automation.TreeScope]::Descendants, $radioCond)
             foreach ($r in $radios) {
                 $rname = ([string]$r.Current.Name).Trim()
-                if (-not $rname -or -not ($rname -match $LicenseAcceptRx) -or ($rname -match $AdwareSkipRx) -or -not $r.Current.IsEnabled -or $r.Current.IsOffscreen) { continue }
+                if (-not $rname -or -not (Test-Rx $rname $LicenseAcceptRx) -or (Test-Rx $rname $AdwareSkipRx) -or -not $r.Current.IsEnabled -or $r.Current.IsOffscreen) { continue }
                 $rtId = ($r.GetRuntimeId() -join '.')
                 $key = "$wpid|radio|$rtId|$rname"
                 if ($script:ClickedBtns.ContainsKey($key) -and ((Get-Date) - $script:ClickedBtns[$key]).TotalSeconds -lt 25) { continue }
@@ -199,7 +230,7 @@ function Invoke-FakeUser {
             $chks = $w.FindAll([System.Windows.Automation.TreeScope]::Descendants, $chkCond)
             foreach ($c in $chks) {
                 $cname = ([string]$c.Current.Name).Trim()
-                if (-not $cname -or -not ($cname -match $LicenseAcceptRx) -or ($cname -match $AdwareSkipRx) -or -not $c.Current.IsEnabled -or $c.Current.IsOffscreen) { continue }
+                if (-not $cname -or -not (Test-Rx $cname $LicenseAcceptRx) -or (Test-Rx $cname $AdwareSkipRx) -or -not $c.Current.IsEnabled -or $c.Current.IsOffscreen) { continue }
                 $rtId = ($c.GetRuntimeId() -join '.')
                 $key = "$wpid|chk|$rtId|$cname"
                 if ($script:ClickedBtns.ContainsKey($key) -and ((Get-Date) - $script:ClickedBtns[$key]).TotalSeconds -lt 25) { continue }
@@ -218,11 +249,21 @@ function Invoke-FakeUser {
 
             $btnCond = New-Object System.Windows.Automation.PropertyCondition([System.Windows.Automation.AutomationElement]::ControlTypeProperty, [System.Windows.Automation.ControlType]::Button)
             $lnkCond = New-Object System.Windows.Automation.PropertyCondition([System.Windows.Automation.AutomationElement]::ControlTypeProperty, [System.Windows.Automation.ControlType]::Hyperlink)
-            $actCond = New-Object System.Windows.Automation.OrCondition($btnCond, $lnkCond)
+            # Native Win32 buttons by window class too: UI Automation was seen reporting them as "Pane" before its
+            # proxies were ready.
+            $clsCond = New-Object System.Windows.Automation.PropertyCondition([System.Windows.Automation.AutomationElement]::ClassNameProperty, 'Button')
+            $actCond = New-Object System.Windows.Automation.OrCondition($btnCond, $lnkCond, $clsCond)
             $btns = $w.FindAll([System.Windows.Automation.TreeScope]::Descendants, $actCond)
+            if ($diag) {
+                $bl = @()
+                foreach ($b in $btns) {
+                    try { $bl += ('{0}/{1}/{2}/en={3}/off={4}' -f ([string]$b.Current.Name).Trim(), $b.Current.ControlType.ProgrammaticName, $b.Current.ClassName, $b.Current.IsEnabled, $b.Current.IsOffscreen) } catch { $bl += '?' }
+                }
+                Log ("auto-click window pid=$wpid buttons: " + ($bl -join ' | '))
+            }
             foreach ($b in $btns) {
                 $bname = ([string]$b.Current.Name).Trim()
-                if (-not $bname -or -not ($bname -match $AutoClickBtnRx) -or ($bname -match $AutoSkipBtnRx) -or -not $b.Current.IsEnabled -or $b.Current.IsOffscreen) { continue }
+                if (-not $bname -or -not (Test-Rx $bname $AutoClickBtnRx) -or (Test-Rx $bname $AutoSkipBtnRx) -or -not $b.Current.IsEnabled -or $b.Current.IsOffscreen) { continue }
                 $rtId = ($b.GetRuntimeId() -join '.')
                 $key = "$wpid|$rtId|$bname"
                 if ($script:ClickedBtns.ContainsKey($key) -and ((Get-Date) - $script:ClickedBtns[$key]).TotalSeconds -lt 25) { continue }
@@ -261,8 +302,13 @@ function Invoke-FakeUser {
                     return
                 }
             }
+          } catch {
+            if (-not $script:SimWinErrLogged) { $script:SimWinErrLogged = $true; Log "auto-click: skipped a window: $($_.Exception.Message)" }
+          }
         }
-    } catch {}
+    } catch {
+        if (-not $script:SimErrLogged) { $script:SimErrLogged = $true; Log "auto-click round failed: $($_.Exception.Message)" }
+    }
 }
 
 # ------------------------------------------------------------------ honeyfiles (infostealer / ransomware decoys)
@@ -684,6 +730,8 @@ function Compare-Set($Before, $After) {
 # ------------------------------------------------------------------ process / network watch
 $Procs = @{}
 $TreePids = @{}
+$DownloadPids = @{}
+$script:DlPendingPid = $null
 $Conns = @{}
 $DnsSeen = @{}
 $script:RootPid = $null
@@ -700,13 +748,18 @@ function Add-Proc([int]$ProcId, [int]$ParentId, [string]$Name, [string]$Path, [s
         $Procs["retired-$($script:RetiredSeq)"] = $Procs[$ProcId]
         $Procs.Remove($ProcId)
     }
-    $inTree = ($script:RootPid -and $ProcId -eq $script:RootPid) -or $TreePids.ContainsKey($ParentId)
+    # Link mode with "run the download": the downloaded file (started by this monitor) and its children belong to the
+    # sample's tree too, and are marked FromDownload so the host can tell them from programs Edge itself started.
+    $fromDl = ($script:DlPendingPid -and $ProcId -eq $script:DlPendingPid) -or $DownloadPids.ContainsKey($ParentId)
+    if ($fromDl) { $DownloadPids[$ProcId] = 1; $script:DlPendingPid = $null } elseif ($DownloadPids.ContainsKey($ProcId)) { $DownloadPids.Remove($ProcId) }
+    $inTree = ($script:RootPid -and $ProcId -eq $script:RootPid) -or $fromDl -or $TreePids.ContainsKey($ParentId)
     if ($inTree) { $TreePids[$ProcId] = 1 } elseif ($TreePids.ContainsKey($ProcId)) { $TreePids.Remove($ProcId) }
     $parent = if ($Procs.ContainsKey($ParentId)) { $Procs[$ParentId].Name } else { (Get-Process -Id $ParentId -ErrorAction SilentlyContinue).ProcessName }
     $ts = if ($SeenAt) { $SeenAt } else { (Get-Date).ToString('HH:mm:ss') }
     $rec = [pscustomobject]@{
         FirstSeen = $ts; Pid = $ProcId; Ppid = $ParentId; ParentName = $parent
-        Name = $Name; Path = $Path; CommandLine = $Cmd; InTree = [bool]$inTree; Suspicious = [bool]($Cmd -and $Cmd -match $SuspiciousCmdRx)
+        Name = $Name; Path = $Path; CommandLine = $Cmd; InTree = [bool]$inTree; Suspicious = [bool]($Cmd -and (Test-Rx $Cmd $SuspiciousCmdRx))
+        FromDownload = [bool]$fromDl
     }
     $Procs[$ProcId] = $rec
     if ($MonitorNames -notcontains ([string]$Name).ToLower()) {
@@ -751,7 +804,7 @@ function Import-AuditProcesses([datetime]$Since) {
                     if (-not $r.CommandLine -and $cmd) {
                         $r.CommandLine = $cmd
                         if (-not $r.Path) { $r.Path = $pPath }
-                        $r.Suspicious = [bool]($cmd -match $SuspiciousCmdRx)
+                        $r.Suspicious = [bool](Test-Rx $cmd $SuspiciousCmdRx)
                         if ($r.Suspicious) { Log "AUDIT4688 SUSPICIOUS pid=${newPid}: $cmd" }
                     }
                 } else {
@@ -781,7 +834,7 @@ function Update-Watch([datetime]$Since) {
             $r = $Procs[$procId]
             if (-not $r.CommandLine -and $p.CommandLine) {
                 $r.CommandLine = $p.CommandLine; $r.Path = $p.ExecutablePath
-                $r.Suspicious = [bool]($p.CommandLine -match $SuspiciousCmdRx)
+                $r.Suspicious = [bool](Test-Rx $p.CommandLine $SuspiciousCmdRx)
                 if ($r.Suspicious) { Log "SUSPICIOUS command line pid=${procId}: $($p.CommandLine)" }
             }
         } else {
@@ -869,10 +922,10 @@ $LauncherRx = '(?i)^(autorun|autoplay|start)'
 $CrackRx = '(?i)(patch|crack|loader|activat|keygen|genp)'
 function Get-TargetRank($f) {
     if ($f.Extension.ToLower() -eq '.dll') { return 10 }
-    if ($f.Name -match $DeprioritizeRx) { return 9 }
-    if ($f.Name -match $InstallerRx) { return 0 }
-    if ($f.Name -match $LauncherRx) { return 1 }
-    if ($f.Name -match $CrackRx) { return 2 }
+    if (Test-Rx $f.Name $DeprioritizeRx) { return 9 }
+    if (Test-Rx $f.Name $InstallerRx) { return 0 }
+    if (Test-Rx $f.Name $LauncherRx) { return 1 }
+    if (Test-Rx $f.Name $CrackRx) { return 2 }
     return 5
 }
 
@@ -1381,6 +1434,58 @@ function Dump-EarlySample {
     }
 }
 
+# Link analysis with "run the download": the first runnable file that finished downloading is started once, the way a
+# user would open it. A file counts as finished when Edge's temporary extensions are gone and its size held for one
+# round (5 s). The "downloaded from the internet" mark is removed first, or Windows would stop at a security prompt.
+# Archives, documents and disk images are left alone (logged).
+$DlRunExt = @('.exe', '.msi', '.bat', '.cmd', '.ps1', '.vbs', '.vbe', '.js', '.jse', '.wsf', '.hta', '.scr', '.com')
+$script:DlRun = $null
+$script:DlSizes = @{}
+$script:DlSkipped = New-Object System.Collections.ArrayList
+function Start-Download {
+    if (-not $RunDownload -or $script:DlRun -or $TestMode) { return }
+    $src = Join-Path $env:USERPROFILE 'Downloads'
+    $files = @(Get-ChildItem -LiteralPath $src -File -Force -ErrorAction SilentlyContinue |
+        Where-Object { $_.LastWriteTime -ge $startedAt -and $_.Extension -notin '.crdownload', '.partial', '.tmp' } |
+        Sort-Object LastWriteTime)
+    foreach ($f in $files) {
+        $ext = $f.Extension.ToLower()
+        if ($DlRunExt -notcontains $ext) {
+            if ($script:DlSkipped -notcontains $f.Name -and $script:DlSkipped.Count -lt 20) {
+                [void]$script:DlSkipped.Add($f.Name)
+                Log "Download not runnable, left as is: $($f.Name)"
+            }
+            continue
+        }
+        $prev = $script:DlSizes[$f.FullName]
+        $script:DlSizes[$f.FullName] = $f.Length
+        if ($null -eq $prev -or $prev -ne $f.Length) { continue }
+        try { Unblock-File -LiteralPath $f.FullName -ErrorAction SilentlyContinue } catch {}
+        $full = $f.FullName
+        switch ($ext) {
+            '.msi' { $exe = 'msiexec.exe'; $arg = "/i `"$full`"" }
+            '.ps1' { $exe = 'powershell.exe'; $arg = "-NoProfile -ExecutionPolicy Bypass -File `"$full`"" }
+            { $_ -in '.bat', '.cmd' } { $exe = 'cmd.exe'; $arg = "/c `"`"$full`"`"" }
+            { $_ -in '.vbs', '.vbe', '.js', '.jse', '.wsf' } { $exe = 'wscript.exe'; $arg = "`"$full`"" }
+            '.hta' { $exe = 'mshta.exe'; $arg = "`"$full`"" }
+            default { $exe = $full; $arg = '' }
+        }
+        try {
+            $p = if ($arg) { Start-Process -FilePath $exe -ArgumentList $arg -WorkingDirectory $f.DirectoryName -PassThru -ErrorAction Stop }
+                 else { Start-Process -FilePath $exe -WorkingDirectory $f.DirectoryName -PassThru -ErrorAction Stop }
+            $script:DlPendingPid = $p.Id
+            $cmdLine = if ($arg) { "`"$exe`" $arg" } else { "`"$exe`"" }
+            Add-Proc $p.Id $PID ([IO.Path]::GetFileName($exe)) $(if ($arg) { '' } else { $full }) $cmdLine
+            $script:DlRun = [ordered]@{ Name = $f.Name; Pid = $p.Id; Started = (Get-Date).ToString('HH:mm:ss'); Command = $cmdLine }
+            Log "Downloaded file started, pid $($p.Id): $cmdLine"
+        } catch {
+            $script:DlRun = [ordered]@{ Name = $f.Name; Pid = 0; Started = ''; Command = ''; Error = "$($_.Exception.Message)" }
+            Log "Downloaded file could not be started: $($f.Name): $($_.Exception.Message)"
+        }
+        return
+    }
+}
+
 # Link analysis: files Edge downloaded, copied out XOR-encoded (same key as the dumps) for analysis on the host.
 # Unfinished downloads are skipped. Caps: 20 files, 128 MB each, 256 MB in total.
 function Save-Downloads {
@@ -1461,9 +1566,9 @@ function Save-DroppedFiles($Items) {
     $skipRx = '\\EBWebView\\|\\Microsoft\\Edge\\|\\WindowsApps\\|\\SandboxWork\\|\\mitmproxy_windows\\|\\Package Cache\\|\\WinSxS\\'
     $hotRx = '\\AppData\\|\\Temp\\|\\ProgramData\\|\\Users\\Public\\'
     $cands = @($Items | Where-Object {
-            $_.SigStatus -ne 'Valid' -and [string]$_.Path -notmatch $skipRx -and [long]$_.Size -le 33554432 -and
+            $_.SigStatus -ne 'Valid' -and -not (Test-Rx ([string]$_.Path) $skipRx) -and [long]$_.Size -le 33554432 -and
             -not ($cfg.Url -and [string]$_.Path -match '\\Downloads\\') } |
-        Sort-Object @{ E = { if ([string]$_.Path -match $hotRx) { 0 } else { 1 } } }, @{ E = { [long]$_.Size } } |
+        Sort-Object @{ E = { if (Test-Rx ([string]$_.Path) $hotRx) { 0 } else { 1 } } }, @{ E = { [long]$_.Size } } |
         Select-Object -First 25)
     $out = @()
     $total = [long]0
@@ -1847,6 +1952,7 @@ while ((Get-Date) -lt $end) {
     if (($now - $lastSlowTick).TotalSeconds -ge 5) {
         $lastSlowTick = $now
         Update-Watch $watchStart
+        Start-Download
         Update-HoneyReads $startedAt
         Test-LanBlock
         Invoke-FakeUser
@@ -1908,7 +2014,7 @@ if ($procmon -and -not $TestMode) {
                                 Record-HoneyRead $hm.Groups[4].Value $hm.Groups[1].Value ([int]$hm.Groups[2].Value)
                             }
                         }
-                        if ($sensitiveHits.Count -lt 100 -and $line -match $rxSens) {
+                        if ($sensitiveHits.Count -lt 100 -and (Test-Rx $line $rxSens)) {
                             $trim = $line.Substring(0, [Math]::Min(240, $line.Length))
                             if (-not $hitSeen.ContainsKey($trim)) {
                                 $hitSeen[$trim] = 1
@@ -2021,6 +2127,8 @@ $result = [ordered]@{
     Url             = [string]$cfg.Url
     ScriptBlocks    = @($scriptBlocks)
     Downloads       = @($downloads)
+    DownloadRun     = $script:DlRun
+    DownloadSkipped = @($script:DlSkipped)
     FakeNetRequests = @($fakeNetReqs)
     AutoClicks      = @($script:ClickedActions)
     Processes       = @($Procs.Values | Where-Object { $MonitorNames -notcontains ([string]$_.Name).ToLower() } | Sort-Object FirstSeen)

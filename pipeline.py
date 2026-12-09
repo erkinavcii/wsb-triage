@@ -79,6 +79,7 @@ DEFAULT_OPTIONS = {
     "run_as_standard_user": False,
     "seed_honeyfiles": True,
     "fake_net": False,
+    "run_download": False,          # link mode: run the downloaded file in the sandbox
     "sandbox_backend": "wsb",
     "vbox_vm": "",
     "vbox_snapshot": "",
@@ -847,7 +848,7 @@ def cleanup_jobs(days: int) -> List[str]:
 _SANDBOX_OVERRIDE_KEYS = {
     "target", "target_args", "dll_export", "duration_min", "memory_mb",
     "network", "keep_sandbox_open", "show_sandbox_window", "enable_vgpu", "decrypt_https", "simulate_user", "run_as_standard_user",
-    "seed_honeyfiles", "fake_net", "sandbox_backend", "vbox_vm", "vbox_snapshot", "vbox_user",
+    "seed_honeyfiles", "fake_net", "run_download", "sandbox_backend", "vbox_vm", "vbox_snapshot", "vbox_user",
 }
 
 
@@ -2523,6 +2524,29 @@ def _prepare_image_input(job: Job) -> Tuple[Path, str]:
     return dest, note
 
 
+def sandbox_config(job: Job, duration: int, https_ok: bool) -> Dict[str, Any]:
+    """config.json the monitor inside the sandbox reads."""
+    url_mode = job.state.get("mode") == "url"
+    run_download = url_mode and bool(job.opt("run_download"))
+    return {
+        "Target": job.opt("target") or "",
+        "TargetArgs": job.opt("target_args") or "",
+        "DllExport": job.opt("dll_export") or "",
+        "RunAsStandardUser": bool(job.opt("run_as_standard_user")),
+        "SeedHoneyfiles": True if job.opt("seed_honeyfiles") is None else bool(job.opt("seed_honeyfiles")),
+        "DurationSeconds": duration,
+        "CopyMaxMB": COPY_INTO_SANDBOX_MAX_MB,
+        "BlockLan": bool(job.opt("network")),
+        "FakeNet": bool(job.opt("fake_net")),
+        # Link mode keeps the auto-clicker off on web pages; with "run the download" the monitor clicks only in the
+        # downloaded program's windows.
+        "SimulateUser": (bool(job.opt("simulate_user")) and not url_mode) or run_download,
+        "DecryptHttps": https_ok,
+        "Url": str(job.opt("url") or "") if url_mode else "",
+        "RunDownload": run_download,
+    }
+
+
 def stage_sandbox(job: Job) -> None:
     backend = "vbox" if job.opt("sandbox_backend") == "vbox" else "wsb"
     if backend == "wsb" and not sbm.windows_sandbox_available():
@@ -2564,20 +2588,7 @@ def stage_sandbox(job: Job) -> None:
         duration = int(job.opt("duration_min")) * 60
         sandbox_input, image_note = _prepare_image_input(job)
         job.state["sandbox"]["image_note"] = image_note
-        _write_json(tools / "config.json", {
-            "Target": job.opt("target") or "",
-            "TargetArgs": job.opt("target_args") or "",
-            "DllExport": job.opt("dll_export") or "",
-            "RunAsStandardUser": bool(job.opt("run_as_standard_user")),
-            "SeedHoneyfiles": True if job.opt("seed_honeyfiles") is None else bool(job.opt("seed_honeyfiles")),
-            "DurationSeconds": duration,
-            "CopyMaxMB": COPY_INTO_SANDBOX_MAX_MB,
-            "BlockLan": bool(job.opt("network")),
-            "FakeNet": bool(job.opt("fake_net")),
-            "SimulateUser": bool(job.opt("simulate_user")),
-            "DecryptHttps": https_ok,
-            "Url": str(job.opt("url") or "") if job.state.get("mode") == "url" else "",
-        })
+        _write_json(tools / "config.json", sandbox_config(job, duration, https_ok))
 
         net = "açık (trafik kaydediliyor)" if job.opt("network") else "kapalı"
         wsb_sid: Optional[str] = None
@@ -2880,7 +2891,7 @@ _BOOLS = [("LanBlock", "Requested"), ("LanBlock", "Applied"), ("LanBlock", "Tamp
 _STRS = [("RunMode",), ("Target",), ("Started",), ("Ended",), ("CaptureStatus",), ("LanBlock", "Status")]
 
 
-_CAPPED_STR_LISTS = ("MemoryFindings", "FakeNetRequests", "AutoClicks", "Crashes", "MemoryDumps")
+_CAPPED_STR_LISTS = ("MemoryFindings", "FakeNetRequests", "AutoClicks", "Crashes", "MemoryDumps", "DownloadSkipped")
 
 
 def sanitize_sandbox_json(d: Any) -> Optional[Dict[str, Any]]:
@@ -2909,6 +2920,11 @@ def sanitize_sandbox_json(d: Any) -> Optional[Dict[str, Any]]:
         if key in d:
             v = d[key]
             d[key] = [str(x)[:400] for x in v if isinstance(x, (str, int, float))][:200] if isinstance(v, list) else []
+    if "DownloadRun" in d:
+        dr = d["DownloadRun"]
+        d["DownloadRun"] = ({k: str(dr.get(k) or "")[:400] for k in ("Name", "Started", "Command", "Error")}
+                            | {"Pid": dr["Pid"] if isinstance(dr.get("Pid"), int) and not isinstance(dr.get("Pid"), bool) else 0}
+                            if isinstance(dr, dict) else None)
     for path in _OBJ_LISTS:
         p = parent(path)
         if p is not None:
@@ -3580,11 +3596,25 @@ def _url_findings(s: Dict[str, Any], b: Dict[str, Any], red: List[str], notes: L
         notes.append(f"VirusTotal: bağlantıyı {vt.get('malicious', 0)} motor zararlı, {vt.get('suspicious', 0)} motor şüpheli işaretledi.")
     if not b:
         return
-    odd = [p for p in b.get("Processes") or [] if isinstance(p, dict) and p.get("InTree")
+    # Programs in the tree that the browser started itself. The downloaded file SafeBox ran on request ("run the
+    # download") and its children are marked FromDownload: their behaviour is judged like any sample's instead.
+    odd = [p for p in b.get("Processes") or [] if isinstance(p, dict) and p.get("InTree") and p.get("FromDownload") is not True
            and str(p.get("Name") or "").lower() not in _EDGE_PROC_NAMES and not _EDGE_PATH_RX.search(str(p.get("Path") or ""))]
     if odd:
         red.append("Tarayıcı beklenmeyen bir program başlattı (açık istismarı ya da indirilenin çalışması olabilir): "
                    + "; ".join(f"{p.get('Name')} {str(p.get('CommandLine') or '')[:100]}".strip() for p in odd[:4]))
+    dl_run = b.get("DownloadRun") if isinstance(b.get("DownloadRun"), dict) else None
+    if dl_run and dl_run.get("Pid"):
+        n_dl = sum(1 for p in b.get("Processes") or [] if isinstance(p, dict) and p.get("FromDownload") is True)
+        notes.append(f"İndirilen dosya sandbox'ta çalıştırıldı: '{dl_run.get('Name')}' ({dl_run.get('Started')}); "
+                     f"{n_dl} işlem başlattı. Davranışı bu analizin davranış bulgularında.")
+    elif dl_run:
+        notes.append(f"İndirilen dosya çalıştırılamadı: '{dl_run.get('Name')}' ({dl_run.get('Error')}).")
+    elif (s.get("options") or {}).get("run_download"):
+        skipped = b.get("DownloadSkipped") or []
+        notes.append("'İndirileni çalıştır' seçiliydi ama çalıştırılacak bir indirme olmadı"
+                     + (f" (çalıştırılamayan türde indirildi: {', '.join(str(x) for x in skipped[:4])})." if skipped
+                        else " (bağlantı çalıştırılabilir bir dosya indirmedi ya da indirme süre içinde bitmedi)."))
     flows = [f for f in (b.get("Https") or {}).get("flows") or [] if isinstance(f, dict)]
     hops: List[str] = []
     for f in flows:
@@ -3596,7 +3626,8 @@ def _url_findings(s: Dict[str, Any], b: Dict[str, Any], red: List[str], notes: L
         notes.append("Bağlantı yönlendirdi: " + " → ".join(hops[:8]))
     downloads = s.get("downloads") or []
     if downloads:
-        notes.append(f"Bağlantı {len(downloads)} dosya indirdi (çalıştırılmadı, aşağıda statik olarak incelendi): "
+        ran = f"'{dl_run.get('Name')}' sandbox'ta çalıştırıldı, hepsi" if dl_run and dl_run.get("Pid") else "çalıştırılmadı,"
+        notes.append(f"Bağlantı {len(downloads)} dosya indirdi ({ran} ana bilgisayarda statik olarak incelendi): "
                      + ", ".join(d.get("name", "?") for d in downloads[:6]))
     gone = [d["name"] for d in downloads if d.get("missing")]
     if gone:
