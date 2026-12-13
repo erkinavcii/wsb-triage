@@ -54,6 +54,17 @@ with a harmless program first.
   any that are missing).
 - Keep commits focused and describe *why* in the message.
 
+## Where things are
+
+- `pipeline.py`: the analysis stages, the job store and the download watcher.
+- `verdict.py`: the verdict engine (red flags, notes, score, ATT&CK, combined rules).
+- `reporting.py`: report.md / report.html, IOC collection and CSV / STIX export, job comparison.
+- `addresses.py`: domain and IP classes, C2 hosts in extracted configs.
+- `backend_i18n.py` and `static/i18n_backend_en.json`: English for backend texts.
+
+`pipeline` imports the names of the last four back, so `pipeline.compute_verdict` and the like still work; new
+code can import from the smaller modules directly.
+
 ## Detection rules
 
 YARA rules live in `rules/`. A new rule should name the family or technique, include a
