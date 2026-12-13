@@ -31,6 +31,7 @@ from typing import Any, Dict, List, Optional, Tuple
 from urllib.parse import urlparse
 
 import analyzer
+import backend_i18n as bi
 import flare_tools
 import intel_client
 import sandbox_manager as sbm
@@ -4773,6 +4774,20 @@ def _render_inline_md(text: str) -> str:
 
 def write_html_report(job: Job, md_lines: List[str]) -> None:
     """Generates a standalone, self-contained HTML report with all dynamic content escaped."""
+    (job.case_dir / "report.html").write_text(render_html_report(job, md_lines), encoding="utf-8")
+
+
+_HTML_REPORT_WORDS = {
+    "tr": {"title": "SafeBox Analiz Raporu", "result": "SONUÇ", "red": "KIRMIZI", "note": "NOT"},
+    "en": {"title": "SafeBox Analysis Report", "result": "RESULT", "red": "RED", "note": "NOTE"},
+}
+
+
+def render_html_report(job: Job, md_lines: List[str], lang: str = "tr") -> str:
+    """The HTML report for the Turkish Markdown lines of report.md. lang="en" translates each line for display;
+    the Markdown file itself stays Turkish."""
+    lang = bi.normalize_lang(lang)
+    words = _HTML_REPORT_WORDS[lang]
     s = job.state
     v = s.get("verdict", {})
     lvl = v.get("level", "pending")
@@ -4797,7 +4812,18 @@ def write_html_report(job: Job, md_lines: List[str]) -> None:
             return f'<a href="{escape_html(m.group(2))}" target="_blank" rel="noopener noreferrer">{escape_html(m.group(1))}</a>'
         return escape_html(c)
 
-    for line in md_lines:
+    for raw_line in md_lines:
+        raw_s = raw_line.strip()
+        if raw_s.startswith("- **KIRMIZI:**") or raw_s.startswith("- NOT:"):
+            close_blocks()
+            red = raw_s.startswith("- **KIRMIZI:**")
+            text = bi.translate(raw_s[14:].strip() if red else raw_s[6:].strip(), lang)
+            if red:
+                html_parts.append(f'<div class="item-red"><b>🚨 {words["red"]}:</b> {escape_html(text)}</div>')
+            else:
+                html_parts.append(f'<div class="item-note"><b>ℹ️ {words["note"]}:</b> {escape_html(text)}</div>')
+            continue
+        line = bi.translate_markdown_line(raw_line, lang)
         line_s = line.strip()
         if line_s.startswith("|") and line_s.endswith("|"):
             cells = [c.strip() for c in line_s.strip("|").split("|")]
@@ -4814,7 +4840,7 @@ def write_html_report(job: Job, md_lines: List[str]) -> None:
                 html_parts.append(f"<tr>{row_html}</tr>")
             continue
 
-        is_bullet = line_s.startswith("- ") and not line_s.startswith("- **KIRMIZI:**") and not line_s.startswith("- NOT:")
+        is_bullet = line_s.startswith("- ")
         if is_bullet:
             close_blocks(keep_list=True)
             if not in_list:
@@ -4831,10 +4857,6 @@ def write_html_report(job: Job, md_lines: List[str]) -> None:
             html_parts.append(f"<h2>{escape_html(line_s[3:])}</h2>")
         elif line_s.startswith("### "):
             html_parts.append(f"<h3>{escape_html(line_s[4:])}</h3>")
-        elif line_s.startswith("- **KIRMIZI:**"):
-            html_parts.append(f'<div class="item-red"><b>🚨 KIRMIZI:</b> {escape_html(line_s[14:].strip())}</div>')
-        elif line_s.startswith("- NOT:"):
-            html_parts.append(f'<div class="item-note"><b>ℹ️ NOT:</b> {escape_html(line_s[6:].strip())}</div>')
         elif line_s:
             html_parts.append(f"<p>{_render_inline_md(line_s)}</p>")
 
@@ -4842,10 +4864,10 @@ def write_html_report(job: Job, md_lines: List[str]) -> None:
 
     body_html = "\n".join(html_parts)
     html = f"""<!DOCTYPE html>
-<html lang="tr">
+<html lang="{lang}">
 <head>
   <meta charset="UTF-8">
-  <title>SafeBox Analiz Raporu - {escape_html(Path(s.get('sample', 'sample')).name)}</title>
+  <title>{words["title"]} - {escape_html(Path(s.get('sample', 'sample')).name)}</title>
   <style>
     body {{ background: #0b0f19; color: #e2e8f0; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; padding: 2rem; max-width: 1000px; margin: 0 auto; line-height: 1.5; }}
     h1 {{ color: #38bdf8; border-bottom: 1px solid #1e293b; padding-bottom: 0.5rem; }}
@@ -4867,11 +4889,11 @@ def write_html_report(job: Job, md_lines: List[str]) -> None:
   </style>
 </head>
 <body>
-  <div class="badge">SONUÇ: {escape_html(lvl.upper())}</div>
+  <div class="badge">{words["result"]}: {escape_html(lvl.upper())}</div>
   {body_html}
 </body>
 </html>"""
-    (job.case_dir / "report.html").write_text(html, encoding="utf-8")
+    return html
 
 
 def escape_html(s: Any) -> str:
@@ -5080,7 +5102,15 @@ def collect_iocs(job: Job, include_noise: bool = False) -> List[Dict[str, Any]]:
     return sorted(found.values(), key=lambda x: (not x["malicious"], order.get(x["type"], 9), x["value"]))
 
 
-def export_iocs_csv(job: Job, include_noise: bool = False) -> str:
+def _ioc_text(text: Any, lang: str) -> str:
+    """IOC source / classification / context for display: each comma-separated part translated on its own."""
+    text = str(text or "")
+    if bi.normalize_lang(lang) != "en" or not text:
+        return text
+    return ", ".join(bi.translate(part, "en") for part in text.split(", "))
+
+
+def export_iocs_csv(job: Job, include_noise: bool = False, lang: str = "tr") -> str:
     """Exports extracted job IOCs as formula-safe CSV text."""
     buf = io.StringIO()
     w = csv.writer(buf, lineterminator="\n")
@@ -5091,14 +5121,14 @@ def export_iocs_csv(job: Job, include_noise: bool = False) -> str:
             item["type"],
             val,
             "true" if item["malicious"] else "false",
-            _csv_safe(item["source"]),
-            _csv_safe(item["classification"]),
-            _csv_safe(item["context"]),
+            _csv_safe(_ioc_text(item["source"], lang)),
+            _csv_safe(_ioc_text(item["classification"], lang)),
+            _csv_safe(_ioc_text(item["context"], lang)),
         ])
     return buf.getvalue()
 
 
-def export_iocs_stix(job: Job, include_noise: bool = False) -> Dict[str, Any]:
+def export_iocs_stix(job: Job, include_noise: bool = False, lang: str = "tr") -> Dict[str, Any]:
     """Exports extracted job IOCs as a STIX 2.1 Bundle dictionary."""
     ts = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%S.000Z")
     identity_id = f"identity--{uuid.uuid5(uuid.NAMESPACE_URL, 'safebox-analyzer:identity')}"
@@ -5127,7 +5157,7 @@ def export_iocs_stix(job: Job, include_noise: bool = False) -> Dict[str, Any]:
         else:
             continue
         ind_id = f"indicator--{uuid.uuid5(uuid.NAMESPACE_URL, f'{job.id}:{t}:{v}')}"
-        labels = [x for x in (item["source"], item["classification"]) if x]
+        labels = [_ioc_text(x, lang) for x in (item["source"], item["classification"]) if x]
         objects.append({
             "type": "indicator",
             "spec_version": "2.1",
@@ -5137,7 +5167,7 @@ def export_iocs_stix(job: Job, include_noise: bool = False) -> Dict[str, Any]:
             "valid_from": ts,
             "created_by_ref": identity_id,
             "name": f"{t}: {v[:120]}",
-            "description": item["context"] or item["classification"],
+            "description": _ioc_text(item["context"] or item["classification"], lang),
             "pattern": pattern,
             "pattern_type": "stix",
             "pattern_version": "2.1",
