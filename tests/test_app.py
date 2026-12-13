@@ -425,7 +425,7 @@ def test_static_frontend_strict_csp_and_css_completeness():
                    .replace("\\]", "]").replace("\\.", "."))
 
     html_classes = set()
-    for fname in ("index.html", "auth.html", "app.js"):
+    for fname in ("index.html", "auth.html", "app.js", "i18n.js", "auth.js"):
         txt = (sdir / fname).read_text(encoding="utf-8")
         assert "onclick=" not in txt.lower(), f"inline onclick in {fname}"
         assert not re.search(r"\bstyle\s*=", txt, re.I), f"inline style= in {fname}"
@@ -440,6 +440,110 @@ def test_static_frontend_strict_csp_and_css_completeness():
             continue
         pat = r"\." + re.escape(cls) + r"(?=[\s,{:\.\>\[])"
         assert re.search(pat, norm_css), f"CSS class missing from static/styles.css: {cls}"
+
+
+def test_i18n_en_tr_dictionary_parity_and_ui_keys(client):
+    import json
+    import re
+    import shutil
+    import subprocess
+    from pathlib import Path
+
+    r = client.get("/static/i18n.js")
+    assert r.status_code == 200
+    assert "SafeBoxI18n" in r.text
+
+    sdir = Path(__file__).resolve().parent.parent / "static"
+    i18n_src = (sdir / "i18n.js").read_text(encoding="utf-8")
+
+    # Extract TR and EN blocks cleanly (works even without Node installed)
+    m_tr = re.search(r"const TR = \{(.+?)\n  \};", i18n_src, re.S)
+    m_en = re.search(r"const EN = \{(.+?)\n  \};", i18n_src, re.S)
+    assert m_tr and m_en, "Could not locate TR / EN dictionaries in static/i18n.js"
+
+    key_pat = re.compile(r"^\s*'([a-zA-Z0-9_.-]+)'\s*:\s*'(.+)'\s*,?\s*$")
+    tr_keys, en_keys = {}, {}
+    for line in m_tr.group(1).splitlines():
+        m = key_pat.match(line)
+        if m:
+            assert m.group(1) not in tr_keys, f"Duplicate TR key: {m.group(1)}"
+            tr_keys[m.group(1)] = m.group(2)
+    for line in m_en.group(1).splitlines():
+        m = key_pat.match(line)
+        if m:
+            assert m.group(1) not in en_keys, f"Duplicate EN key: {m.group(1)}"
+            en_keys[m.group(1)] = m.group(2)
+
+    missing_in_en = sorted(set(tr_keys) - set(en_keys))
+    missing_in_tr = sorted(set(en_keys) - set(tr_keys))
+    assert not missing_in_en, f"Keys missing in EN: {missing_in_en}"
+    assert not missing_in_tr, f"Keys missing in TR: {missing_in_tr}"
+    assert len(tr_keys) >= 250
+
+    # Verify every data-i18n* attribute in index.html & auth.html resolves in TR & EN
+    for html_name in ("index.html", "auth.html"):
+        html_txt = (sdir / html_name).read_text(encoding="utf-8")
+        assert 'id="btnLang"' in html_txt, f"#btnLang missing in {html_name}"
+        assert "/static/i18n.js" in html_txt, f"i18n.js not loaded in {html_name}"
+        for m in re.finditer(r'data-i18n(?:-[a-z]+)?="([^"]+)"', html_txt):
+            k = m.group(1)
+            assert k in tr_keys and k in en_keys, f"Missing i18n key {k!r} referenced in {html_name}"
+
+    # Verify every literal T('...') call in app.js & auth.js resolves in TR & EN
+    for js_name in ("app.js", "auth.js"):
+        js_txt = (sdir / js_name).read_text(encoding="utf-8")
+        for m in re.finditer(r"\bT\(\s*'([a-zA-Z0-9_.-]+)'\s*[,)]", js_txt):
+            k = m.group(1)
+            assert k in tr_keys and k in en_keys, f"Missing i18n key {k!r} referenced in {js_name}"
+
+    # Verify dynamic key families referenced via template interpolation or string concat
+    for pid in ("standard", "installer", "suspicious", "offline", "static"):
+        for suf in ("title", "desc", "tags"):
+            k = f"preset.{pid}.{suf}"
+            assert k in tr_keys and k in en_keys, f"Missing preset key {k}"
+    for fid in ("all", "red", "yellow", "green"):
+        assert f"nav.filter_{fid}" in tr_keys and f"nav.filter_{fid}" in en_keys
+    for oid in (
+        "optNetwork", "optHttps", "optFakeNet", "optShowWindow", "optKeepOpen",
+        "optVgpu", "optSimUser", "optStdUser", "optHoneyfiles", "optUpload",
+        "optSandbox", "optNotify", "optManual",
+    ):
+        assert f"opt.{oid}" in tr_keys and f"opt.{oid}" in en_keys
+
+    # Runtime verification with Node when available
+    if shutil.which("node"):
+        probe = (
+            "const fs = require('fs'), vm = require('vm');\n"
+            "const ctx = {\n"
+            "  window: {},\n"
+            "  localStorage: { _d: {}, getItem(k){return this._d[k]||null}, setItem(k,v){this._d[k]=String(v)} },\n"
+            "  navigator: { language: 'en-US' },\n"
+            "  document: { documentElement: { lang: '' }, querySelectorAll(){ return []; }, getElementById(){ return null; } },\n"
+            "};\n"
+            "vm.runInNewContext(fs.readFileSync(process.argv[1], 'utf8'), ctx);\n"
+            "const i18n = ctx.window.SafeBoxI18n;\n"
+            "const initLang = i18n.lang;\n"
+            "const enTitle = i18n.t('wiz.title');\n"
+            "const enBackend = i18n.trBackend('Statik Analiz');\n"
+            "i18n.toggle();\n"
+            "const trLang = i18n.lang;\n"
+            "const trTitle = i18n.t('wiz.title');\n"
+            "const trBackend = i18n.trBackend('Statik Analiz');\n"
+            "const interp = i18n.t('top.infra_missing', { n: 2 });\n"
+            "console.log(JSON.stringify({ initLang, enTitle, enBackend, trLang, trTitle, trBackend, interp }));\n"
+        )
+        res = subprocess.run(
+            ["node", "-e", probe, str(sdir / "i18n.js")],
+            capture_output=True, text=True, encoding="utf-8", check=True,
+        )
+        out = json.loads(res.stdout)
+        assert out["initLang"] == "en"
+        assert out["enTitle"] == "New analysis"
+        assert out["enBackend"] == "Static Analysis"
+        assert out["trLang"] == "tr"
+        assert out["trTitle"] == "Yeni analiz"
+        assert out["trBackend"] == "Statik Analiz"
+        assert out["interp"] == "Altyapı: 2 eksik"
 
 
 def test_f7_intel_config_circl_tf_and_sandbox_fake_net_api(client, tmp_path, monkeypatch):
