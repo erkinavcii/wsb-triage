@@ -1,12 +1,24 @@
 (function () {
+  const I18N = window.SafeBoxI18n;
+  const T = (k, v) => (I18N ? I18N.t(k, v) : k);
   const input = document.getElementById('authTokenInput');
   const btn = document.getElementById('btnAuthSubmit');
   const errBox = document.getElementById('authErr');
+  const langBtn = document.getElementById('btnLang');
+
+  if (I18N) {
+    I18N.applyDom();
+    document.title = T('auth.page_title');
+    I18N.onChange(() => {
+      document.title = T('auth.page_title');
+    });
+    if (langBtn) langBtn.addEventListener('click', () => I18N.toggle());
+  }
 
   async function submitToken() {
     const token = (input.value || '').trim();
     if (!token) {
-      errBox.textContent = 'Lütfen belirteci girin.';
+      errBox.textContent = T('auth.err_empty');
       errBox.classList.remove('hidden');
       return;
     }
@@ -24,7 +36,7 @@
       }
       window.location.replace('/');
     } catch (e) {
-      errBox.textContent = e.message || 'Doğrulama başarısız.';
+      errBox.textContent = e.message || T('auth.err_fail');
       errBox.classList.remove('hidden');
     }
   }

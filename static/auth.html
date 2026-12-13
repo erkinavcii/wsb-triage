@@ -5,22 +5,26 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>SafeBox — Erişim</title>
   <link rel="icon" href="data:," />
-  <link rel="stylesheet" href="/static/styles.css?v=10" />
+  <link rel="stylesheet" href="/static/styles.css?v=11" />
 </head>
 <body class="auth-page">
   <div class="card auth-card stack">
-    <div class="brand">
-      <div class="brand-mark"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l7 3v6c0 4.5-3 7.7-7 9-4-1.3-7-4.5-7-9V6z M9 12l2 2 4-4"/></svg></div>
-      <div>
-        <h1>SafeBox erişim belirteci</h1>
-        <div class="hint">Yerel API ve panel korumalı</div>
+    <div class="row between">
+      <div class="brand">
+        <div class="brand-mark"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l7 3v6c0 4.5-3 7.7-7 9-4-1.3-7-4.5-7-9V6z M9 12l2 2 4-4"/></svg></div>
+        <div>
+          <h1 data-i18n="auth.title">SafeBox erişim belirteci</h1>
+          <div class="hint" data-i18n="auth.sub">Yerel API ve panel korumalı</div>
+        </div>
       </div>
+      <button id="btnLang" class="btn btn-sm btn-ghost" data-i18n-title="top.lang_title">EN</button>
     </div>
-    <p class="small muted">Başka yerel programların panele istek atmasını önlemek için erişim belirteci gerekir. <span class="mono">Baslat.bat</span> ile açarsanız otomatik giriş yapılır; doğrudan açtıysanız sunucu terminalindeki belirteci ya da <span class="mono">%LOCALAPPDATA%\SafeBox\session.token</span> dosyasındaki değeri girin.</p>
+    <p class="small muted"><span data-i18n="auth.desc_1">Başka yerel programların panele istek atmasını önlemek için erişim belirteci gerekir. </span><span class="mono">Baslat.bat</span><span data-i18n="auth.desc_2"> ile açarsanız otomatik giriş yapılır; doğrudan açtıysanız sunucu terminalindeki belirteci ya da </span><span class="mono">%LOCALAPPDATA%\SafeBox\session.token</span><span data-i18n="auth.desc_3"> dosyasındaki değeri girin.</span></p>
     <div id="authErr" class="err hidden"></div>
-    <input id="authTokenInput" class="input input-lg mono" type="password" autocomplete="off" placeholder="32 karakterli erişim belirteci" />
-    <button id="btnAuthSubmit" class="btn btn-primary btn-lg btn-block">Paneli aç</button>
+    <input id="authTokenInput" class="input input-lg mono" type="password" autocomplete="off" data-i18n-placeholder="auth.placeholder" placeholder="32 karakterli erişim belirteci" />
+    <button id="btnAuthSubmit" class="btn btn-primary btn-lg btn-block" data-i18n="auth.submit">Paneli aç</button>
   </div>
-  <script src="/static/auth.js" defer></script>
+  <script src="/static/i18n.js?v=11" defer></script>
+  <script src="/static/auth.js?v=11" defer></script>
 </body>
 </html>

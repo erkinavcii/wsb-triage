@@ -6,7 +6,7 @@
   <title>SafeBox</title>
   <meta name="safebox-token" content="" />
   <link rel="icon" href="data:," />
-  <link rel="stylesheet" href="/static/styles.css?v=10" />
+  <link rel="stylesheet" href="/static/styles.css?v=11" />
 </head>
 <body>
 
@@ -16,14 +16,15 @@
       <div class="brand-mark"><i data-ic="shield"></i></div>
       <div>
         <h1>SafeBox</h1>
-        <div class="brand-sub">Yerel ve izole dosya / bağlantı analizi</div>
+        <div class="brand-sub" data-i18n="brand.sub">Yerel ve izole dosya / bağlantı analizi</div>
       </div>
     </div>
     <div class="topbar-actions">
-      <button id="btnInfra" class="status-pill" title="Analiz altyapısının durumu"><span class="dot" id="infraDot"></span><span id="infraText">Altyapı kontrol ediliyor</span></button>
-      <button id="btnWatchView" class="status-pill hide-sm" title="İndirilenler klasörünü izleme"><i data-ic="inbox"></i><span id="watchPillText">İndirilenler</span></button>
-      <button id="btnVtModal" class="btn btn-sm" title="VirusTotal ve diğer istihbarat anahtarları"><span class="dot" id="vtStatusDot"></span><span id="vtStatusText" class="hide-sm">API anahtarları</span></button>
-      <button id="btnTheme" class="btn btn-sm btn-icon btn-ghost" title="Açık / koyu tema"><i data-ic="moon"></i></button>
+      <button id="btnInfra" class="status-pill" data-i18n-title="top.infra_title" title="Analiz altyapısının durumu"><span class="dot" id="infraDot"></span><span id="infraText" data-i18n="top.infra_checking">Altyapı kontrol ediliyor</span></button>
+      <button id="btnWatchView" class="status-pill hide-sm" data-i18n-title="top.watch_title" title="İndirilenler klasörünü izleme"><i data-ic="inbox"></i><span id="watchPillText" data-i18n="top.watch_label">İndirilenler</span></button>
+      <button id="btnVtModal" class="btn btn-sm" data-i18n-title="top.keys_title" title="VirusTotal ve diğer istihbarat anahtarları"><span class="dot" id="vtStatusDot"></span><span id="vtStatusText" class="hide-sm" data-i18n="top.keys_label">API anahtarları</span></button>
+      <button id="btnLang" class="btn btn-sm btn-ghost" data-i18n-title="top.lang_title" title="Arayüz dilini değiştir (Türkçe / English)">EN</button>
+      <button id="btnTheme" class="btn btn-sm btn-icon btn-ghost" data-i18n-title="top.theme_title" title="Açık / koyu tema"><i data-ic="moon"></i></button>
     </div>
   </header>
 
@@ -31,17 +32,17 @@
 
     <!-- sidebar: analyses -->
     <aside class="sidebar">
-      <button id="btnNew" class="btn btn-primary btn-block"><i data-ic="plus"></i> Yeni analiz</button>
+      <button id="btnNew" class="btn btn-primary btn-block"><i data-ic="plus"></i> <span data-i18n="nav.new">Yeni analiz</span></button>
       <div class="sidebar-section grow">
-        <div class="row between"><span class="sidebar-title">Analizler</span><span class="count small" id="jobsCount"></span></div>
-        <input id="jobsSearch" class="input" type="search" placeholder="Dosya adına göre ara" />
+        <div class="row between"><span class="sidebar-title" data-i18n="nav.analyses">Analizler</span><span class="count small" id="jobsCount"></span></div>
+        <input id="jobsSearch" class="input" type="search" data-i18n-placeholder="nav.search_ph" placeholder="Dosya adına göre ara" />
         <div class="seg seg-fill" id="jobsFilter"></div>
         <div id="jobsList" class="job-list"></div>
         <div id="jobsPager"></div>
       </div>
       <div class="sidebar-foot">
-        <button id="btnCompareModal" class="btn btn-ghost btn-sm btn-block" title="Örneğin resmi kurulum ile crack'li sürüm arasındaki davranış ve dosya farkı"><i data-ic="compare"></i> İki analizi karşılaştır</button>
-        <button id="btnCleanup" class="btn btn-ghost btn-sm btn-block" title="Bitmiş analizlerin klasörlerini siler; orijinal dosyalara dokunulmaz"><i data-ic="trash"></i> 30 günden eskileri sil</button>
+        <button id="btnCompareModal" class="btn btn-ghost btn-sm btn-block" data-i18n-title="nav.compare_title" title="Örneğin resmi kurulum ile crack'li sürüm arasındaki davranış ve dosya farkı"><i data-ic="compare"></i> <span data-i18n="nav.compare">İki analizi karşılaştır</span></button>
+        <button id="btnCleanup" class="btn btn-ghost btn-sm btn-block" data-i18n-title="nav.cleanup_title" title="Bitmiş analizlerin klasörlerini siler; orijinal dosyalara dokunulmaz"><i data-ic="trash"></i> <span data-i18n="nav.cleanup">30 günden eskileri sil</span></button>
       </div>
     </aside>
 
@@ -51,17 +52,17 @@
       <section id="viewNew" class="view">
         <div class="view-head">
           <div>
-            <h2>Yeni analiz</h2>
-            <p>Neyi inceleyeceğinizi seçin, bir profil seçin, gerekirse ayarları değiştirin ve başlatın.</p>
+            <h2 data-i18n="wiz.title">Yeni analiz</h2>
+            <p data-i18n="wiz.sub">Neyi inceleyeceğinizi seçin, bir profil seçin, gerekirse ayarları değiştirin ve başlatın.</p>
           </div>
-          <button id="btnDemo" class="btn btn-sm" title="İçinde zararsız bir test betiği olan hazır paketle tüm akışı dener">Zararsız demo ile dene</button>
+          <button id="btnDemo" class="btn btn-sm" data-i18n="wiz.demo" data-i18n-title="wiz.demo_title" title="İçinde zararsız bir test betiği olan hazır paketle tüm akışı dener">Zararsız demo ile dene</button>
         </div>
 
         <div class="stepper" id="stepper">
-          <button class="step" data-step="0"><span class="step-num">1</span><span class="step-text"><span class="step-name">Kaynak</span><span class="step-sub" id="stepSub0">Dosya, klasör veya bağlantı</span></span></button>
-          <button class="step" data-step="1"><span class="step-num">2</span><span class="step-text"><span class="step-name">Profil</span><span class="step-sub" id="stepSub1">Nasıl incelensin?</span></span></button>
-          <button class="step" data-step="2"><span class="step-num">3</span><span class="step-text"><span class="step-name">Ayarlar</span><span class="step-sub" id="stepSub2">İsteğe bağlı ince ayar</span></span></button>
-          <button class="step" data-step="3"><span class="step-num">4</span><span class="step-text"><span class="step-name">Özet ve başlat</span><span class="step-sub" id="stepSub3">Kontrol edip başlatın</span></span></button>
+          <button class="step" data-step="0"><span class="step-num">1</span><span class="step-text"><span class="step-name" data-i18n="wiz.step0">Kaynak</span><span class="step-sub" id="stepSub0" data-i18n="wiz.step0_sub">Dosya, klasör veya bağlantı</span></span></button>
+          <button class="step" data-step="1"><span class="step-num">2</span><span class="step-text"><span class="step-name" data-i18n="wiz.step1">Profil</span><span class="step-sub" id="stepSub1" data-i18n="wiz.step1_sub">Nasıl incelensin?</span></span></button>
+          <button class="step" data-step="2"><span class="step-num">3</span><span class="step-text"><span class="step-name" data-i18n="wiz.step2">Ayarlar</span><span class="step-sub" id="stepSub2" data-i18n="wiz.step2_sub">İsteğe bağlı ince ayar</span></span></button>
+          <button class="step" data-step="3"><span class="step-num">4</span><span class="step-text"><span class="step-name" data-i18n="wiz.step3">Özet ve başlat</span><span class="step-sub" id="stepSub3" data-i18n="wiz.step3_sub">Kontrol edip başlatın</span></span></button>
         </div>
 
         <div class="card">
@@ -70,46 +71,46 @@
             <!-- step 1: source -->
             <div data-pane="0" class="stack-lg">
               <div class="group-head">
-                <h3>Ne incelenecek?</h3>
-                <p>Dosya ya da klasör statik olarak incelenir, VirusTotal'da sorgulanır ve Windows Sandbox içinde çalıştırılıp izlenir. Bağlantılar sandbox içindeki tarayıcıda açılır.</p>
+                <h3 data-i18n="src.head">Ne incelenecek?</h3>
+                <p data-i18n="src.desc">Dosya ya da klasör statik olarak incelenir, VirusTotal'da sorgulanır ve Windows Sandbox içinde çalıştırılıp izlenir. Bağlantılar sandbox içindeki tarayıcıda açılır.</p>
               </div>
               <div class="seg" id="srcMode">
-                <button class="seg-btn active" data-src="file"><i data-ic="file"></i> Dosya veya klasör</button>
-                <button class="seg-btn" data-src="url"><i data-ic="link"></i> Bağlantı (URL)</button>
+                <button class="seg-btn active" data-src="file"><i data-ic="file"></i> <span data-i18n="src.mode_file">Dosya veya klasör</span></button>
+                <button class="seg-btn" data-src="url"><i data-ic="link"></i> <span data-i18n="src.mode_url">Bağlantı (URL)</span></button>
               </div>
 
               <div id="srcFile" class="stack">
                 <div id="dropZone" class="dropzone">
                   <input type="file" id="fileInput" class="hidden" multiple />
                   <div class="dropzone-icon"><i data-ic="upload"></i></div>
-                  <div class="strong">Dosyaları buraya bırakın ya da tıklayıp seçin</div>
-                  <div class="hint">.exe, .msi, .zip, .rar, .7z, .iso… Birden fazla dosya ya da klasör tek analiz olarak incelenir. Panele bırakma sınırı 4 GB.</div>
+                  <div class="strong" data-i18n="src.drop_title">Dosyaları buraya bırakın ya da tıklayıp seçin</div>
+                  <div class="hint" data-i18n="src.drop_hint">.exe, .msi, .zip, .rar, .7z, .iso… Birden fazla dosya ya da klasör tek analiz olarak incelenir. Panele bırakma sınırı 4 GB.</div>
                 </div>
                 <div class="field">
-                  <label class="label" for="pathInput">Ya da diskteki yolu verin</label>
+                  <label class="label" for="pathInput" data-i18n="src.path_label">Ya da diskteki yolu verin</label>
                   <div class="row">
-                    <input id="pathInput" class="input" type="text" placeholder="C:\Kurulumlar\program.zip" />
-                    <button class="btn" data-browse="file"><i data-ic="file"></i> Dosya</button>
-                    <button class="btn" data-browse="folder"><i data-ic="folder"></i> Klasör</button>
+                    <input id="pathInput" class="input" type="text" data-i18n-placeholder="src.path_ph" placeholder="C:\Kurulumlar\program.zip" />
+                    <button class="btn" data-browse="file"><i data-ic="file"></i> <span data-i18n="src.btn_file">Dosya</span></button>
+                    <button class="btn" data-browse="folder"><i data-ic="folder"></i> <span data-i18n="src.btn_folder">Klasör</span></button>
                   </div>
-                  <div class="hint">Büyük kurulumlar ve çok parçalı arşivler için bunu kullanın: seçilen yol kopyalanmaz, sandbox'a salt okunur bağlanır.</div>
+                  <div class="hint" data-i18n="src.path_hint">Büyük kurulumlar ve çok parçalı arşivler için bunu kullanın: seçilen yol kopyalanmaz, sandbox'a salt okunur bağlanır.</div>
                 </div>
                 <div class="field">
-                  <label class="label" for="pwInput">Arşiv şifresi</label>
-                  <input id="pwInput" class="input" type="text" autocomplete="off" placeholder="Şifre yoksa boş bırakın" />
+                  <label class="label" for="pwInput" data-i18n="src.pw_label">Arşiv şifresi</label>
+                  <input id="pwInput" class="input" type="text" autocomplete="off" data-i18n-placeholder="src.pw_ph" placeholder="Şifre yoksa boş bırakın" />
                 </div>
               </div>
 
               <div id="srcUrl" class="stack hidden">
                 <div class="field">
-                  <label class="label" for="urlInput">İncelenecek bağlantı</label>
-                  <input id="urlInput" class="input input-lg" type="text" placeholder="https://ornek.com/indir" />
+                  <label class="label" for="urlInput" data-i18n="src.url_label">İncelenecek bağlantı</label>
+                  <input id="urlInput" class="input input-lg" type="text" data-i18n-placeholder="src.url_ph" placeholder="https://ornek.com/indir" />
                 </div>
                 <div class="callout tone-low">
                   <i data-ic="info"></i>
                   <div>
-                    <div class="callout-title">Bağlantı bu bilgisayarda açılmaz</div>
-                    <div class="callout-body">Sandbox içindeki Edge'de açılır. Sayfa, yönlendirmeler ve indirilen dosyalar incelenir; indirilen dosyalar çalıştırılmaz. Bağlantının adresi VirusTotal'da sorgulanır (yalnızca adres gönderilir). Bu modda internet ve HTTPS çözme her zaman açıktır.</div>
+                    <div class="callout-title" data-i18n="src.url_callout_title">Bağlantı bu bilgisayarda açılmaz</div>
+                    <div class="callout-body" data-i18n="src.url_callout_body">Sandbox içindeki Edge'de açılır. Sayfa, yönlendirmeler ve indirilen dosyalar incelenir; indirilen dosyalar çalıştırılmaz. Bağlantının adresi VirusTotal'da sorgulanır (yalnızca adres gönderilir). Bu modda internet ve HTTPS çözme her zaman açıktır.</div>
                   </div>
                 </div>
               </div>
@@ -120,21 +121,21 @@
             <!-- step 2: profile -->
             <div data-pane="1" class="stack-lg hidden">
               <div class="group-head">
-                <h3>Nasıl incelensin?</h3>
-                <p>Bir profil seçin; ayarları bir sonraki adımda tek tek değiştirebilirsiniz. Emin değilseniz <b>Standart</b> çoğu dosya için uygundur.</p>
+                <h3 data-i18n="prof.head">Nasıl incelensin?</h3>
+                <p><span data-i18n="prof.desc_1">Bir profil seçin; ayarları bir sonraki adımda tek tek değiştirebilirsiniz. Emin değilseniz </span><b data-i18n="prof.desc_std">Standart</b><span data-i18n="prof.desc_2"> çoğu dosya için uygundur.</span></p>
               </div>
               <div class="preset-grid" id="presetGrid"></div>
               <div id="presetNote"></div>
               <div id="installModeBox" class="stack-sm">
-                <div class="group-head"><h3>Kurulumu kim ilerletecek?</h3><p>Kurulum programlarında sonucun ne kadarını kapsadığını belirler.</p></div>
+                <div class="group-head"><h3 data-i18n="prof.install_head">Kurulumu kim ilerletecek?</h3><p data-i18n="prof.install_desc">Kurulum programlarında sonucun ne kadarını kapsadığını belirler.</p></div>
                 <div class="preset-grid preset-grid-2">
                   <button type="button" class="preset tone-accent" data-install-mode="auto">
-                    <span class="preset-title"><span class="dot"></span>SafeBox ilerletsin</span>
-                    <span class="preset-desc">Next, Install, Kabul gibi düğmelere otomatik basar. Özel çizilmiş düğmelerde (ör. Adobe) takılabilir; takılırsa sonuçta "Kurulum bitmedi" uyarısı çıkar.</span>
+                    <span class="preset-title"><span class="dot"></span><span data-i18n="prof.auto_title">SafeBox ilerletsin</span></span>
+                    <span class="preset-desc" data-i18n="prof.auto_desc">Next, Install, Kabul gibi düğmelere otomatik basar. Özel çizilmiş düğmelerde (ör. Adobe) takılabilir; takılırsa sonuçta "Kurulum bitmedi" uyarısı çıkar.</span>
                   </button>
                   <button type="button" class="preset cat-proc" data-install-mode="manual">
-                    <span class="preset-title"><span class="dot"></span>Ben ilerleteceğim</span>
-                    <span class="preset-desc">Sandbox penceresi ekrana gelir, otomatik tıklama kapanır; düğmelere siz basarsınız. Bitince panelde "Kurulumu bitirdim"e basın, 2 dakika daha izlenip kapanır.</span>
+                    <span class="preset-title"><span class="dot"></span><span data-i18n="prof.manual_title">Ben ilerleteceğim</span></span>
+                    <span class="preset-desc" data-i18n="prof.manual_desc">Sandbox penceresi ekrana gelir, otomatik tıklama kapanır; düğmelere siz basarsınız. Bitince panelde "Kurulumu bitirdim"e basın, 2 dakika daha izlenip kapanır.</span>
                   </button>
                 </div>
                 <input type="checkbox" id="optManual" class="hidden" />
@@ -145,44 +146,44 @@
             <div data-pane="2" class="hidden">
               <div class="settings">
                 <nav class="subnav" id="setNav">
-                  <button class="subnav-btn active" data-group="run"><i data-ic="play"></i> Çalıştırma <span class="count" data-group-count="run"></span></button>
-                  <button class="subnav-btn" data-group="env"><i data-ic="monitor"></i> Ortam ve pencere <span class="count" data-group-count="env"></span></button>
-                  <button class="subnav-btn" data-group="net"><i data-ic="globe"></i> Ağ <span class="count" data-group-count="net"></span></button>
-                  <button class="subnav-btn" data-group="user"><i data-ic="user"></i> Kullanıcı ve tuzaklar <span class="count" data-group-count="user"></span></button>
-                  <button class="subnav-btn" data-group="intel"><i data-ic="search"></i> İstihbarat ve bildirim <span class="count" data-group-count="intel"></span></button>
+                  <button class="subnav-btn active" data-group="run"><i data-ic="play"></i> <span data-i18n="set.group_run">Çalıştırma</span> <span class="count" data-group-count="run"></span></button>
+                  <button class="subnav-btn" data-group="env"><i data-ic="monitor"></i> <span data-i18n="set.group_env">Ortam ve pencere</span> <span class="count" data-group-count="env"></span></button>
+                  <button class="subnav-btn" data-group="net"><i data-ic="globe"></i> <span data-i18n="set.group_net">Ağ</span> <span class="count" data-group-count="net"></span></button>
+                  <button class="subnav-btn" data-group="user"><i data-ic="user"></i> <span data-i18n="set.group_user">Kullanıcı ve tuzaklar</span> <span class="count" data-group-count="user"></span></button>
+                  <button class="subnav-btn" data-group="intel"><i data-ic="search"></i> <span data-i18n="set.group_intel">İstihbarat ve bildirim</span> <span class="count" data-group-count="intel"></span></button>
                 </nav>
 
                 <div>
                   <div data-group-pane="run" class="stack">
-                    <div class="group-head"><h3>Çalıştırma</h3><p>Sandbox'ta neyin, ne kadar süre ve hangi kaynaklarla çalıştırılacağı.</p></div>
-                    <label class="opt hidden" id="runDownloadRow"><input type="checkbox" class="switch" id="optRunDownload" /><span class="opt-text"><span class="opt-title">İndirilen dosyayı da çalıştır <span class="chip tone-med">Davranış izlenir</span></span><span class="opt-desc">Bağlantının indirdiği ilk çalıştırılabilir dosya (.exe, .msi, betik) indirme bitince sandbox'ta açılır ve davranışı izlenir; otomatik tıklama yalnızca onun pencerelerinde çalışır. Arşivler ve belgeler açılmaz. Kapalıyken indirilen dosya yalnızca çalıştırılmadan incelenir.</span></span></label>
+                    <div class="group-head"><h3 data-i18n="set.group_run">Çalıştırma</h3><p data-i18n="set.run_desc">Sandbox'ta neyin, ne kadar süre ve hangi kaynaklarla çalıştırılacağı.</p></div>
+                    <label class="opt hidden" id="runDownloadRow"><input type="checkbox" class="switch" id="optRunDownload" /><span class="opt-text"><span class="opt-title"><span data-i18n="set.run_dl_title">İndirilen dosyayı da çalıştır</span> <span class="chip tone-med" data-i18n="set.run_dl_chip">Davranış izlenir</span></span><span class="opt-desc" data-i18n="set.run_dl_desc">Bağlantının indirdiği ilk çalıştırılabilir dosya (.exe, .msi, betik) indirme bitince sandbox'ta açılır ve davranışı izlenir; otomatik tıklama yalnızca onun pencerelerinde çalışır. Arşivler ve belgeler açılmaz. Kapalıyken indirilen dosya yalnızca çalıştırılmadan incelenir.</span></span></label>
                     <div class="grid-2">
                       <div class="field span-all">
-                        <label class="label" for="targetInput">Çalıştırılacak dosya</label>
-                        <input id="targetInput" class="input" type="text" placeholder="Boş bırakın: kurulum dosyası otomatik seçilir" />
-                        <div class="hint">Arşivin ya da klasörün içindeki göreli yol, örn. <span class="mono">Set-up.exe</span>. Analiz başladıktan sonra listeden de seçebilirsiniz.</div>
+                        <label class="label" for="targetInput" data-i18n="set.target_label">Çalıştırılacak dosya</label>
+                        <input id="targetInput" class="input" type="text" data-i18n-placeholder="set.target_ph" placeholder="Boş bırakın: kurulum dosyası otomatik seçilir" />
+                        <div class="hint"><span data-i18n="set.target_hint_1">Arşivin ya da klasörün içindeki göreli yol, örn. </span><span class="mono">Set-up.exe</span><span data-i18n="set.target_hint_2">. Analiz başladıktan sonra listeden de seçebilirsiniz.</span></div>
                       </div>
                       <div class="field">
-                        <label class="label" for="targetArgsInput">Komut satırı argümanı</label>
-                        <input id="targetArgsInput" class="input" type="text" placeholder="İsteğe bağlı" />
+                        <label class="label" for="targetArgsInput" data-i18n="set.args_label">Komut satırı argümanı</label>
+                        <input id="targetArgsInput" class="input" type="text" data-i18n-placeholder="common.optional" placeholder="İsteğe bağlı" />
                       </div>
                       <div class="field">
-                        <label class="label" for="dllExportInput">DLL export adı</label>
-                        <input id="dllExportInput" class="input" type="text" placeholder="Tek .dll için, örn. DllRegisterServer" />
+                        <label class="label" for="dllExportInput" data-i18n="set.dllexport_label">DLL export adı</label>
+                        <input id="dllExportInput" class="input" type="text" data-i18n-placeholder="set.dllexport_ph" placeholder="Tek .dll için, örn. DllRegisterServer" />
                       </div>
                       <div class="field">
-                        <label class="label" for="durationInput">İzleme süresi</label>
+                        <label class="label" for="durationInput" data-i18n="set.duration_label">İzleme süresi</label>
                         <select id="durationInput" class="select">
-                          <option value="5">5 dakika</option><option value="10" selected>10 dakika</option>
-                          <option value="15">15 dakika</option><option value="30">30 dakika</option><option value="60">60 dakika</option>
+                          <option value="5" data-i18n="dur.5">5 dakika</option><option value="10" selected data-i18n="dur.10">10 dakika</option>
+                          <option value="15" data-i18n="dur.15">15 dakika</option><option value="30" data-i18n="dur.30">30 dakika</option><option value="60" data-i18n="dur.60">60 dakika</option>
                         </select>
                       </div>
                       <div class="field">
-                        <label class="label" for="memoryInput">Sandbox belleği</label>
+                        <label class="label" for="memoryInput" data-i18n="set.memory_label">Sandbox belleği</label>
                         <select id="memoryInput" class="select">
                           <option value="2048">2 GB</option>
-                          <option value="4096" selected>4 GB (varsayılan)</option>
-                          <option value="8192">8 GB (büyük kurulumlar)</option>
+                          <option value="4096" selected data-i18n="set.mem_4g">4 GB (varsayılan)</option>
+                          <option value="8192" data-i18n="set.mem_8g">8 GB (büyük kurulumlar)</option>
                           <option value="12288">12 GB</option>
                           <option value="16384">16 GB</option>
                         </select>
@@ -191,51 +192,51 @@
                   </div>
 
                   <div data-group-pane="env" class="stack hidden">
-                    <div class="group-head"><h3>Ortam ve pencere</h3><p>Örneğin çalışacağı izole ortam ve sandbox penceresinin davranışı.</p></div>
+                    <div class="group-head"><h3 data-i18n="set.group_env">Ortam ve pencere</h3><p data-i18n="set.env_desc">Örneğin çalışacağı izole ortam ve sandbox penceresinin davranışı.</p></div>
                     <div class="field">
-                      <label class="label" for="backendInput">İzole ortam</label>
+                      <label class="label" for="backendInput" data-i18n="set.backend_label">İzole ortam</label>
                       <select id="backendInput" class="select">
-                        <option value="wsb" selected>Windows Sandbox (her seferinde sıfırdan, tek kullanımlık)</option>
-                        <option value="vbox">VirtualBox sanal makine (snapshot'a geri dönerek)</option>
+                        <option value="wsb" selected data-i18n="set.backend_wsb">Windows Sandbox (her seferinde sıfırdan, tek kullanımlık)</option>
+                        <option value="vbox" data-i18n="set.backend_vbox">VirtualBox sanal makine (snapshot'a geri dönerek)</option>
                       </select>
                     </div>
                     <div id="vboxOpts" class="panel grid-2 hidden">
-                      <div class="field"><label class="label" for="vboxVmInput">Sanal makine</label><select id="vboxVmInput" class="select"></select></div>
-                      <div class="field"><label class="label" for="vboxSnapInput">Snapshot</label><select id="vboxSnapInput" class="select"><option value="">Son SafeBox_Temiz snapshot</option></select></div>
-                      <div class="field"><label class="label" for="vboxUserInput">VM Windows kullanıcı adı</label><input id="vboxUserInput" class="input" type="text" /></div>
-                      <div class="field"><label class="label" for="vboxPassInput">VM Windows parolası</label><input id="vboxPassInput" class="input" type="password" autocomplete="off" placeholder="Saklanmaz" /></div>
+                      <div class="field"><label class="label" for="vboxVmInput" data-i18n="set.vbox_vm">Sanal makine</label><select id="vboxVmInput" class="select"></select></div>
+                      <div class="field"><label class="label" for="vboxSnapInput" data-i18n="set.vbox_snap">Snapshot</label><select id="vboxSnapInput" class="select"><option value="" data-i18n="set.vbox_snap_latest">Son SafeBox_Temiz snapshot</option></select></div>
+                      <div class="field"><label class="label" for="vboxUserInput" data-i18n="set.vbox_user">VM Windows kullanıcı adı</label><input id="vboxUserInput" class="input" type="text" /></div>
+                      <div class="field"><label class="label" for="vboxPassInput" data-i18n="set.vbox_pass">VM Windows parolası</label><input id="vboxPassInput" class="input" type="password" autocomplete="off" data-i18n-placeholder="set.vbox_pass_ph" placeholder="Saklanmaz" /></div>
                     </div>
                     <div class="opt-list">
-                      <label class="opt"><input type="checkbox" class="switch" id="optShowWindow" /><span class="opt-text"><span class="opt-title">Sandbox penceresini ekranda göster</span><span class="opt-desc">Açıkken pencere öne gelir ve kurulumu kendiniz ilerletebilirsiniz. Kapalıyken arka planda çalışır; paneldeki canlı ekrandan izlersiniz.</span></span></label>
-                      <label class="opt"><input type="checkbox" class="switch" id="optKeepOpen" /><span class="opt-text"><span class="opt-title">Süre bitince sandbox'ı kapatma</span><span class="opt-desc">Kayıt alındıktan sonra sandbox açık kalır, içinde elle inceleme yapabilirsiniz.</span></span></label>
-                      <label class="opt"><input type="checkbox" class="switch" id="optVgpu" /><span class="opt-text"><span class="opt-title">Ekran kartı ver (GPU) <span class="chip tone-high">Yalıtımı zayıflatır</span></span><span class="opt-desc">Photoshop gibi ekran kartı isteyen programlar için. Ana bilgisayarın ekran kartı sürücüsü sandbox'a açılır; tanımadığınız dosyalarda kapalı tutun.</span></span></label>
+                      <label class="opt"><input type="checkbox" class="switch" id="optShowWindow" /><span class="opt-text"><span class="opt-title" data-i18n="set.show_win_title">Sandbox penceresini ekranda göster</span><span class="opt-desc" data-i18n="set.show_win_desc">Açıkken pencere öne gelir ve kurulumu kendiniz ilerletebilirsiniz. Kapalıyken arka planda çalışır; paneldeki canlı ekrandan izlersiniz.</span></span></label>
+                      <label class="opt"><input type="checkbox" class="switch" id="optKeepOpen" /><span class="opt-text"><span class="opt-title" data-i18n="set.keep_open_title">Süre bitince sandbox'ı kapatma</span><span class="opt-desc" data-i18n="set.keep_open_desc">Kayıt alındıktan sonra sandbox açık kalır, içinde elle inceleme yapabilirsiniz.</span></span></label>
+                      <label class="opt"><input type="checkbox" class="switch" id="optVgpu" /><span class="opt-text"><span class="opt-title"><span data-i18n="set.vgpu_title">Ekran kartı ver (GPU)</span> <span class="chip tone-high" data-i18n="set.vgpu_chip">Yalıtımı zayıflatır</span></span><span class="opt-desc" data-i18n="set.vgpu_desc">Photoshop gibi ekran kartı isteyen programlar için. Ana bilgisayarın ekran kartı sürücüsü sandbox'a açılır; tanımadığınız dosyalarda kapalı tutun.</span></span></label>
                     </div>
                   </div>
 
                   <div data-group-pane="net" class="stack hidden">
-                    <div class="group-head"><h3>Ağ</h3><p>Örneğin internete çıkıp çıkamayacağı ve trafiğin nasıl kaydedileceği.</p></div>
+                    <div class="group-head"><h3 data-i18n="set.group_net">Ağ</h3><p data-i18n="set.net_desc">Örneğin internete çıkıp çıkamayacağı ve trafiğin nasıl kaydedileceği.</p></div>
                     <div class="opt-list">
-                      <label class="opt"><input type="checkbox" class="switch" id="optNetwork" checked /><span class="opt-text"><span class="opt-title">İnternet açık</span><span class="opt-desc">Trafik Wireshark biçiminde kaydedilir. Ev ağınız (modem, NAS, diğer bilgisayarlar) ve bu bilgisayar sandbox içinden engellenir; engeli kaldırma girişimi kırmızı bulgu olur.</span></span></label>
-                      <label class="opt"><input type="checkbox" class="switch" id="optHttps" /><span class="opt-text"><span class="opt-title">HTTPS trafiğini çöz <span class="chip tone-med">Davranışı değiştirebilir</span></span><span class="opt-desc">Sandbox içinde mitmproxy çalışır; şifreli trafiğin içeriği (gönderilen veriler, tam adresler) rapora girer. Kendi sertifikasını bekleyen programlar bağlanamayabilir. İnternet açık olmalı.</span></span></label>
-                      <label class="opt"><input type="checkbox" class="switch" id="optFakeNet" /><span class="opt-text"><span class="opt-title">Sahte DNS / HTTP tuzağı (FakeNet)</span><span class="opt-desc">İnternet kapalıyken sandbox içinde sahte DNS ve HTTP sunucusu çalışır; örneğin bağlanmaya çalıştığı adresler yakalanır.</span></span></label>
+                      <label class="opt"><input type="checkbox" class="switch" id="optNetwork" checked /><span class="opt-text"><span class="opt-title" data-i18n="set.net_on_title">İnternet açık</span><span class="opt-desc" data-i18n="set.net_on_desc">Trafik Wireshark biçiminde kaydedilir. Ev ağınız (modem, NAS, diğer bilgisayarlar) ve bu bilgisayar sandbox içinden engellenir; engeli kaldırma girişimi kırmızı bulgu olur.</span></span></label>
+                      <label class="opt"><input type="checkbox" class="switch" id="optHttps" /><span class="opt-text"><span class="opt-title"><span data-i18n="set.https_title">HTTPS trafiğini çöz</span> <span class="chip tone-med" data-i18n="set.https_chip">Davranışı değiştirebilir</span></span><span class="opt-desc" data-i18n="set.https_desc">Sandbox içinde mitmproxy çalışır; şifreli trafiğin içeriği (gönderilen veriler, tam adresler) rapora girer. Kendi sertifikasını bekleyen programlar bağlanamayabilir. İnternet açık olmalı.</span></span></label>
+                      <label class="opt"><input type="checkbox" class="switch" id="optFakeNet" /><span class="opt-text"><span class="opt-title" data-i18n="set.fakenet_title">Sahte DNS / HTTP tuzağı (FakeNet)</span><span class="opt-desc" data-i18n="set.fakenet_desc">İnternet kapalıyken sandbox içinde sahte DNS ve HTTP sunucusu çalışır; örneğin bağlanmaya çalıştığı adresler yakalanır.</span></span></label>
                     </div>
                   </div>
 
                   <div data-group-pane="user" class="stack hidden">
-                    <div class="group-head"><h3>Kullanıcı ve tuzaklar</h3><p>Sandbox'ı gerçek bir bilgisayar gibi göstermek ve veri çalma girişimlerini yakalamak için.</p></div>
+                    <div class="group-head"><h3 data-i18n="set.group_user">Kullanıcı ve tuzaklar</h3><p data-i18n="set.user_desc">Sandbox'ı gerçek bir bilgisayar gibi göstermek ve veri çalma girişimlerini yakalamak için.</p></div>
                     <div class="opt-list">
-                      <label class="opt"><input type="checkbox" class="switch" id="optSimUser" checked /><span class="opt-text"><span class="opt-title">Sahte kullanıcı hareketi</span><span class="opt-desc">Fareyi gerçekçi biçimde hareket ettirir, kurulum pencerelerindeki İleri / Yükle / Kabul düğmelerine otomatik tıklar.</span></span></label>
-                      <label class="opt"><input type="checkbox" class="switch" id="optStdUser" /><span class="opt-text"><span class="opt-title">Standart kullanıcı yetkisiyle çalıştır</span><span class="opt-desc">Örneği yönetici yerine standart kullanıcı olarak başlatmayı dener; yetki yükseltme girişimleri görünür olur.</span></span></label>
-                      <label class="opt"><input type="checkbox" class="switch" id="optHoneyfiles" checked /><span class="opt-text"><span class="opt-title">Yem dosyalar</span><span class="opt-desc">Sahte tarayıcı, cüzdan ve belge dosyaları oluşturur; okunurlarsa ya da şifrelenirlerse kırmızı bulgu olur.</span></span></label>
+                      <label class="opt"><input type="checkbox" class="switch" id="optSimUser" checked /><span class="opt-text"><span class="opt-title" data-i18n="set.sim_user_title">Sahte kullanıcı hareketi</span><span class="opt-desc" data-i18n="set.sim_user_desc">Fareyi gerçekçi biçimde hareket ettirir, kurulum pencerelerindeki İleri / Yükle / Kabul düğmelerine otomatik tıklar.</span></span></label>
+                      <label class="opt"><input type="checkbox" class="switch" id="optStdUser" /><span class="opt-text"><span class="opt-title" data-i18n="set.std_user_title">Standart kullanıcı yetkisiyle çalıştır</span><span class="opt-desc" data-i18n="set.std_user_desc">Örneği yönetici yerine standart kullanıcı olarak başlatmayı dener; yetki yükseltme girişimleri görünür olur.</span></span></label>
+                      <label class="opt"><input type="checkbox" class="switch" id="optHoneyfiles" checked /><span class="opt-text"><span class="opt-title" data-i18n="set.honey_title">Yem dosyalar</span><span class="opt-desc" data-i18n="set.honey_desc">Sahte tarayıcı, cüzdan ve belge dosyaları oluşturur; okunurlarsa ya da şifrelenirlerse kırmızı bulgu olur.</span></span></label>
                     </div>
                   </div>
 
                   <div data-group-pane="intel" class="stack hidden">
-                    <div class="group-head"><h3>İstihbarat ve bildirim</h3><p>VirusTotal kullanımı, adımların sırası ve bitiş bildirimi.</p></div>
+                    <div class="group-head"><h3 data-i18n="set.group_intel">İstihbarat ve bildirim</h3><p data-i18n="set.intel_desc">VirusTotal kullanımı, adımların sırası ve bitiş bildirimi.</p></div>
                     <div class="opt-list">
-                      <label class="opt"><input type="checkbox" class="switch" id="optUpload" checked /><span class="opt-text"><span class="opt-title">VirusTotal'ın bilmediği dosyaları yükle <span class="chip tone-med">Gizlilik</span></span><span class="opt-desc">Yüklenen dosyaları VirusTotal'ın ücretli kullanıcıları indirebilir. Kişisel belge içeren dosyalarda kapatın; kapalıyken yalnızca hash sorulur.</span></span></label>
-                      <label class="opt"><input type="checkbox" class="switch" id="optSandbox" checked /><span class="opt-text"><span class="opt-title">Sandbox'ı otomatik başlat</span><span class="opt-desc">Kapalıyken yalnızca statik analiz ve VirusTotal yapılır; sandbox adımı sizin onayınızı bekler.</span></span></label>
-                      <label class="opt"><input type="checkbox" class="switch" id="optNotify" checked /><span class="opt-text"><span class="opt-title">Bitince Windows bildirimi göster</span><span class="opt-desc">Analiz tamamlandığında ya da kırmızı bulgu çıktığında masaüstü bildirimi gönderir.</span></span></label>
+                      <label class="opt"><input type="checkbox" class="switch" id="optUpload" checked /><span class="opt-text"><span class="opt-title"><span data-i18n="set.upload_title">VirusTotal'ın bilmediği dosyaları yükle</span> <span class="chip tone-med" data-i18n="set.upload_chip">Gizlilik</span></span><span class="opt-desc" data-i18n="set.upload_desc">Yüklenen dosyaları VirusTotal'ın ücretli kullanıcıları indirebilir. Kişisel belge içeren dosyalarda kapatın; kapalıyken yalnızca hash sorulur.</span></span></label>
+                      <label class="opt"><input type="checkbox" class="switch" id="optSandbox" checked /><span class="opt-text"><span class="opt-title" data-i18n="set.sandbox_auto_title">Sandbox'ı otomatik başlat</span><span class="opt-desc" data-i18n="set.sandbox_auto_desc">Kapalıyken yalnızca statik analiz ve VirusTotal yapılır; sandbox adımı sizin onayınızı bekler.</span></span></label>
+                      <label class="opt"><input type="checkbox" class="switch" id="optNotify" checked /><span class="opt-text"><span class="opt-title" data-i18n="set.notify_title">Bitince Windows bildirimi göster</span><span class="opt-desc" data-i18n="set.notify_desc">Analiz tamamlandığında ya da kırmızı bulgu çıktığında masaüstü bildirimi gönderir.</span></span></label>
                     </div>
                   </div>
                 </div>
@@ -244,17 +245,17 @@
 
             <!-- step 4: summary -->
             <div data-pane="3" class="stack-lg hidden">
-              <div class="group-head"><h3>Özet</h3><p>Seçimlerinizi kontrol edin. Değiştirmek istediğiniz bölümün yanındaki "Düzenle"ye basın.</p></div>
+              <div class="group-head"><h3 data-i18n="sum.head">Özet</h3><p data-i18n="sum.desc">Seçimlerinizi kontrol edin. Değiştirmek istediğiniz bölümün yanındaki "Düzenle"ye basın.</p></div>
               <div id="wizSummary" class="stack"></div>
             </div>
           </div>
 
           <div class="wiz-foot">
-            <button id="wizBack" class="btn"><i data-ic="left"></i> Geri</button>
+            <button id="wizBack" class="btn"><i data-ic="left"></i> <span data-i18n="wiz.back">Geri</span></button>
             <span id="wizHint" class="hint grow"></span>
-            <button id="wizSkip" class="btn btn-ghost hidden">Doğrudan özete geç</button>
-            <button id="wizNext" class="btn btn-primary">İleri <i data-ic="right"></i></button>
-            <button id="btnStart" class="btn btn-primary btn-lg hidden"><i data-ic="play"></i> Analizi başlat</button>
+            <button id="wizSkip" class="btn btn-ghost hidden" data-i18n="wiz.skip">Doğrudan özete geç</button>
+            <button id="wizNext" class="btn btn-primary"><span data-i18n="wiz.next">İleri</span> <i data-ic="right"></i></button>
+            <button id="btnStart" class="btn btn-primary btn-lg hidden"><i data-ic="play"></i> <span data-i18n="wiz.start">Analizi başlat</span></button>
           </div>
         </div>
       </section>
@@ -285,16 +286,16 @@
               <div id="sbLiveWrap" class="card hidden">
                 <div class="card-head">
                   <div>
-                    <h3>Canlı sandbox ekranı <span id="sbLiveAge" class="faint small"></span></h3>
-                    <p>Birkaç saniyede bir yenilenir. Kurulumda sizin basmanız gereken bir düğme varsa pencereyi öne getirin; işiniz bitince arka plana alın. Sandbox iki durumda da çalışmaya devam eder.</p>
+                    <h3><span data-i18n="scr.live_title">Canlı sandbox ekranı</span> <span id="sbLiveAge" class="faint small"></span></h3>
+                    <p data-i18n="scr.live_desc">Birkaç saniyede bir yenilenir. Kurulumda sizin basmanız gereken bir düğme varsa pencereyi öne getirin; işiniz bitince arka plana alın. Sandbox iki durumda da çalışmaya devam eder.</p>
                   </div>
                   <div class="btn-group">
                     <span id="sbFocusMsg" class="hint"></span>
-                    <button id="btnSbFocus" class="btn btn-sm"><i data-ic="monitor"></i> Öne getir</button>
-                    <button id="btnSbBack" class="btn btn-sm">Arka plana al</button>
+                    <button id="btnSbFocus" class="btn btn-sm"><i data-ic="monitor"></i> <span data-i18n="scr.btn_front">Öne getir</span></button>
+                    <button id="btnSbBack" class="btn btn-sm" data-i18n="scr.btn_back">Arka plana al</button>
                   </div>
                 </div>
-                <img id="sbLiveImg" class="live" alt="Sandbox ekranının canlı görüntüsü" />
+                <img id="sbLiveImg" class="live" data-i18n-alt="scr.live_alt" alt="Sandbox ekranının canlı görüntüsü" />
               </div>
               <div id="panelScreenShots"></div>
             </div>
@@ -306,7 +307,7 @@
       <!-- ============================================================ infrastructure -->
       <section id="viewSystem" class="view hidden">
         <div class="view-head">
-          <div><h2>Altyapı</h2><p id="sysSubText">Kontrol ediliyor…</p></div>
+          <div><h2 data-i18n="infra.title">Altyapı</h2><p id="sysSubText" data-i18n="infra.checking">Kontrol ediliyor…</p></div>
         </div>
         <div class="grid-2" id="sysCapsBadges"></div>
       </section>
@@ -314,20 +315,20 @@
       <!-- ============================================================ downloads watcher -->
       <section id="viewWatch" class="view hidden">
         <div class="view-head">
-          <div><h2>İndirilenler klasörünü izle</h2><p>İndirmesi biten yeni dosyalar burada listelenir; tek tıkla analiz edebilirsiniz.</p></div>
+          <div><h2 data-i18n="watch.title">İndirilenler klasörünü izle</h2><p data-i18n="watch.sub">İndirmesi biten yeni dosyalar burada listelenir; tek tıkla analiz edebilirsiniz.</p></div>
         </div>
         <div class="card stack">
           <div class="field">
-            <label class="label" for="watchFolder">İzlenecek klasör</label>
-            <div class="row"><input id="watchFolder" class="input" type="text" /><button id="btnWatchSave" class="btn">Kaydet</button></div>
+            <label class="label" for="watchFolder" data-i18n="watch.folder_label">İzlenecek klasör</label>
+            <div class="row"><input id="watchFolder" class="input" type="text" /><button id="btnWatchSave" class="btn" data-i18n="common.save">Kaydet</button></div>
           </div>
           <div class="opt-list">
-            <label class="opt"><input type="checkbox" class="switch" id="watchEnabled" /><span class="opt-text"><span class="opt-title">İzleme açık</span><span class="opt-desc">Klasöre yeni bir dosya indiğinde listeye eklenir.</span></span></label>
-            <label class="opt"><input type="checkbox" class="switch" id="watchAuto" /><span class="opt-text"><span class="opt-title">Yeni dosyaları otomatik analiz et</span><span class="opt-desc">Bu modda VirusTotal'a hiçbir dosya yüklenmez (yalnızca hash sorulur) ve sandbox adımı onayınızı bekler, çünkü örneği çalıştırır.</span></span></label>
+            <label class="opt"><input type="checkbox" class="switch" id="watchEnabled" /><span class="opt-text"><span class="opt-title" data-i18n="watch.enabled_title">İzleme açık</span><span class="opt-desc" data-i18n="watch.enabled_desc">Klasöre yeni bir dosya indiğinde listeye eklenir.</span></span></label>
+            <label class="opt"><input type="checkbox" class="switch" id="watchAuto" /><span class="opt-text"><span class="opt-title" data-i18n="watch.auto_title">Yeni dosyaları otomatik analiz et</span><span class="opt-desc" data-i18n="watch.auto_desc">Bu modda VirusTotal'a hiçbir dosya yüklenmez (yalnızca hash sorulur) ve sandbox adımı onayınızı bekler, çünkü örneği çalıştırır.</span></span></label>
           </div>
         </div>
         <div class="card">
-          <div class="card-head"><h3>Bulunan dosyalar</h3></div>
+          <div class="card-head"><h3 data-i18n="watch.found_head">Bulunan dosyalar</h3></div>
           <div id="watchList"></div>
         </div>
       </section>
@@ -337,47 +338,47 @@
   <!-- ============================================================ modals -->
   <div id="vtModal" class="modal">
     <div class="modal-card">
-      <div class="modal-head"><h3>API anahtarları ve tehdit istihbaratı</h3><button data-close="vtModal" class="btn btn-sm btn-icon btn-ghost" title="Kapat"><i data-ic="x"></i></button></div>
+      <div class="modal-head"><h3 data-i18n="keys.title">API anahtarları ve tehdit istihbaratı</h3><button data-close="vtModal" class="btn btn-sm btn-icon btn-ghost" data-i18n-title="common.close" title="Kapat"><i data-ic="x"></i></button></div>
       <div class="modal-body">
-        <p class="muted small">Anahtarlar bu bilgisayarda <span class="mono">config.json</span> içinde saklanır. VirusTotal anahtarı <a href="https://www.virustotal.com/gui/join-us" target="_blank" rel="noopener">virustotal.com</a>'dan ücretsiz alınır. Kota dolduğunda ya da anahtar olmadığında <a href="https://bazaar.abuse.ch/" target="_blank" rel="noopener">MalwareBazaar</a> ve <a href="https://www.hybrid-analysis.com/" target="_blank" rel="noopener">Hybrid Analysis</a> yedek olarak yalnızca hash sorgular.</p>
+        <p class="muted small"><span data-i18n="keys.desc_1">Anahtarlar bu bilgisayarda </span><span class="mono">config.json</span><span data-i18n="keys.desc_2"> içinde saklanır. VirusTotal anahtarı </span><a href="https://www.virustotal.com/gui/join-us" target="_blank" rel="noopener">virustotal.com</a><span data-i18n="keys.desc_3">'dan ücretsiz alınır. Kota dolduğunda ya da anahtar olmadığında </span><a href="https://bazaar.abuse.ch/" target="_blank" rel="noopener">MalwareBazaar</a><span data-i18n="keys.desc_4"> ve </span><a href="https://www.hybrid-analysis.com/" target="_blank" rel="noopener">Hybrid Analysis</a><span data-i18n="keys.desc_5"> yedek olarak yalnızca hash sorgular.</span></p>
         <div class="field">
-          <div class="row between"><label class="label" for="vtApiKeyInput">VirusTotal API anahtarı <span id="vtCurStatus" class="faint"></span></label><label class="check-row"><input type="checkbox" class="check" id="vtClearInput" /> Temizle</label></div>
-          <input id="vtApiKeyInput" class="input" type="password" placeholder="Değiştirmek için yazın" />
+          <div class="row between"><label class="label" for="vtApiKeyInput"><span data-i18n="keys.vt_label">VirusTotal API anahtarı</span> <span id="vtCurStatus" class="faint"></span></label><label class="check-row"><input type="checkbox" class="check" id="vtClearInput" /> <span data-i18n="common.clear">Temizle</span></label></div>
+          <input id="vtApiKeyInput" class="input" type="password" data-i18n-placeholder="keys.vt_ph" placeholder="Değiştirmek için yazın" />
         </div>
         <div class="field">
-          <div class="row between"><label class="label" for="mbApiKeyInput">MalwareBazaar Auth-Key <span id="mbCurStatus" class="faint"></span></label><label class="check-row"><input type="checkbox" class="check" id="mbClearInput" /> Temizle</label></div>
-          <input id="mbApiKeyInput" class="input" type="password" placeholder="İsteğe bağlı" />
+          <div class="row between"><label class="label" for="mbApiKeyInput"><span data-i18n="keys.mb_label">MalwareBazaar Auth-Key</span> <span id="mbCurStatus" class="faint"></span></label><label class="check-row"><input type="checkbox" class="check" id="mbClearInput" /> <span data-i18n="common.clear">Temizle</span></label></div>
+          <input id="mbApiKeyInput" class="input" type="password" data-i18n-placeholder="common.optional" placeholder="İsteğe bağlı" />
         </div>
         <div class="field">
-          <div class="row between"><label class="label" for="haApiKeyInput">Hybrid Analysis API anahtarı <span id="haCurStatus" class="faint"></span></label><label class="check-row"><input type="checkbox" class="check" id="haClearInput" /> Temizle</label></div>
-          <input id="haApiKeyInput" class="input" type="password" placeholder="İsteğe bağlı" />
+          <div class="row between"><label class="label" for="haApiKeyInput"><span data-i18n="keys.ha_label">Hybrid Analysis API anahtarı</span> <span id="haCurStatus" class="faint"></span></label><label class="check-row"><input type="checkbox" class="check" id="haClearInput" /> <span data-i18n="common.clear">Temizle</span></label></div>
+          <input id="haApiKeyInput" class="input" type="password" data-i18n-placeholder="common.optional" placeholder="İsteğe bağlı" />
         </div>
         <div class="opt-list">
-          <label class="opt"><input type="checkbox" class="switch" id="mbEnabledInput" /><span class="opt-text"><span class="opt-title">Yedek hash sorgusu</span><span class="opt-desc">VirusTotal anahtarı yoksa ya da kota dolduysa MalwareBazaar ve Hybrid Analysis'e hash sorulur.</span></span></label>
-          <label class="opt"><input type="checkbox" class="switch" id="chkCirclEnabled" /><span class="opt-text"><span class="opt-title">CIRCL Hashlookup (NSRL)</span><span class="opt-desc">Anahtarsız; dosyanın bilinen temiz yazılım listesinde olup olmadığına bakar.</span></span></label>
-          <label class="opt"><input type="checkbox" class="switch" id="chkTfEnabled" /><span class="opt-text"><span class="opt-title">ThreatFox IOC sorgusu</span><span class="opt-desc">abuse.ch'nin zararlı hash veritabanına sorar.</span></span></label>
+          <label class="opt"><input type="checkbox" class="switch" id="mbEnabledInput" /><span class="opt-text"><span class="opt-title" data-i18n="keys.backup_title">Yedek hash sorgusu</span><span class="opt-desc" data-i18n="keys.backup_desc">VirusTotal anahtarı yoksa ya da kota dolduysa MalwareBazaar ve Hybrid Analysis'e hash sorulur.</span></span></label>
+          <label class="opt"><input type="checkbox" class="switch" id="chkCirclEnabled" /><span class="opt-text"><span class="opt-title">CIRCL Hashlookup (NSRL)</span><span class="opt-desc" data-i18n="keys.circl_desc">Anahtarsız; dosyanın bilinen temiz yazılım listesinde olup olmadığına bakar.</span></span></label>
+          <label class="opt"><input type="checkbox" class="switch" id="chkTfEnabled" /><span class="opt-text"><span class="opt-title" data-i18n="keys.tf_title">ThreatFox IOC sorgusu</span><span class="opt-desc" data-i18n="keys.tf_desc">abuse.ch'nin zararlı hash veritabanına sorar.</span></span></label>
         </div>
       </div>
-      <div class="modal-foot"><button data-close="vtModal" class="btn">Vazgeç</button><button id="btnVtSave" class="btn btn-primary">Kaydet</button></div>
+      <div class="modal-foot"><button data-close="vtModal" class="btn" data-i18n="common.cancel">Vazgeç</button><button id="btnVtSave" class="btn btn-primary" data-i18n="common.save">Kaydet</button></div>
     </div>
   </div>
 
   <div id="reportModal" class="modal">
     <div class="modal-card modal-wide">
-      <div class="modal-head"><h3>Rapor (report.md)</h3><button data-close="reportModal" class="btn btn-sm btn-icon btn-ghost" title="Kapat"><i data-ic="x"></i></button></div>
+      <div class="modal-head"><h3 data-i18n="rep.title">Rapor (report.md)</h3><button data-close="reportModal" class="btn btn-sm btn-icon btn-ghost" data-i18n-title="common.close" title="Kapat"><i data-ic="x"></i></button></div>
       <div class="modal-body"><pre id="reportText" class="modal-pre mono"></pre></div>
     </div>
   </div>
 
   <div id="compareModal" class="modal">
     <div class="modal-card modal-wide">
-      <div class="modal-head"><h3>İki analizi karşılaştır</h3><button data-close="compareModal" class="btn btn-sm btn-icon btn-ghost" title="Kapat"><i data-ic="x"></i></button></div>
+      <div class="modal-head"><h3 data-i18n="cmp.title">İki analizi karşılaştır</h3><button data-close="compareModal" class="btn btn-sm btn-icon btn-ghost" data-i18n-title="common.close" title="Kapat"><i data-ic="x"></i></button></div>
       <div class="modal-body">
         <div class="grid-2">
-          <div class="field"><label class="label" for="cmpBase">Referans analiz (örn. resmi sürüm)</label><select id="cmpBase" class="select"></select></div>
-          <div class="field"><label class="label" for="cmpTarget">Karşılaştırılan analiz (örn. şüpheli sürüm)</label><select id="cmpTarget" class="select"></select></div>
+          <div class="field"><label class="label" for="cmpBase" data-i18n="cmp.base">Referans analiz (örn. resmi sürüm)</label><select id="cmpBase" class="select"></select></div>
+          <div class="field"><label class="label" for="cmpTarget" data-i18n="cmp.target">Karşılaştırılan analiz (örn. şüpheli sürüm)</label><select id="cmpTarget" class="select"></select></div>
         </div>
-        <div class="row end"><button id="btnRunCompare" class="btn btn-primary">Farkları hesapla</button></div>
+        <div class="row end"><button id="btnRunCompare" class="btn btn-primary" data-i18n="cmp.run">Farkları hesapla</button></div>
         <div id="compareResult" class="stack"></div>
       </div>
     </div>
@@ -385,63 +386,63 @@
 
   <div id="sandboxModal" class="modal">
     <div class="modal-card modal-mid">
-      <div class="modal-head"><h3>Sandbox'ta çalıştır</h3><button data-close="sandboxModal" class="btn btn-sm btn-icon btn-ghost" title="Kapat"><i data-ic="x"></i></button></div>
+      <div class="modal-head"><h3 data-i18n="sbm.title">Sandbox'ta çalıştır</h3><button data-close="sandboxModal" class="btn btn-sm btn-icon btn-ghost" data-i18n-title="common.close" title="Kapat"><i data-ic="x"></i></button></div>
       <div class="modal-body">
-        <div class="section-title cat-proc"><span class="dot"></span> Hedef</div>
-        <label class="opt"><input type="checkbox" class="switch" id="sbModalManual" /><span class="opt-text"><span class="opt-title">Kurulumu ben ilerleteceğim</span><span class="opt-desc">Pencere ekrana gelir, otomatik tıklama kapanır. Kurulumu bitirince panelde "Kurulumu bitirdim"e basın; 2 dakika daha izlenip kapanır.</span></span></label>
-        <label class="opt hidden" id="sbModalRunDlRow"><input type="checkbox" class="switch" id="sbModalRunDl" /><span class="opt-text"><span class="opt-title">İndirilen dosyayı da çalıştır</span><span class="opt-desc">Bağlantının indirdiği ilk çalıştırılabilir dosya sandbox'ta açılır ve izlenir.</span></span></label>
+        <div class="section-title cat-proc"><span class="dot"></span> <span data-i18n="sbm.sec_target">Hedef</span></div>
+        <label class="opt"><input type="checkbox" class="switch" id="sbModalManual" /><span class="opt-text"><span class="opt-title" data-i18n="sbm.manual_title">Kurulumu ben ilerleteceğim</span><span class="opt-desc" data-i18n="sbm.manual_desc">Pencere ekrana gelir, otomatik tıklama kapanır. Kurulumu bitirince panelde "Kurulumu bitirdim"e basın; 2 dakika daha izlenip kapanır.</span></span></label>
+        <label class="opt hidden" id="sbModalRunDlRow"><input type="checkbox" class="switch" id="sbModalRunDl" /><span class="opt-text"><span class="opt-title" data-i18n="set.run_dl_title">İndirilen dosyayı da çalıştır</span><span class="opt-desc" data-i18n="sbm.rundl_desc">Bağlantının indirdiği ilk çalıştırılabilir dosya sandbox'ta açılır ve izlenir.</span></span></label>
         <div class="grid-2" id="sbModalTargetGrid">
-          <div class="field span-all"><label class="label" for="sbModalTarget">Çalıştırılacak dosya</label><select id="sbModalTarget" class="select"></select></div>
-          <div class="field"><label class="label" for="sbModalTargetCustom">Listede yoksa yolu yazın</label><input id="sbModalTargetCustom" class="input" type="text" placeholder="Göreli yol" /></div>
-          <div class="field"><label class="label" for="sbModalArgs">Komut satırı argümanı</label><input id="sbModalArgs" class="input" type="text" /></div>
-          <div class="field"><label class="label" for="sbModalDllExport">DLL export adı</label><input id="sbModalDllExport" class="input" type="text" placeholder="örn. DllRegisterServer" /></div>
-          <div class="field"><label class="label" for="sbModalDuration">İzleme süresi</label>
-            <select id="sbModalDuration" class="select"><option value="5">5 dakika</option><option value="10" selected>10 dakika</option><option value="15">15 dakika</option><option value="30">30 dakika</option><option value="60">60 dakika</option></select></div>
-          <div class="field"><label class="label" for="sbModalMemory">Bellek</label>
+          <div class="field span-all"><label class="label" for="sbModalTarget" data-i18n="set.target_label">Çalıştırılacak dosya</label><select id="sbModalTarget" class="select"></select></div>
+          <div class="field"><label class="label" for="sbModalTargetCustom" data-i18n="sbm.target_custom">Listede yoksa yolu yazın</label><input id="sbModalTargetCustom" class="input" type="text" data-i18n-placeholder="sbm.target_custom_ph" placeholder="Göreli yol" /></div>
+          <div class="field"><label class="label" for="sbModalArgs" data-i18n="set.args_label">Komut satırı argümanı</label><input id="sbModalArgs" class="input" type="text" /></div>
+          <div class="field"><label class="label" for="sbModalDllExport" data-i18n="set.dllexport_label">DLL export adı</label><input id="sbModalDllExport" class="input" type="text" data-i18n-placeholder="sbm.dllexport_ph" placeholder="örn. DllRegisterServer" /></div>
+          <div class="field"><label class="label" for="sbModalDuration" data-i18n="set.duration_label">İzleme süresi</label>
+            <select id="sbModalDuration" class="select"><option value="5" data-i18n="dur.5">5 dakika</option><option value="10" selected data-i18n="dur.10">10 dakika</option><option value="15" data-i18n="dur.15">15 dakika</option><option value="30" data-i18n="dur.30">30 dakika</option><option value="60" data-i18n="dur.60">60 dakika</option></select></div>
+          <div class="field"><label class="label" for="sbModalMemory" data-i18n="sbm.mem_label">Bellek</label>
             <select id="sbModalMemory" class="select"><option value="2048">2 GB</option><option value="4096" selected>4 GB</option><option value="8192">8 GB</option><option value="12288">12 GB</option><option value="16384">16 GB</option></select></div>
-          <div class="field"><label class="label" for="sbModalBackend">İzole ortam</label>
-            <select id="sbModalBackend" class="select"><option value="wsb">Windows Sandbox</option><option value="vbox">VirtualBox sanal makine</option></select></div>
+          <div class="field"><label class="label" for="sbModalBackend" data-i18n="set.backend_label">İzole ortam</label>
+            <select id="sbModalBackend" class="select"><option value="wsb">Windows Sandbox</option><option value="vbox" data-i18n="sbm.backend_vbox">VirtualBox sanal makine</option></select></div>
         </div>
         <div id="sbModalVboxOpts" class="panel grid-2 hidden">
-          <div class="field"><label class="label" for="sbModalVm">Sanal makine</label><select id="sbModalVm" class="select"></select></div>
-          <div class="field"><label class="label" for="sbModalSnap">Snapshot</label><select id="sbModalSnap" class="select"><option value="">Son SafeBox_Temiz snapshot</option></select></div>
-          <div class="field"><label class="label" for="sbModalUser">VM kullanıcı adı</label><input id="sbModalUser" class="input" type="text" /></div>
-          <div class="field"><label class="label" for="sbModalPass">VM parolası</label><input id="sbModalPass" class="input" type="password" autocomplete="off" /></div>
+          <div class="field"><label class="label" for="sbModalVm" data-i18n="set.vbox_vm">Sanal makine</label><select id="sbModalVm" class="select"></select></div>
+          <div class="field"><label class="label" for="sbModalSnap" data-i18n="set.vbox_snap">Snapshot</label><select id="sbModalSnap" class="select"><option value="" data-i18n="set.vbox_snap_latest">Son SafeBox_Temiz snapshot</option></select></div>
+          <div class="field"><label class="label" for="sbModalUser" data-i18n="sbm.vbox_user">VM kullanıcı adı</label><input id="sbModalUser" class="input" type="text" /></div>
+          <div class="field"><label class="label" for="sbModalPass" data-i18n="sbm.vbox_pass">VM parolası</label><input id="sbModalPass" class="input" type="password" autocomplete="off" /></div>
         </div>
-        <div class="section-title cat-net"><span class="dot"></span> Ağ</div>
+        <div class="section-title cat-net"><span class="dot"></span> <span data-i18n="set.group_net">Ağ</span></div>
         <div class="opt-list">
-          <label class="opt"><input type="checkbox" class="switch" id="sbModalNet" checked /><span class="opt-text"><span class="opt-title">İnternet açık</span><span class="opt-desc">Trafik kaydedilir; ev ağı engelli.</span></span></label>
-          <label class="opt"><input type="checkbox" class="switch" id="sbModalHttps" /><span class="opt-text"><span class="opt-title">HTTPS trafiğini çöz <span class="chip tone-med">Davranışı değiştirebilir</span></span><span class="opt-desc">Sertifika sabitleyen programlar bağlanamayabilir.</span></span></label>
-          <label class="opt"><input type="checkbox" class="switch" id="sbModFakeNet" /><span class="opt-text"><span class="opt-title">Sahte DNS / HTTP tuzağı (FakeNet)</span><span class="opt-desc">İnternet kapalıyken bağlanılmak istenen adresleri yakalar.</span></span></label>
+          <label class="opt"><input type="checkbox" class="switch" id="sbModalNet" checked /><span class="opt-text"><span class="opt-title" data-i18n="set.net_on_title">İnternet açık</span><span class="opt-desc" data-i18n="sbm.net_desc">Trafik kaydedilir; ev ağı engelli.</span></span></label>
+          <label class="opt"><input type="checkbox" class="switch" id="sbModalHttps" /><span class="opt-text"><span class="opt-title"><span data-i18n="set.https_title">HTTPS trafiğini çöz</span> <span class="chip tone-med" data-i18n="set.https_chip">Davranışı değiştirebilir</span></span><span class="opt-desc" data-i18n="sbm.https_desc">Sertifika sabitleyen programlar bağlanamayabilir.</span></span></label>
+          <label class="opt"><input type="checkbox" class="switch" id="sbModFakeNet" /><span class="opt-text"><span class="opt-title" data-i18n="set.fakenet_title">Sahte DNS / HTTP tuzağı (FakeNet)</span><span class="opt-desc" data-i18n="sbm.fakenet_desc">İnternet kapalıyken bağlanılmak istenen adresleri yakalar.</span></span></label>
         </div>
-        <div class="section-title cat-sys"><span class="dot"></span> Ortam ve kullanıcı</div>
+        <div class="section-title cat-sys"><span class="dot"></span> <span data-i18n="sbm.sec_env">Ortam ve kullanıcı</span></div>
         <div class="opt-list">
-          <label class="opt"><input type="checkbox" class="switch" id="sbModalShowWindow" /><span class="opt-text"><span class="opt-title">Pencereyi ekranda göster</span><span class="opt-desc">Kapalıyken arkada çalışır, panelden izlenir.</span></span></label>
-          <label class="opt"><input type="checkbox" class="switch" id="sbModalKeepOpen" /><span class="opt-text"><span class="opt-title">Süre bitince açık bırak</span><span class="opt-desc">Elle inceleme için.</span></span></label>
-          <label class="opt"><input type="checkbox" class="switch" id="sbModalVgpu" /><span class="opt-text"><span class="opt-title">Ekran kartı ver (GPU) <span class="chip tone-high">Yalıtımı zayıflatır</span></span><span class="opt-desc">Yalnızca ekran kartı isteyen güvendiğiniz programlar için.</span></span></label>
-          <label class="opt"><input type="checkbox" class="switch" id="sbModalSimUser" checked /><span class="opt-text"><span class="opt-title">Sahte kullanıcı hareketi</span><span class="opt-desc">Kurulum düğmelerine otomatik tıklar.</span></span></label>
-          <label class="opt"><input type="checkbox" class="switch" id="sbModalStdUser" /><span class="opt-text"><span class="opt-title">Standart kullanıcı yetkisi</span><span class="opt-desc">Yönetici yerine standart kullanıcı.</span></span></label>
-          <label class="opt"><input type="checkbox" class="switch" id="sbModalHoney" checked /><span class="opt-text"><span class="opt-title">Yem dosyalar</span><span class="opt-desc">Veri çalma girişimlerini yakalar.</span></span></label>
+          <label class="opt"><input type="checkbox" class="switch" id="sbModalShowWindow" /><span class="opt-text"><span class="opt-title" data-i18n="sbm.show_title">Pencereyi ekranda göster</span><span class="opt-desc" data-i18n="sbm.show_desc">Kapalıyken arkada çalışır, panelden izlenir.</span></span></label>
+          <label class="opt"><input type="checkbox" class="switch" id="sbModalKeepOpen" /><span class="opt-text"><span class="opt-title" data-i18n="sbm.keep_title">Süre bitince açık bırak</span><span class="opt-desc" data-i18n="sbm.keep_desc">Elle inceleme için.</span></span></label>
+          <label class="opt"><input type="checkbox" class="switch" id="sbModalVgpu" /><span class="opt-text"><span class="opt-title"><span data-i18n="set.vgpu_title">Ekran kartı ver (GPU)</span> <span class="chip tone-high" data-i18n="set.vgpu_chip">Yalıtımı zayıflatır</span></span><span class="opt-desc" data-i18n="sbm.vgpu_desc">Yalnızca ekran kartı isteyen güvendiğiniz programlar için.</span></span></label>
+          <label class="opt"><input type="checkbox" class="switch" id="sbModalSimUser" checked /><span class="opt-text"><span class="opt-title" data-i18n="set.sim_user_title">Sahte kullanıcı hareketi</span><span class="opt-desc" data-i18n="sbm.sim_desc">Kurulum düğmelerine otomatik tıklar.</span></span></label>
+          <label class="opt"><input type="checkbox" class="switch" id="sbModalStdUser" /><span class="opt-text"><span class="opt-title" data-i18n="sbm.std_title">Standart kullanıcı yetkisi</span><span class="opt-desc" data-i18n="sbm.std_desc">Yönetici yerine standart kullanıcı.</span></span></label>
+          <label class="opt"><input type="checkbox" class="switch" id="sbModalHoney" checked /><span class="opt-text"><span class="opt-title" data-i18n="set.honey_title">Yem dosyalar</span><span class="opt-desc" data-i18n="sbm.honey_desc">Veri çalma girişimlerini yakalar.</span></span></label>
         </div>
       </div>
-      <div class="modal-foot"><button data-close="sandboxModal" class="btn">Vazgeç</button><button id="btnSbModalStart" class="btn btn-primary"><i data-ic="play"></i> Başlat</button></div>
+      <div class="modal-foot"><button data-close="sandboxModal" class="btn" data-i18n="common.cancel">Vazgeç</button><button id="btnSbModalStart" class="btn btn-primary"><i data-ic="play"></i> <span data-i18n="common.start">Başlat</span></button></div>
     </div>
   </div>
 
   <div id="yaraModal" class="modal">
     <div class="modal-card modal-wide">
-      <div class="modal-head"><div><h3>YARA kuralları</h3><div id="yaraEngineInfo" class="hint"></div></div><button data-close="yaraModal" class="btn btn-sm btn-icon btn-ghost" title="Kapat"><i data-ic="x"></i></button></div>
+      <div class="modal-head"><div><h3 data-i18n="yara.title">YARA kuralları</h3><div id="yaraEngineInfo" class="hint"></div></div><button data-close="yaraModal" class="btn btn-sm btn-icon btn-ghost" data-i18n-title="common.close" title="Kapat"><i data-ic="x"></i></button></div>
       <div class="modal-body">
         <div class="yara-layout">
           <div class="stack-sm">
-            <button id="btnYaraNew" class="btn btn-sm btn-block"><i data-ic="plus"></i> Yeni kural dosyası</button>
+            <button id="btnYaraNew" class="btn btn-sm btn-block"><i data-ic="plus"></i> <span data-i18n="yara.new_btn">Yeni kural dosyası</span></button>
             <div id="yaraFilesList" class="yara-files"></div>
           </div>
           <div class="stack-sm">
             <div class="row">
               <input id="yaraFileName" class="input mono" type="text" placeholder="custom_rules.yar" />
-              <button id="btnYaraSave" class="btn btn-primary btn-sm">Doğrula ve kaydet</button>
-              <button id="btnYaraDelete" class="btn btn-danger btn-sm hidden">Sil</button>
+              <button id="btnYaraSave" class="btn btn-primary btn-sm" data-i18n="yara.save_btn">Doğrula ve kaydet</button>
+              <button id="btnYaraDelete" class="btn btn-danger btn-sm hidden" data-i18n="common.delete">Sil</button>
             </div>
             <div id="yaraErr" class="err hidden"></div>
             <textarea id="yaraFileContent" rows="18" class="textarea yara-editor"></textarea>
@@ -454,18 +455,19 @@
   <div id="previewModal" class="modal">
     <div class="modal-card modal-wide">
       <div class="modal-head">
-        <div class="grow"><h3 class="truncate" id="previewTitle">Dosya içeriği</h3><div class="hint" id="previewMeta"></div></div>
+        <div class="grow"><h3 class="truncate" id="previewTitle" data-i18n="prev.title">Dosya içeriği</h3><div class="hint" id="previewMeta"></div></div>
         <div class="seg" id="previewModes">
-          <button class="seg-btn active" data-preview-mode="text">Metin / kod</button>
-          <button class="seg-btn" data-preview-mode="strings">Dizgeler</button>
+          <button class="seg-btn active" data-preview-mode="text" data-i18n="prev.text">Metin / kod</button>
+          <button class="seg-btn" data-preview-mode="strings" data-i18n="prev.strings">Dizgeler</button>
           <button class="seg-btn" data-preview-mode="hex">Hex</button>
         </div>
-        <button data-close="previewModal" class="btn btn-sm btn-icon btn-ghost" title="Kapat"><i data-ic="x"></i></button>
+        <button data-close="previewModal" class="btn btn-sm btn-icon btn-ghost" data-i18n-title="common.close" title="Kapat"><i data-ic="x"></i></button>
       </div>
       <div class="modal-body"><pre id="previewText" class="modal-pre mono"></pre></div>
     </div>
   </div>
 
-  <script src="/static/app.js?v=10" defer></script>
+  <script src="/static/i18n.js?v=11" defer></script>
+  <script src="/static/app.js?v=11" defer></script>
 </body>
 </html>
