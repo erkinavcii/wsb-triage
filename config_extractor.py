@@ -10,7 +10,7 @@ request: {"rules_dir": "...", "files": [{"label": "...", "path": "...", "xor_key
 result:  {"ok": true, "parsers": N, "rules": N, "results": [{"label", "families", "rules", "configs", "errors"}]}
 
 The family YARA rules come from CAPEv2 (data/yara/CAPE, GPLv3) and live outside this repository, next to the
-environment (see futures.md / fable.md). This file only uses them.
+environment (see docs/notes/futures.md and docs/notes/fable.md). This file only uses them.
 """
 import glob
 import importlib
