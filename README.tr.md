@@ -4,7 +4,20 @@
 
 > [English documentation (README.md)](README.md)
 
-İndirdiğin bir dosyayı kendi bilgisayarında çalıştırmadan önce otomatik ve yerel olarak inceleyen web tabanlı analiz ve triyaj paneli.
+**Windows için özel ve yerel zararlı yazılım sandbox'ı: bir dosyayı ya da bağlantıyı çalıştırmadan önce, hiçbir yere yüklemeden incele.**
+
+Çevrim içi sandbox'lar işe yarar, ama yüklediğini saklarlar; şirket dosyasını, müşterinin kurulum paketini ya da özel bir dosyayı oraya gönderemezsin. SafeBox aynı tür incelemeyi kendi bilgisayarında yapar: dosyayı ya da bağlantıyı tek kullanımlık bir **Windows Sandbox** içinde açar, ne yaptığını izler ve sana **gerekçeleriyle 1–10 arası bir karar**, rapor ve IOC listesi verir. Çevrim içi sorgular (VirusTotal, MalwareBazaar, Hybrid Analysis ve diğerleri) isteğe bağlıdır; API anahtarı yoksa dosyayla ilgili hiçbir şey bilgisayarından çıkmaz, VirusTotal açıksa bilinmeyen programların yüklenmesini ya da yalnızca hash'lerinin sorgulanmasını sen seçersin.
+
+| | Çevrim içi sandbox'lar | SafeBox |
+|---|---|---|
+| Örnek nereye gider | Onların sunucusuna, çoğu zaman başkalarıyla paylaşılır | Bilgisayarında kalır (isteğe bağlı hash sorgusu ya da yükleme) |
+| Ücret ve sınırlar | Ücretsiz katmanda sıra ve kota | Ücretsiz, MIT lisanslı, kota yok |
+| Ne gerekir | Bir tarayıcı | Windows Sandbox açık Windows 10/11 Pro, Enterprise ya da Education |
+| Çıktı | Puan, davranış, ağ, IOC | ATT&CK etiketli 1–10 puan, davranış, ağ, HTTPS içeriği, bellek YARA, aile / C2 ayarı, Markdown / HTML / JSON rapor, CSV / STIX 2.1 IOC |
+
+**Hızlı başlangıç:** `git clone` → `pip install -r requirements.txt` → `Baslat.bat`'a çift tıkla. Panel **Türkçe ve İngilizce**.
+
+SafeBox bir ön inceleme aracıdır: temiz sonuç riski azaltır ama garanti değildir. Güvenlik açığı bildirmek için [SECURITY.md](SECURITY.md), katkı için [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ![SafeBox analiz sonucu: karar, puan ve kırmızı bulgular](static/screenshot.png)
 
