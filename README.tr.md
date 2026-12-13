@@ -96,7 +96,11 @@ pytest
 | Dosya / Klasör | İçerik |
 |---|---|
 | `app.py` | FastAPI web sunucusu (yalnızca `127.0.0.1`, API belirteci, sıkı CSP ve CSRF koruması) |
-| `pipeline.py` | Çok aşamalı analiz hattı, kurulum açma, IOC dışa aktarım, karşılaştırma, rapor/HTML üretimi, izleyici |
+| `pipeline.py` | Çok aşamalı analiz hattı, iş kaydı, kurulum açma, sandbox aşaması, indirme izleyicisi |
+| `verdict.py` | Karar motoru: kırmızı bayraklar, notlar, 1-10 puan, ATT&CK, birleşik kurallar |
+| `reporting.py` | `report.md` / `report.html`, IOC toplama ve CSV / STIX 2.1 dışa aktarım, iki analizi karşılaştırma |
+| `addresses.py` | Alan adı / IP sınıfları (gürültü, telemetri, paylaşımlı bulut, kötüye kullanılan servis) ve C2 adresleri |
+| `backend_i18n.py` | Bulguların, raporların ve API hatalarının İngilizcesi (`static/i18n_backend_en.json`) |
 | `analyzer.py` | Statik PE, dijital imza, string ve YARA entegrasyonu |
 | `yara_scanner.py` | `yara-python` + yerleşik offline YARA ayrıştırıcı motoru |
 | `vt_client.py` | VirusTotal API istemcisi (kota yönetimi, akışlı büyük dosya yükleme) |

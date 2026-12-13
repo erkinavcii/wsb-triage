@@ -18,6 +18,9 @@ All notable changes to **SafeBox / wsb-triage** are documented in this file.
 
 - README opens with why SafeBox exists and how it differs from public online sandboxes.
 - Internal design notes moved to `docs/notes/`.
+- `pipeline.py` (about 5,400 lines) split without behaviour changes: the verdict engine is in `verdict.py`, reports,
+  IOC export and comparison in `reporting.py`, domain/IP classes in `addresses.py`. `pipeline` re-exports every
+  moved name.
 
 ## [v1.0.0] - 2026-12-13
 
