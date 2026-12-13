@@ -2,11 +2,22 @@
 
 [![tests](https://github.com/erkinavcii/wsb-triage/actions/workflows/tests.yml/badge.svg)](https://github.com/erkinavcii/wsb-triage/actions/workflows/tests.yml)
 
-> **Automated Windows Sandbox Malware Analysis & Triage Pipeline**
+> **A private, local malware sandbox for Windows: check a file or link before you run it, without uploading it anywhere.**
 
 [Türkçe dökümantasyon için buraya bakın (README.tr.md)](README.tr.md)
 
-SafeBox is a lightweight, local web-based triage and malware analysis workbench for Windows. It provides end-to-end automated and interactive behavioral analysis using disposable Windows Sandbox environments, complete with network packet capture, process/registry tracing, static PE inspection, and VirusTotal enrichment.
+Public sandboxes are great, but they keep what you upload, and you cannot send them a company file, a customer's installer or anything private. SafeBox runs the same kind of analysis on your own PC: it opens the file or link inside a disposable **Windows Sandbox**, watches what it does, and gives you a **1–10 verdict with the reasons**, a report and IOCs. Online lookups (VirusTotal, MalwareBazaar, Hybrid Analysis and others) are optional; without an API key nothing about the file leaves your PC, and with VirusTotal on you choose whether unknown programs are uploaded or only their hashes are looked up.
+
+| | Public online sandboxes | SafeBox |
+|---|---|---|
+| Where the sample goes | Their servers, often shared with others | Stays on your PC (optional hash lookups or upload) |
+| Cost and limits | Free tiers with queues and quotas | Free, MIT licensed, no quota |
+| What you need | A browser | Windows 10/11 Pro, Enterprise or Education with Windows Sandbox |
+| Output | Score, behavior, network, IOCs | Score 1–10 with ATT&CK tags, behavior, network, HTTPS contents, memory YARA, family / C2 config, Markdown / HTML / JSON report, CSV / STIX 2.1 IOCs |
+
+**Quick start:** `git clone` → `pip install -r requirements.txt` → double-click `Baslat.bat` (details in [Installation](#installation--quick-start)). The panel is in **English and Turkish**.
+
+SafeBox is a triage aid: a clean result lowers the risk but is not a guarantee (see [Security Model](#security-model--guidelines) and [SECURITY.md](SECURITY.md)).
 
 ![SafeBox analysis result: verdict, score and red findings](static/screenshot.png)
 
@@ -165,6 +176,12 @@ pytest
 - **Untrusted Sandbox Output:** Files generated inside `cases/<case_id>/output/` during execution are treated as untrusted. Non-standard files are quarantined (`.quarantine` with `ZoneId=3`).
 - **Privacy First:** Automatic watcher analyses never upload unknown binaries to VirusTotal; only SHA-256 hash lookups are performed.
 - **Safety Disclaimer:** SafeBox assists in identifying malicious patterns and behaviors. A clean verdict significantly reduces risk but does not guarantee an executable is completely benign.
+
+---
+
+## Contributing
+
+Issues, wrong-verdict reports (with the SHA-256, never the sample) and pull requests are welcome. See [CONTRIBUTING.md](CONTRIBUTING.md). Security problems: [SECURITY.md](SECURITY.md).
 
 ---
 
