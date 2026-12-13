@@ -2,6 +2,23 @@
 
 All notable changes to **SafeBox / wsb-triage** are documented in this file.
 
+## [Unreleased]
+
+### Added
+
+- **English for backend texts:** findings, verdict notes, stage messages, the Markdown and HTML reports, IOC exports
+  (CSV / STIX) and API error messages can now be shown in English. The backend still writes Turkish; English is
+  produced at display time from `static/i18n_backend_en.json` by `backend_i18n.py` (reports, exports, errors) and the
+  same engine in `static/i18n.js` (panel). Use `?lang=en` on `/api/jobs/{id}/report` and `/api/jobs/{id}/iocs`, or
+  the `X-SafeBox-Lang: en` header for error messages. A test lists any new Turkish text that has no English entry.
+- `SECURITY.md`, `CONTRIBUTING.md`, and `tools/benchmark.py` with `docs/benchmark.md` for measuring SafeBox against
+  a set of real samples on your own Windows machine.
+
+### Changed
+
+- README opens with why SafeBox exists and how it differs from public online sandboxes.
+- Internal design notes moved to `docs/notes/`.
+
 ## [v1.0.0] - 2026-12-13
 
 First full public release of SafeBox (`wsb-triage`), a local, privacy-first Windows Sandbox & VirtualBox malware analysis and triage workbench.

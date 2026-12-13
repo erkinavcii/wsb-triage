@@ -12,10 +12,13 @@ from typing import List, Optional
 
 from fastapi import Body, FastAPI, File, Form, HTTPException, Request, UploadFile
 from fastapi.responses import HTMLResponse, JSONResponse, PlainTextResponse, RedirectResponse, Response
+from fastapi.exception_handlers import http_exception_handler
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
+from starlette.exceptions import HTTPException as StarletteHTTPException
 
 import analyzer
+import backend_i18n
 import intel_client
 import pipeline
 import sandbox_manager
@@ -49,12 +52,30 @@ def _is_authenticated(request: Request) -> bool:
     return bool(tok) and secrets.compare_digest(tok, API_TOKEN)
 
 
+def _wants_en(request: Request) -> bool:
+    """English error messages: the panel sends X-SafeBox-Lang; scripts can also pass ?lang=en."""
+    lang = request.headers.get("x-safebox-lang") or request.query_params.get("lang") or ""
+    return backend_i18n.normalize_lang(lang) == "en"
+
+
+def _error(request: Request, status: int, detail: str) -> JSONResponse:
+    return JSONResponse({"detail": backend_i18n.translate(detail) if _wants_en(request) else detail}, status_code=status)
+
+
+@app.exception_handler(StarletteHTTPException)
+async def translated_http_error(request: Request, exc: StarletteHTTPException):
+    """Error details are written in Turkish; English is given on request (display only, same status codes)."""
+    if _wants_en(request) and isinstance(exc.detail, str):
+        exc = StarletteHTTPException(exc.status_code, backend_i18n.translate(exc.detail), headers=exc.headers)
+    return await http_exception_handler(request, exc)
+
+
 @app.middleware("http")
 async def local_only(request: Request, call_next):
     # 1) Host check blocks DNS rebinding.
     host = request.headers.get("host", "").rsplit(":", 1)[0].strip("[]").lower()
     if host not in ("127.0.0.1", "localhost", "::1"):
-        return JSONResponse({"detail": "Sadece yerel erişim."}, status_code=403)
+        return _error(request, 403, "Sadece yerel erişim.")
     # 2) CSRF: a page on another site (or another local port) must not trigger actions here.
     #    Browsers always send Sec-Fetch-Site and send Origin on POST; non-browser clients send neither.
     is_page = request.method == "GET" and (request.url.path == "/" or request.url.path.startswith("/static/"))
@@ -62,7 +83,7 @@ async def local_only(request: Request, call_next):
         origin = request.headers.get("origin")
         site = request.headers.get("sec-fetch-site")
         if (origin and origin not in ALLOWED_ORIGINS) or (site and site not in ("same-origin", "none")):
-            return JSONResponse({"detail": "Başka bir siteden gelen istek reddedildi."}, status_code=403)
+            return _error(request, 403, "Başka bir siteden gelen istek reddedildi.")
 
     # 3) Local API Token check: protect ALL API endpoints (/api/*), except /api/health and /api/auth.
     open_api = (request.url.path == "/api/health" and request.method in ("GET", "HEAD")) or (
@@ -70,13 +91,13 @@ async def local_only(request: Request, call_next):
     )
     if request.url.path.startswith("/api/") and not open_api:
         if not _is_authenticated(request):
-            return JSONResponse({"detail": "Yetkisiz erişim: API belirteci (token) eksik veya geçersiz."}, status_code=401)
+            return _error(request, 401, "Yetkisiz erişim: API belirteci (token) eksik veya geçersiz.")
 
     # 4) Upload size: checked before the body is read (Starlette spools the whole upload to a temp file first).
     if request.url.path == "/api/upload":
         problem = _upload_problem(request.headers.get("content-length"))
         if problem:
-            return JSONResponse({"detail": problem[1]}, status_code=problem[0])
+            return _error(request, problem[0], problem[1])
     response = await call_next(request)
     # Content-Security-Policy & security headers (strict script-src 'self' & style-src 'self' for main panel)
     is_html_report = (
@@ -525,12 +546,18 @@ def job_stop(case_id: str, after: int = 0):
 
 
 @app.get("/api/jobs/{case_id}/report", response_class=PlainTextResponse)
-def job_report(case_id: str, format: str = "md"):
+def job_report(case_id: str, format: str = "md", lang: str = "tr"):
+    """report.md / report.html / state.json. lang=en shows the Markdown and HTML reports in English (translated
+    for display; the files on disk stay as written). The JSON is raw data and is never translated."""
     job = _job(case_id)
+    lang = backend_i18n.normalize_lang(lang)
     if format == "html":
         p = job.case_dir / "report.html"
         if not p.exists():
             raise HTTPException(404, "HTML rapor henüz yok")
+        md = job.case_dir / "report.md"
+        if lang == "en" and md.exists():
+            return HTMLResponse(pipeline.render_html_report(job, md.read_text(encoding="utf-8").split("\n"), "en"))
         return HTMLResponse(p.read_text(encoding="utf-8"))
     elif format == "json":
         p = job.case_dir / "state.json"
@@ -540,22 +567,23 @@ def job_report(case_id: str, format: str = "md"):
     p = job.case_dir / "report.md"
     if not p.exists():
         raise HTTPException(404, "Rapor henüz yok")
-    return p.read_text(encoding="utf-8")
+    return backend_i18n.translate_markdown(p.read_text(encoding="utf-8"), lang)
 
 
 @app.get("/api/jobs/{case_id}/iocs")
-def job_iocs(case_id: str, format: str = "stix", include_noise: bool = False):
+def job_iocs(case_id: str, format: str = "stix", include_noise: bool = False, lang: str = "tr"):
     job = _job(case_id)
     fmt = (format or "stix").lower()
+    lang = backend_i18n.normalize_lang(lang)
     if fmt == "csv":
-        data = pipeline.export_iocs_csv(job, include_noise=include_noise)
+        data = pipeline.export_iocs_csv(job, include_noise=include_noise, lang=lang)
         return Response(
             content=data,
             media_type="text/csv; charset=utf-8",
             headers={"Content-Disposition": f'attachment; filename="iocs_{job.id}.csv"'},
         )
     if fmt in ("stix", "json"):
-        bundle = pipeline.export_iocs_stix(job, include_noise=include_noise)
+        bundle = pipeline.export_iocs_stix(job, include_noise=include_noise, lang=lang)
         return JSONResponse(
             content=bundle,
             media_type="application/stix+json",

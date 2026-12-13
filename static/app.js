@@ -21,9 +21,10 @@ let previewCtx = { jobId: null, filePath: '', mode: 'text' };
 async function api(url, opts = {}) {
   opts.headers = opts.headers || {};
   if (SAFEBOX_TOKEN && !opts.headers['X-SafeBox-Token']) opts.headers['X-SafeBox-Token'] = SAFEBOX_TOKEN;
+  if (I18N && I18N.lang === 'en') opts.headers['X-SafeBox-Lang'] = 'en';
   const r = await fetch(url, opts);
   let d = null; try { d = await r.json(); } catch (e) {}
-  if (!r.ok) throw new Error((d && d.detail) || ('HTTP ' + r.status));
+  if (!r.ok) throw new Error(TB((d && d.detail) || ('HTTP ' + r.status)));
   return d;
 }
 const post = (url, body) => api(url, { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-SafeBox-Token': SAFEBOX_TOKEN }, body: JSON.stringify(body || {}) });
@@ -219,7 +220,7 @@ async function hardenVm() {
   const vm = $('vmSelect') ? $('vmSelect').value : '';
   if (!vm) return;
   if (!confirm(T('infra.vbox_harden_confirm', { vm }))) return;
-  try { const d = await post('/api/vbox/harden', { vm_name: vm }); alert(d.message + (d.steps ? '\n\n• ' + d.steps.join('\n• ') : '')); }
+  try { const d = await post('/api/vbox/harden', { vm_name: vm }); alert(TB(d.message) + (d.steps ? '\n\n• ' + d.steps.map(TB).join('\n• ') : '')); }
   catch (e) { alert(e.message); }
 }
 
@@ -678,12 +679,12 @@ async function doAction(act) {
   const st = activeJob, enc = st ? encodeURIComponent(st.id) : '';
   try {
     switch (act) {
-      case 'enable-wsb': alert((await post('/api/sandbox/enable')).message); break;
+      case 'enable-wsb': alert(TB((await post('/api/sandbox/enable')).message)); break;
       case 'harden': hardenVm(); break;
       case 'yara': openYaraModal(); break;
       case 'keys': openKeysModal(); break;
       case 'open-watch': showView('viewWatch'); break;
-      case 'ctxmenu': { const d = await post('/api/context-menu', { enabled: !caps.context_menu }); alert(d.message); loadSystemStatus(); break; }
+      case 'ctxmenu': { const d = await post('/api/context-menu', { enabled: !caps.context_menu }); alert(TB(d.message)); loadSystemStatus(); break; }
       case 'clear-source': $('pathInput').value = ''; renderWizard(); break;
       case 'folder': await post(`/api/jobs/${enc}/open?what=folder`); break;
       case 'pcap': await post(`/api/jobs/${enc}/open?what=pcap`); break;
@@ -693,7 +694,7 @@ async function doAction(act) {
       case 'sandbox': openSandboxModal(st); break;
       case 'sandbox-manual': openSandboxModal(st, { manual: true }); break;
       case 'report': {
-        const r = await fetch(`/api/jobs/${enc}/report`, { headers: SAFEBOX_TOKEN ? { 'X-SafeBox-Token': SAFEBOX_TOKEN } : {} });
+        const r = await fetch(`/api/jobs/${enc}/report?lang=${I18N ? I18N.lang : 'tr'}`, { headers: SAFEBOX_TOKEN ? { 'X-SafeBox-Token': SAFEBOX_TOKEN } : {} });
         if (!r.ok) throw new Error('HTTP ' + r.status);
         $('reportText').textContent = await r.text(); showModal('reportModal'); break;
       }
@@ -741,7 +742,12 @@ async function pollJob() {
 }
 
 const stageLabel = s => ({ pending: T('stage.pending'), running: T('stage.running'), done: T('stage.done'), skipped: T('stage.skipped'), waiting: T('stage.waiting'), queued: T('stage.queued'), unavailable: T('stage.unavailable'), error: T('stage.error') }[s] || '');
-function renderJob(st) {
+// The backend writes its findings in Turkish; in English the job is translated once here, just for display.
+// activeJob keeps the original data.
+function renderJob(raw) {
+  renderJobView(I18N && I18N.lang === 'en' && I18N.trBackendDeep ? I18N.trBackendDeep(raw) : raw);
+}
+function renderJobView(st) {
   const o = st.options || {};
   $('jobTitle').textContent = o.mode === 'url' || st.mode === 'url' ? st.sample : baseName(st.sample);
   $('jobSample').textContent = st.sample;
@@ -806,10 +812,10 @@ function renderActions(st) {
   if (st.has_procmon) main.push(`<button class="btn" data-act="procmon">Procmon</button>`);
   if (st.status !== 'running') main.push(`<button class="btn btn-icon btn-danger" data-act="delete" title="${esc(T('job.act_delete_title'))}">${ic('trash')}</button>`);
   const exp = st.has_report ? `<span class="btn-group"><span class="hint">${esc(T('job.export_label'))}</span>
-      <a class="btn btn-sm btn-ghost" href="/api/jobs/${enc}/report?format=html" target="_blank" rel="noopener noreferrer">${esc(T('job.export_html'))}</a>
+      <a class="btn btn-sm btn-ghost" href="/api/jobs/${enc}/report?format=html&lang=${I18N ? I18N.lang : 'tr'}" target="_blank" rel="noopener noreferrer">${esc(T('job.export_html'))}</a>
       <a class="btn btn-sm btn-ghost" href="/api/jobs/${enc}/report?format=json" target="_blank" rel="noopener noreferrer" download="report_${enc}.json">JSON</a>
-      <a class="btn btn-sm btn-ghost" href="/api/jobs/${enc}/iocs?format=csv" download="iocs_${enc}.csv">IOC (CSV)</a>
-      <a class="btn btn-sm btn-ghost" href="/api/jobs/${enc}/iocs?format=stix" download="iocs_${enc}.stix.json">IOC (STIX 2.1)</a></span>` : '';
+      <a class="btn btn-sm btn-ghost" href="/api/jobs/${enc}/iocs?format=csv&lang=${I18N ? I18N.lang : 'tr'}" download="iocs_${enc}.csv">IOC (CSV)</a>
+      <a class="btn btn-sm btn-ghost" href="/api/jobs/${enc}/iocs?format=stix&lang=${I18N ? I18N.lang : 'tr'}" download="iocs_${enc}.stix.json">IOC (STIX 2.1)</a></span>` : '';
   setHtml($('jobButtons'), `<div class="stack-sm"><div class="btn-group end">${main.join('')}</div>${exp ? `<div class="btn-group end">${exp}</div>` : ''}</div>`);
 }
 
@@ -910,11 +916,12 @@ function verdictHtml(st) {
       <div class="meter">${Array.from({ length: 10 }, (_, i) => `<i class="${i < score ? 'on' : ''}"></i>`).join('')}</div></div>` : '';
   return `<div class="verdict ${tone}"><div class="verdict-top"><div class="grow"><div class="verdict-level">${esc(lvl)}</div><div class="verdict-title">${esc(title)}</div><div class="verdict-sub">${esc(sub)}</div></div>${scoreHtml}</div></div>`;
 }
-const COMPOSITE_PREFIX = 'Birleşik kural — ';
+const COMPOSITE_PREFIXES = ['Birleşik kural — ', 'Combined rule — '];
 function findingRows(list, tone, tag) {
   return list.map(x => {
     const s = String(x);
-    if (!s.startsWith(COMPOSITE_PREFIX)) return `<div class="finding ${tone}"><span class="finding-tag">${esc(tag)}</span><span class="grow break">${esc(s)}</span></div>`;
+    const COMPOSITE_PREFIX = COMPOSITE_PREFIXES.find(p => s.startsWith(p));
+    if (!COMPOSITE_PREFIX) return `<div class="finding ${tone}"><span class="finding-tag">${esc(tag)}</span><span class="grow break">${esc(s)}</span></div>`;
     const body = s.slice(COMPOSITE_PREFIX.length), cut = body.indexOf(': ');
     const title = cut > 0 ? body.slice(0, cut) : body, ev = cut > 0 ? body.slice(cut + 2).split(' + ') : [];
     return `<div class="finding ${tone}"><span class="finding-tag" title="${esc(T('ver.composite_title'))}">${esc(T('ver.composite_tag'))}</span><span class="grow break"><b>${esc(TB(title))}</b>${ev.length ? `<span class="row row-wrap mt-sm">${ev.map(e => `<span class="chip">${esc(e)}</span>`).join('')}</span>` : ''}</span></div>`;
@@ -1077,8 +1084,10 @@ function renderBehaviorTab(st, ctx) {
 }
 
 // ---------------------------------------------------------------- Network tab
-const classRank = c => String(c).startsWith('KÖTÜYE') ? 0 : String(c).startsWith('BİLİNMEYEN') ? 1 : String(c).startsWith('Paylaşımlı') ? 2 : 3;
-const classTone = c => String(c).startsWith('KÖTÜYE') ? 'tone-crit' : String(c).startsWith('BİLİNMEYEN') ? 'tone-high' : String(c).startsWith('Paylaşımlı') ? 'tone-med' : c === 'Adobe' ? 'tone-low' : '';
+// Network classes arrive in Turkish, or already in English when the job was translated for display.
+const classKind = c => { const t = String(c); return /^(KÖTÜYE|ABUSED)/.test(t) ? 0 : /^(BİLİNMEYEN|UNKNOWN)/.test(t) ? 1 : /^(Paylaşımlı|Shared cloud)/.test(t) ? 2 : 3; };
+const classRank = c => classKind(c);
+const classTone = c => ['tone-crit', 'tone-high', 'tone-med'][classKind(c)] || (c === 'Adobe' ? 'tone-low' : '');
 function procChip(row) {
   const ps = asArr(row && row.processes);
   if (!ps.length) return '<span class="faint">—</span>';
@@ -1290,8 +1299,8 @@ async function manualVtQuery(idx) {
   box.classList.remove('hidden'); box.innerHTML = `<div class="row"><span class="spin"></span> ${esc(T('files.vt_querying'))}</div>`;
   try {
     const d = await api('/api/vt/query/' + f.hashes.sha256);
-    if (d.status === 'not_found') { box.innerHTML = `${esc(d.message)} <button data-vt-upload="${idx}" class="btn btn-sm">${esc(T('files.vt_upload_btn'))}</button>`; return; }
-    if (d.status !== 'found') { box.innerHTML = `<span class="tone-crit tone-text">${esc(d.message)}</span>`; return; }
+    if (d.status === 'not_found') { box.innerHTML = `${esc(TB(d.message))} <button data-vt-upload="${idx}" class="btn btn-sm">${esc(T('files.vt_upload_btn'))}</button>`; return; }
+    if (d.status !== 'found') { box.innerHTML = `<span class="tone-crit tone-text">${esc(TB(d.message))}</span>`; return; }
     box.innerHTML = `<div class="row row-wrap">${vtCell(d)} <span>${esc(d.suggested_threat_label)}</span> ${d.has_dangerous_malware_family ? `<span class="chip tone-crit">${esc(T('files.malware_family'))}</span>` : ''}</div>
       <div class="muted tiny mt">${asObjs(d.flagged_engines).map(x => `${esc(x.engine)}: ${esc(x.result)}`).join(' · ')}</div>`;
   } catch (e) { box.innerHTML = `<span class="tone-crit tone-text">${esc(e.message)}</span>`; }
@@ -1299,7 +1308,7 @@ async function manualVtQuery(idx) {
 async function manualVtUpload(idx) {
   const f = activeJob.static[idx], box = $('vtBox_' + idx);
   box.innerHTML = `<div class="row"><span class="spin"></span> ${esc(T('files.vt_uploading'))}</div>`;
-  try { const d = await post('/api/vt/upload', { file_path: f.file_path }); box.innerHTML = esc(d.message); }
+  try { const d = await post('/api/vt/upload', { file_path: f.file_path }); box.innerHTML = esc(TB(d.message)); }
   catch (e) { box.innerHTML = `<span class="tone-crit tone-text">${esc(e.message)}</span>`; }
 }
 async function manualIntelQuery(idx) {
@@ -1309,13 +1318,13 @@ async function manualIntelQuery(idx) {
     const d = await api('/api/intel/query/' + f.hashes.sha256);
     const line = (tone, name, text, url) => `<div class="row row-wrap"><span class="chip ${tone}">${esc(name)}</span><span>${text}</span>${url ? ` <a href="${esc(url)}" target="_blank" rel="noopener">${esc(T('common.details'))} ${ic('external')}</a>` : ''}</div>`;
     const lines = [];
-    if (d.malwarebazaar) { const m = d.malwarebazaar; lines.push(m.found ? line('tone-crit', 'MalwareBazaar', esc(T('files.mb_hit', { fam: m.family || T('files.unlabeled') })), m.gui_url) : line('', 'MalwareBazaar', esc(m.message || T('files.no_record')))); }
-    if (d.hybrid_analysis) { const h = d.hybrid_analysis; lines.push(h.found ? line(h.verdict === 'malicious' ? 'tone-crit' : 'tone-med', 'Hybrid Analysis', esc(T('files.ha_hit', { verdict: h.verdict, score: h.threat_score, fam: h.family ? ', ' + h.family : '' })), h.gui_url) : line('', 'Hybrid Analysis', esc(h.message || T('files.no_record')))); }
-    if (d.threatfox) { const tf = d.threatfox; lines.push(tf.found ? line('tone-crit', 'ThreatFox', esc(T('files.tf_hit', { fam: tf.family || tf.threat_type || T('files.registered') })), tf.gui_url) : line('', 'ThreatFox', esc(tf.message || T('files.no_record')))); }
+    if (d.malwarebazaar) { const m = d.malwarebazaar; lines.push(m.found ? line('tone-crit', 'MalwareBazaar', esc(T('files.mb_hit', { fam: m.family || T('files.unlabeled') })), m.gui_url) : line('', 'MalwareBazaar', esc(TB(m.message) || T('files.no_record')))); }
+    if (d.hybrid_analysis) { const h = d.hybrid_analysis; lines.push(h.found ? line(h.verdict === 'malicious' ? 'tone-crit' : 'tone-med', 'Hybrid Analysis', esc(T('files.ha_hit', { verdict: h.verdict, score: h.threat_score, fam: h.family ? ', ' + h.family : '' })), h.gui_url) : line('', 'Hybrid Analysis', esc(TB(h.message) || T('files.no_record')))); }
+    if (d.threatfox) { const tf = d.threatfox; lines.push(tf.found ? line('tone-crit', 'ThreatFox', esc(T('files.tf_hit', { fam: tf.family || tf.threat_type || T('files.registered') })), tf.gui_url) : line('', 'ThreatFox', esc(TB(tf.message) || T('files.no_record')))); }
     if (d.circl) {
       const c = d.circl;
       lines.push(c.found && c.verdict === 'known_good' ? line('tone-ok', 'CIRCL (NSRL)', esc(T('files.circl_good', { prod: c.product_name || c.file_name || T('files.registered') })), c.gui_url)
-        : c.found ? line('tone-crit', 'CIRCL', esc(T('files.circl_bad', { detail: c.known_malicious || c.verdict || '' })), c.gui_url) : line('', 'CIRCL', esc(c.message || T('files.no_record'))));
+        : c.found ? line('tone-crit', 'CIRCL', esc(T('files.circl_bad', { detail: c.known_malicious || c.verdict || '' })), c.gui_url) : line('', 'CIRCL', esc(TB(c.message) || T('files.no_record'))));
     }
     box.innerHTML = `<div class="stack-sm">${lines.join('') || esc(T('files.no_results'))}</div>`;
   } catch (e) { box.innerHTML = `<span class="tone-crit tone-text">${esc(e.message)}</span>`; }
@@ -1587,7 +1596,7 @@ $('btnVtSave').onclick = async () => {
 // ---------------------------------------------------------------- sandbox window front / back
 const sandboxWindow = async mode => {
   $('sbFocusMsg').textContent = '';
-  try { const d = await post('/api/sandbox/focus', { mode }); $('sbFocusMsg').textContent = d.message || ''; }
+  try { const d = await post('/api/sandbox/focus', { mode }); $('sbFocusMsg').textContent = TB(d.message || ''); }
   catch (e) { $('sbFocusMsg').textContent = e.message; }
 };
 $('btnSbFocus').onclick = () => sandboxWindow('front');
@@ -1597,6 +1606,7 @@ $('btnSbBack').onclick = () => sandboxWindow('back');
 hydrateIcons();
 if (I18N) {
   I18N.applyDom();
+  if (I18N.onBackendCatalog) I18N.onBackendCatalog(() => { if (activeJob) renderJob(activeJob); renderJobsList(); });
   I18N.onChange(() => {
     loadSystemStatus();
     if (lastWatch) updateWatchPill(lastWatch);

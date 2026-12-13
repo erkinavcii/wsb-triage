@@ -1625,10 +1625,180 @@
     return s;
   }
 
+  // Backend texts (findings, stage messages, report lines, API errors) stay Turkish on the server. In English they are
+  // translated here with the catalog static/i18n_backend_en.json, using the same matching as backend_i18n.py:
+  // whole text, then whole-text templates ("{0} dosya hazır"), then pieces of longer texts. No match: shown as is.
+  const PH_SPLIT = /(?<!\{)\{(\d+)\}(?!\})/;
+  const PH_ALL = /(?<!\{)\{(\d+)\}(?!\})/g;
+  const reEsc = x => x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const unbrace = x => x.replace(/\{\{/g, '{').replace(/\}\}/g, '}');
+  const isWordCh = ch => /[\p{L}\p{N}]/u.test(ch || '');
+  const bounded = x => (isWordCh(x[0]) ? '(?<![\\p{L}\\p{N}_])' : '') + reEsc(x) + (isWordCh(x[x.length - 1]) ? '(?![\\p{L}\\p{N}_])' : '');
+  let catalog = null;
+  const trCache = new Map();
+
+  function buildCatalog(entries) {
+    const exact = new Map(), patterns = [], frags = [];
+    for (const e of entries || []) {
+      const tr = String((e && e.tr) || ''), en = String((e && e.en) || '');
+      if (!tr || !en) continue;
+      const parts = tr.split(PH_SPLIT);
+      if (parts.length === 1) {
+        const lit = unbrace(tr);
+        if (!exact.has(lit)) exact.set(lit, unbrace(en));
+        const st = lit.trim();
+        if (st.length >= 6 && st.includes(' ')) frags.push([st, unbrace(en).trim()]);
+        continue;
+      }
+      const literals = parts.filter((_, i) => i % 2 === 0), order = parts.filter((_, i) => i % 2 === 1).map(Number);
+      const fixed = literals.reduce((n, x) => n + unbrace(x).trim().length, 0);
+      if (fixed < 3) continue;
+      const body = literals.map(x => reEsc(unbrace(x))).join('(.*?)');
+      const full = new RegExp('^' + body + '$', 's');
+      const starts = literals[0] !== '', ends = literals[literals.length - 1] !== '';
+      let inner = null;
+      if (starts && ends) inner = new RegExp(body, 'gs');
+      else if (fixed >= 8) {
+        const rx = ends ? body : body.slice(0, -'(.*?)'.length) + '(.*)$';
+        inner = new RegExp(starts ? rx : '^' + rx, 'gs');
+      }
+      patterns.push({ full, inner, en, order, fixed, literals, idx: patterns.length });
+    }
+    patterns.sort((a, b) => (b.fixed - a.fixed) || (a.idx - b.idx));
+    frags.sort((a, b) => b[0].length - a[0].length);
+    const fragMap = new Map(frags);
+    // Speed: a template can only match a text that contains one of its whole words, so each template is filed
+    // under one such word and only the templates whose word occurs in the text are tried (same result, far fewer
+    // regular expressions per text).
+    const byWord = new Map(), always = [];
+    patterns.forEach((p, rank) => {
+      p.rank = rank;
+      const w = keyWord(p.literals);
+      if (!w) { always.push(p); return; }
+      if (!byWord.has(w)) byWord.set(w, []);
+      byWord.get(w).push(p);
+    });
+    // Fragments are filed the same way; a text gets one regular expression built from only the fragments whose
+    // word it contains, in the same longest-first order, so it replaces exactly what the full list would.
+    const fragByWord = new Map(), fragAlways = [];
+    frags.forEach((f, rank) => {
+      const w = keyWord([f[0]], true);
+      if (!w) { fragAlways.push(rank); return; }
+      if (!fragByWord.has(w)) fragByWord.set(w, []);
+      fragByWord.get(w).push(rank);
+    });
+    return { exact, patterns, frags, fragMap, byWord, always, fragByWord, fragAlways, fragRes: new Map() };
+  }
+
+  const WORD_RE = /[\p{L}\p{N}_]+/gu;
+  // A word of the fixed text that is whole in any text the template matches: not touching a varying part.
+  function keyWord(literals, standalone) {
+    let best = '';
+    literals.forEach((raw, i) => {
+      const lit = unbrace(raw);
+      for (const m of lit.matchAll(WORD_RE)) {
+        const atStart = m.index === 0, atEnd = m.index + m[0].length === lit.length;
+        if (!standalone && ((atStart && i > 0) || (atEnd && i < literals.length - 1))) continue;
+        if (m[0].length > best.length) best = m[0];
+      }
+    });
+    return best.length >= 3 ? best : '';
+  }
+
+  function candidates(c, text) {
+    const seen = new Set(), list = c.always.slice(), fr = c.fragAlways.slice();
+    for (const m of text.matchAll(WORD_RE)) {
+      const w = m[0];
+      if (seen.has(w)) continue;
+      seen.add(w);
+      const ps = c.byWord.get(w);
+      if (ps) list.push(...ps);
+      const fs = c.fragByWord.get(w);
+      if (fs) fr.push(...fs);
+    }
+    list.sort((a, b) => a.rank - b.rank);
+    return { list, fragRe: fragRegex(c, fr) };
+  }
+
+  function fragRegex(c, ranks) {
+    if (!ranks.length) return null;
+    const key = Array.from(new Set(ranks)).sort((a, b) => a - b);
+    const id = key.join(',');
+    let re = c.fragRes.get(id);
+    if (!re) {
+      re = new RegExp(key.map(r => bounded(c.frags[r][0])).join('|'), 'gu');
+      if (c.fragRes.size > 5000) c.fragRes.clear();
+      c.fragRes.set(id, re);
+    }
+    return re;
+  }
+
+  function fill(c, en, order, groups, depth) {
+    const vals = new Map(order.map((n, i) => [n, translateWith(c, groups[i], depth + 1)]));
+    return unbrace(en.replace(PH_ALL, (m, n) => (vals.has(Number(n)) ? vals.get(Number(n)) : m)));
+  }
+
+  function translateWith(c, text, depth) {
+    if (typeof text !== 'string' || !text.trim() || depth > 2) return text;
+    if (c.exact.has(text)) return c.exact.get(text);
+    const cand = candidates(c, text);
+    for (const p of cand.list) {
+      const m = p.full.exec(text);
+      if (m) return fill(c, p.en, p.order, m.slice(1), depth);
+    }
+    if (depth > 1) return text;
+    let out = text;
+    for (const p of cand.list) {
+      if (!p.inner) continue;
+      p.inner.lastIndex = 0;
+      if (!p.inner.test(out)) continue;
+      p.inner.lastIndex = 0;
+      out = out.replace(p.inner, (...a) => fill(c, p.en, p.order, a.slice(1, 1 + p.order.length), depth));
+    }
+    if (cand.fragRe) out = out.replace(cand.fragRe, m => (c.fragMap.has(m) ? c.fragMap.get(m) : m));
+    return out;
+  }
+
+  function setBackendCatalog(data) {
+    catalog = buildCatalog(data && data.entries);
+    trCache.clear();
+  }
+
   function trBackend(val) {
     const s = String(val ?? '');
     if (lang !== 'en' || !s) return s;
-    return Object.prototype.hasOwnProperty.call(BACKEND_EXACT_EN, s) ? BACKEND_EXACT_EN[s] : s;
+    if (Object.prototype.hasOwnProperty.call(BACKEND_EXACT_EN, s)) return BACKEND_EXACT_EN[s];
+    if (!catalog) return s;
+    if (trCache.has(s)) return trCache.get(s);
+    const out = translateWith(catalog, s, 0);
+    if (trCache.size > 20000) trCache.clear();
+    trCache.set(s, out);
+    return out;
+  }
+
+  // Values under these keys come from the sample or the user (names, paths, hashes, window titles, addresses):
+  // they are shown as they are. Same list as backend_i18n.RAW_KEYS.
+  const RAW_KEYS = new Set(['sample', 'path', 'rel', 'name', 'file', 'sha256', 'sha1', 'md5', 'imphash', 'url', 'host',
+    'domain', 'ip', 'case_dir', 'id', 'Title', 'Name', 'Path', 'CommandLine', 'cmdline', 'cmd', 'target', 'Target',
+    'signer', 'family', 'value', 'strings', 'process', 'processes', 'buttons', 'c2']);
+  function trBackendDeep(obj) {
+    if (lang !== 'en' || !catalog) return obj;
+    if (typeof obj === 'string') return trBackend(obj);
+    if (Array.isArray(obj)) return obj.map(trBackendDeep);
+    if (obj && typeof obj === 'object') {
+      const out = {};
+      for (const [k, v] of Object.entries(obj)) out[k] = RAW_KEYS.has(k) ? v : trBackendDeep(v);
+      return out;
+    }
+    return obj;
+  }
+
+  const catalogListeners = [];
+  if (typeof fetch === 'function') {
+    fetch('/static/i18n_backend_en.json', { credentials: 'same-origin' })
+      .then(r => (r.ok ? r.json() : null))
+      .then(d => { if (d) { setBackendCatalog(d); if (lang === 'en') catalogListeners.forEach(fn => { try { fn(); } catch (e) {} }); } })
+      .catch(() => {});
   }
 
   function applyDom(root) {
@@ -1672,6 +1842,10 @@
     dicts: DICTS,
     t,
     trBackend,
+    trBackendDeep,
+    setBackendCatalog,
+    get backendReady() { return !!catalog; },
+    onBackendCatalog(fn) { if (typeof fn === 'function') catalogListeners.push(fn); },
     applyDom,
     setLang,
     toggle() { setLang(lang === 'tr' ? 'en' : 'tr'); },

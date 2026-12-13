@@ -1,0 +1,3044 @@
+{
+ "_about": "English for the Turkish texts the backend writes (findings, stage messages, report lines, API errors). Templates use {0}, {1}... for the parts that vary; literal braces are written {{ and }}. backend_i18n.py and static/i18n.js both read this file. 'internal' lists Turkish strings that are never shown as text (regular expressions, PowerShell commands, names), so the coverage test skips them.",
+ "entries": [
+  {
+   "tr": "Dosyayı hazırla / arşivi aç",
+   "en": "Prepare the file / open the archive"
+  },
+  {
+   "tr": "Statik analiz (PE, metin izleri)",
+   "en": "Static analysis (PE, text traces)"
+  },
+  {
+   "tr": "Windows Sandbox (canlı izleme)",
+   "en": "Windows Sandbox (live monitoring)"
+  },
+  {
+   "tr": "Ağ özeti & rapor",
+   "en": "Network summary & report"
+  },
+  {
+   "tr": "Sadece http:// ve https:// bağlantıları incelenebilir.",
+   "en": "Only http:// and https:// links can be analyzed."
+  },
+  {
+   "tr": "Bağlantı geçersiz (boşluk, tırnak ya da ters bölü içeremez; en fazla 2000 karakter).",
+   "en": "Invalid link (it cannot contain spaces, quotes or backslashes; at most 2000 characters)."
+  },
+  {
+   "tr": "Kullanıcı adı/şifre içeren bağlantılar kabul edilmiyor (bilgileriniz sandbox'a gitmesin).",
+   "en": "Links that contain a user name or password are not accepted (so your credentials do not go into the sandbox)."
+  },
+  {
+   "tr": "Dosya veya klasör bulunamadı: {0}",
+   "en": "File or folder not found: {0}"
+  },
+  {
+   "tr": "Sunucu kapandığı için yarıda kaldı.",
+   "en": "Stopped halfway because the server shut down."
+  },
+  {
+   "tr": "Analiz kullanıcı tarafından iptal edildi.",
+   "en": "The analysis was cancelled by the user."
+  },
+  {
+   "tr": "İptal edildi.",
+   "en": "Cancelled."
+  },
+  {
+   "tr": "İptal nedeniyle atlandı.",
+   "en": "Skipped because of the cancellation."
+  },
+  {
+   "tr": "API anahtarı yok: bağlantı VirusTotal'da sorgulanmadı.",
+   "en": "No API key: the link was not looked up on VirusTotal."
+  },
+  {
+   "tr": "Bağlantı VirusTotal'da sorgulanıyor (sadece adres gönderilir)...",
+   "en": "Looking up the link on VirusTotal (only the address is sent)..."
+  },
+  {
+   "tr": "VirusTotal sorgusu yapılamadı: {0}",
+   "en": "VirusTotal lookup failed: {0}"
+  },
+  {
+   "tr": "Bağlantı VirusTotal'da daha önce taranmamış.",
+   "en": "The link has not been scanned on VirusTotal before."
+  },
+  {
+   "tr": "VirusTotal: {0} motor zararlı, {1} şüpheli dedi.",
+   "en": "VirusTotal: {0} engines said malicious, {1} said suspicious."
+  },
+  {
+   "tr": "{0} dosya ({1}) inceleniyor (çalıştırılmadan)...",
+   "en": "Analyzing {0} file(s) ({1}) without running them..."
+  },
+  {
+   "tr": "{0} dosyaların imzası kontrol edilemedi: {1}",
+   "en": "Could not check the signatures of the {0} files: {1}"
+  },
+  {
+   "tr": "{0} dosya incelenemedi ({1}): {2}",
+   "en": "Could not analyze the {0} file ({1}): {2}"
+  },
+  {
+   "tr": "Sırada",
+   "en": "Queued"
+  },
+  {
+   "tr": "VT'de kayıtlı",
+   "en": "Known on VT"
+  },
+  {
+   "tr": "VT'de yok ({0} dosya; yüklenmedi)",
+   "en": "Not on VT ({0} file; not uploaded)"
+  },
+  {
+   "tr": "Hata: {0}",
+   "en": "Error: {0}"
+  },
+  {
+   "tr": "[PowerShell betiği] pid {0} #{1}",
+   "en": "[PowerShell script] pid {0} #{1}"
+  },
+  {
+   "tr": "PowerShell betiği incelenemedi (#{0}): {1}",
+   "en": "Could not analyze the PowerShell script (#{0}): {1}"
+  },
+  {
+   "tr": "Örneğin PowerShell süreçleri {0} betik bloğu çalıştırdı (4104); çözülmüş hâlleri incelendi.",
+   "en": "The sample's PowerShell processes ran {0} script blocks (4104); their decoded forms were analyzed."
+  },
+  {
+   "tr": "HATA (vt): {0}",
+   "en": "ERROR (vt): {0}"
+  },
+  {
+   "tr": "VirusTotal sonuçları bekleniyor (sandbox bitti)...",
+   "en": "Waiting for VirusTotal results (the sandbox has finished)..."
+  },
+  {
+   "tr": "Sandbox bitti; rapor için VirusTotal sorgularının bitmesi bekleniyor.",
+   "en": "The sandbox has finished; waiting for the VirusTotal lookups before the report."
+  },
+  {
+   "tr": "{0} dosya inceleniyor...",
+   "en": "Analyzing {0} file(s)..."
+  },
+  {
+   "tr": "{0} dosya incelendi ({1} sn).",
+   "en": "Analyzed {0} file(s) ({1} s)."
+  },
+  {
+   "tr": "İmzasız program yok; capa / FLOSS gerekmedi.",
+   "en": "No unsigned programs; capa / FLOSS not needed."
+  },
+  {
+   "tr": "İmzasız programlar capa / FLOSS için çok büyük.",
+   "en": "The unsigned programs are too large for capa / FLOSS."
+  },
+  {
+   "tr": "capa / FLOSS hata verdi: {0}",
+   "en": "capa / FLOSS failed: {0}"
+  },
+  {
+   "tr": "capa / FLOSS sonuçları bekleniyor...",
+   "en": "Waiting for capa / FLOSS results..."
+  },
+  {
+   "tr": "Bağlantı analizi: dosya yok (indirilen dosyalar sandbox'tan sonra incelenir).",
+   "en": "Link analysis: no file (downloaded files are analyzed after the sandbox)."
+  },
+  {
+   "tr": "Hazır. Bağlantıyı izole ortamda açmak için 'Sandbox'ta Çalıştır' butonuna basın.",
+   "en": "Ready. Press 'Run in Sandbox' to open the link in an isolated environment."
+  },
+  {
+   "tr": "Hazır. Örneği izole ortamda çalıştırmak için 'Sandbox'ta Çalıştır' butonuna basın.",
+   "en": "Ready. Press 'Run in Sandbox' to run the sample in an isolated environment."
+  },
+  {
+   "tr": "HATA ({0}): {1}",
+   "en": "ERROR ({0}): {1}"
+  },
+  {
+   "tr": "örnek",
+   "en": "sample"
+  },
+  {
+   "tr": "Kırmızı bayrak tespit edildi",
+   "en": "Red flag detected"
+  },
+  {
+   "tr": "SafeBox KRİTİK: {0}",
+   "en": "SafeBox CRITICAL: {0}"
+  },
+  {
+   "tr": "Analiz hata ile sonlandı; ayrıntılar için panele bakın.",
+   "en": "The analysis ended with an error; see the panel for details."
+  },
+  {
+   "tr": "SafeBox hata: {0}",
+   "en": "SafeBox error: {0}"
+  },
+  {
+   "tr": "Crack/lisans müdahalesine özgü değişiklikler: ",
+   "en": "Changes typical of a crack / license tampering: "
+  },
+  {
+   "tr": "İncelenmesi gereken bulgular var",
+   "en": "There are findings to review"
+  },
+  {
+   "tr": "Otomatik kontroller kırmızı bayrak bulmadı.",
+   "en": "The automatic checks found no red flags."
+  },
+  {
+   "tr": "SafeBox tamamlandı: {0}",
+   "en": "SafeBox finished: {0}"
+  },
+  {
+   "tr": "Bu analiz çalışmıyor.",
+   "en": "This analysis is not running."
+  },
+  {
+   "tr": "İptal isteği alındı.",
+   "en": "Cancel request received."
+  },
+  {
+   "tr": "Analiz bulunamadı.",
+   "en": "Analysis not found."
+  },
+  {
+   "tr": "Çalışan bir analiz silinemez; önce iptal edin.",
+   "en": "A running analysis cannot be deleted; cancel it first."
+  },
+  {
+   "tr": "Geçersiz analiz klasörü.",
+   "en": "Invalid analysis folder."
+  },
+  {
+   "tr": "Bu analiz zaten çalışıyor ya da sandbox sırasında bekliyor.",
+   "en": "This analysis is already running or waiting in the sandbox queue."
+  },
+  {
+   "tr": "Başlatılıyor...",
+   "en": "Starting..."
+  },
+  {
+   "tr": "HATA (sandbox): {0}",
+   "en": "ERROR (sandbox): {0}"
+  },
+  {
+   "tr": "Arşiv açılınca {0} olacak ama kendisi {1} ({2}x). Bu bir zip bombası olabilir, açılmadı.",
+   "en": "The archive would unpack to {0} but is itself {1} ({2}x). This may be a zip bomb; it was not unpacked."
+  },
+  {
+   "tr": "Arşiv açılınca {0} olacak, diskte {1} boş alan var ({2} pay bırakılıyor). Yer açıp tekrar deneyin.",
+   "en": "The archive would unpack to {0}; the disk has {1} free ({2} kept in reserve). Free up space and try again."
+  },
+  {
+   "tr": "Arşiv açılınca yaklaşık {0} olacak; diskte {1} boş alan var.",
+   "en": "The archive would unpack to about {0}; the disk has {1} free."
+  },
+  {
+   "tr": "'{0}' Inno Setup kurulumu görünüyor; içeriği açmak için PATH'e innoextract.exe ekleyebilirsiniz.",
+   "en": "'{0}' looks like an Inno Setup installer; add innoextract.exe to PATH to unpack its contents."
+  },
+  {
+   "tr": "Kurulum içi açma atlandı ({0}): {1}",
+   "en": "Installer unpacking skipped ({0}): {1}"
+  },
+  {
+   "tr": "Kurulum paketinin içi açıldı ({0}): {1} dosya çıkarıldı -> static/VT envanterine eklenecek.",
+   "en": "Installer package unpacked ({0}): {1} files extracted -> they will be added to the static/VT inventory."
+  },
+  {
+   "tr": "Seçici 7-Zip açma hatası ({0}): {1}",
+   "en": "Selective 7-Zip extraction error ({0}): {1}"
+  },
+  {
+   "tr": "İç arşivde güvenli olmayan yol atlandı ({0}): {1}",
+   "en": "Unsafe path in an inner archive skipped ({0}): {1}"
+  },
+  {
+   "tr": "Küçük iç arşiv açılamadı ({0}): {1}",
+   "en": "Could not open the small inner archive ({0}): {1}"
+  },
+  {
+   "tr": "Büyük arşiv listelenemedi ({0}): {1}",
+   "en": "Could not list the large archive ({0}): {1}"
+  },
+  {
+   "tr": "İç arşiv atlandı ({0}): {1}",
+   "en": "Inner archive skipped ({0}): {1}"
+  },
+  {
+   "tr": "İç arşiv seçici açıldı ({0}, derinlik {1}): {2} dosya çıkarıldı.",
+   "en": "Inner archive opened selectively ({0}, depth {1}): {2} files extracted."
+  },
+  {
+   "tr": "Geçici büyük iç arşiv temizlendi: {0}",
+   "en": "Temporary large inner archive cleaned up: {0}"
+  },
+  {
+   "tr": "Hazırlanıyor...",
+   "en": "Preparing..."
+  },
+  {
+   "tr": "'{0}' çok parçalı bir arşivin ara parçası. İlk parçayı (.part1.rar / .001 / .rar) seçin; diğer parçalar aynı klasörden otomatik okunur.",
+   "en": "'{0}' is a middle part of a multi-part archive. Choose the first part (.part1.rar / .001 / .rar); the other parts are read from the same folder automatically."
+  },
+  {
+   "tr": "'{0}' çok geniş bir klasör: sandbox içindeki program buradaki tüm dosyalarını okuyabilirdi. Sadece kurulumun kendi klasörünü seçin.",
+   "en": "'{0}' is a very broad folder: the program in the sandbox could read every file in it. Choose only the installer's own folder."
+  },
+  {
+   "tr": "Klasör kopyalanmadan kullanılıyor (sandbox'a salt okunur bağlanacak): {0}",
+   "en": "Using the folder without copying it (it will be mapped read-only into the sandbox): {0}"
+  },
+  {
+   "tr": "UYARI: 7-Zip {0} eski. 25.00 öncesi sürümlerde arşiv yol aşımı açıkları var (CVE-2025-11001/11002); güncelleyin.",
+   "en": "WARNING: 7-Zip {0} is old. Versions before 25.00 have archive path traversal vulnerabilities (CVE-2025-11001/11002); please update."
+  },
+  {
+   "tr": "Arşiv içeriği listeleniyor...",
+   "en": "Listing the archive contents..."
+  },
+  {
+   "tr": "7-Zip ile açılıyor (hiçbir şey çalıştırılmıyor)...",
+   "en": "Unpacking with 7-Zip (nothing is run)..."
+  },
+  {
+   "tr": "Arşiv şifresi yanlış veya girilmemiş.",
+   "en": "The archive password is wrong or was not entered."
+  },
+  {
+   "tr": "Çok parçalı arşivin bazı parçaları eksik (hepsi aynı klasörde olmalı).",
+   "en": "Some parts of the multi-part archive are missing (they must all be in the same folder)."
+  },
+  {
+   "tr": "7-Zip çıkış kodu {0}: bazı dosyalar açılamadı (antivirüs engellemiş olabilir). {1}",
+   "en": "7-Zip exit code {0}: some files could not be extracted (antivirus may have blocked them). {1}"
+  },
+  {
+   "tr": "7-Zip bulunamadı, Python zipfile ile açılıyor.",
+   "en": "7-Zip not found, unpacking with Python zipfile."
+  },
+  {
+   "tr": "Arşivde klasör dışına yazmaya çalışan dosya yolu var: {0}",
+   "en": "The archive contains a path that tries to write outside the folder: {0}"
+  },
+  {
+   "tr": "{0} arşivini açmak için 7-Zip gerekli (https://www.7-zip.org, 25.01+). Kurup tekrar deneyin.",
+   "en": "7-Zip is required to open the {0} archive (https://www.7-zip.org, 25.01+). Install it and try again."
+  },
+  {
+   "tr": "Hazırlanan klasörde hiç dosya yok (arşiv boş, şifre yanlış veya antivirüs hepsini silmiş olabilir).",
+   "en": "The prepared folder has no files (the archive is empty, the password is wrong or antivirus removed everything)."
+  },
+  {
+   "tr": " (+ kurulum içi {0} dosya çıkarıldı).",
+   "en": " (+ {0} files extracted from installers)."
+  },
+  {
+   "tr": "{0} dosya hazır",
+   "en": "{0} file(s) ready"
+  },
+  {
+   "tr": "çıkış kodu {0}",
+   "en": "exit code {0}"
+  },
+  {
+   "tr": "PowerShell imza kontrolü çalışmadı: {0}",
+   "en": "The PowerShell signature check did not run: {0}"
+  },
+  {
+   "tr": "imza kontrolü zaman aşımına uğradı",
+   "en": "the signature check timed out"
+  },
+  {
+   "tr": "[paket içi] {0}",
+   "en": "[in package] {0}"
+  },
+  {
+   "tr": "Hash: {0} / {1} dosya",
+   "en": "Hash: {0} / {1} files"
+  },
+  {
+   "tr": "Dosya kayboldu (antivirüs karantinası?): {0}",
+   "en": "File disappeared (antivirus quarantine?): {0}"
+  },
+  {
+   "tr": "{0} dosyanın dijital imzası kontrol ediliyor...",
+   "en": "Checking the digital signatures of {0} files..."
+  },
+  {
+   "tr": "Dijital imza: {0} / {1} dosya",
+   "en": "Digital signature: {0} / {1} files"
+  },
+  {
+   "tr": "UYARI: {0} dosyanın imza kontrolü zaman aşımına uğradı; bunlar 'Unknown' (imzasız gibi) sayıldı.",
+   "en": "WARNING: the signature check of {0} files timed out; they were counted as 'Unknown' (like unsigned)."
+  },
+  {
+   "tr": "UYARI: {0} dosyanın dijital imzası kontrol edilemedi: {1}",
+   "en": "WARNING: could not check the digital signatures of {0} files: {1}"
+  },
+  {
+   "tr": "{0} dosya, {1} çalıştırılabilir, {2} imzasız, {3} imzası bozuk.",
+   "en": "{0} files, {1} executable, {2} unsigned, {3} with a broken signature."
+  },
+  {
+   "tr": "Şüpheli dosyalar seçiliyor...",
+   "en": "Choosing the suspicious files..."
+  },
+  {
+   "tr": "İnceleniyor ({0}/{1}): {2}",
+   "en": "Analyzing ({0}/{1}): {2}"
+  },
+  {
+   "tr": "Statik analiz hatası {0}: {1}",
+   "en": "Static analysis error {0}: {1}"
+  },
+  {
+   "tr": "Zararlı ailesi taraması hata verdi: {0}",
+   "en": "The malware family scan failed: {0}"
+  },
+  {
+   "tr": ", {0} dosyada zararlı ailesi imzası",
+   "en": ", malware family signature in {0} files"
+  },
+  {
+   "tr": "{0} dosya incelendi, en yüksek statik risk {1}/100{2}.",
+   "en": "Analyzed {0} files, highest static risk {1}/100{2}."
+  },
+  {
+   "tr": "aile/ayar ayıklayıcı kurulu değil",
+   "en": "the family/config extractor is not installed"
+  },
+  {
+   "tr": "boş çıktı",
+   "en": "empty output"
+  },
+  {
+   "tr": "geçersiz çıktı",
+   "en": "invalid output"
+  },
+  {
+   "tr": "Zararlı ailesi / ayar taraması ({0} çalıştırılabilir dosya)...",
+   "en": "Malware family / config scan ({0} executable files)..."
+  },
+  {
+   "tr": "Zararlı ailesi taraması yapılamadı: {0}",
+   "en": "The malware family scan could not run: {0}"
+  },
+  {
+   "tr": "Zararlı ailesi taraması: {0} dosya, {1} ayıklayıcı, {2} kural — ",
+   "en": "Malware family scan: {0} files, {1} extractors, {2} rules — "
+  },
+  {
+   "tr": "eşleşme yok",
+   "en": "no match"
+  },
+  {
+   "tr": ", erken döküm",
+   "en": ", early dump"
+  },
+  {
+   "tr": "Bellek dökümünde aile taraması yapılamadı: {0}",
+   "en": "Could not run the family scan on the memory dump: {0}"
+  },
+  {
+   "tr": "Ek istihbaratta kayıtlı",
+   "en": "Known to extra intel"
+  },
+  {
+   "tr": "VT/ek istihbaratta yok",
+   "en": "Not on VT/extra intel"
+  },
+  {
+   "tr": "API anahtarı yok. Sağ üstten anahtar girerseniz bu adım otomatik çalışır.",
+   "en": "No API key. Enter a key at the top right and this step runs automatically."
+  },
+  {
+   "tr": "VT anahtarı yok — ek istihbaratta {0} dosya hash'i sorgulandı ({1} eşleşme).",
+   "en": "No VT key — looked up {0} file hashes in extra intel ({1} matches)."
+  },
+  {
+   "tr": "Sorgulanmadı (VirusTotal kotası doldu)",
+   "en": "Skipped (VT quota reached)"
+  },
+  {
+   "tr": "1/3 Hash sorgusu ({0}/{1}): {2} — ücretsiz API dakikada 4 istek kabul eder",
+   "en": "1/3 Hash lookup ({0}/{1}): {2} — the free API accepts 4 requests per minute"
+  },
+  {
+   "tr": "VT'de yok (yükleme kapalı)",
+   "en": "Not on VT (upload off)"
+  },
+  {
+   "tr": "VT'de yok (program değil; gizlilik için yüklenmedi)",
+   "en": "Not on VT (not a program; not uploaded for privacy)"
+  },
+  {
+   "tr": "VT'de yok (650 MB'tan büyük, yüklenemez)",
+   "en": "Not on VT (larger than 650 MB, cannot be uploaded)"
+  },
+  {
+   "tr": "VT'de yok — yüklenecek",
+   "en": "Not on VT — will be uploaded"
+  },
+  {
+   "tr": "VT'de yok — yüklenmedi (kota doldu)",
+   "en": "Not on VT — not uploaded (quota)"
+  },
+  {
+   "tr": "2/3 Yükleniyor ({0}/{1}): {2} ({3} MB)",
+   "en": "2/3 Uploading ({0}/{1}): {2} ({3} MB)"
+  },
+  {
+   "tr": "Yüklendi — taranıyor",
+   "en": "Uploaded — scanning"
+  },
+  {
+   "tr": "Yükleme hatası: {0}",
+   "en": "Upload error: {0}"
+  },
+  {
+   "tr": "3/3 VirusTotal taramaları bekleniyor ({0} dosya kaldı): {1}",
+   "en": "3/3 Waiting for VirusTotal scans ({0} files left): {1}"
+  },
+  {
+   "tr": "Yüklendi ve tarandı",
+   "en": "Uploaded & scanned"
+  },
+  {
+   "tr": "Yüklendi, tarama sonucu alınamadı (VT linkinden sonra bakın)",
+   "en": "Uploaded, no scan result yet (check the VT link later)"
+  },
+  {
+   "tr": "Kota doldu: {0} / {1} dosya sorgulanabildi, {2} tanesi işaretlendi. Kalanlar yarın tekrar denenebilir.",
+   "en": "Quota used up: {0} / {1} files could be looked up, {2} were flagged. The rest can be tried again tomorrow."
+  },
+  {
+   "tr": "{0} dosya sorgulandı, {1} tanesi en az bir motor tarafından işaretlendi.",
+   "en": "Looked up {0} files, {1} were flagged by at least one engine."
+  },
+  {
+   "tr": "Sandbox içinde bırakılan {0} yeni çalıştırılabilir dosyanın hash'i sorgulanıyor...",
+   "en": "Looking up the hashes of {0} new executable files dropped inside the sandbox..."
+  },
+  {
+   "tr": "[bırakılan] {0}",
+   "en": "[dropped] {0}"
+  },
+  {
+   "tr": "VT'de kayıtlı (bırakılan dosya)",
+   "en": "Known on VT (dropped)"
+  },
+  {
+   "tr": "VT'de yok (bırakılan dosya)",
+   "en": "Not on VT (dropped)"
+  },
+  {
+   "tr": "VT anahtarı yok",
+   "en": "No VT key"
+  },
+  {
+   "tr": "kayıtlı",
+   "en": "known"
+  },
+  {
+   "tr": "{0} (bırakılan dosya)",
+   "en": "{0} (dropped file)"
+  },
+  {
+   "tr": "Ek istihbaratta yok (bırakılan dosya)",
+   "en": "Not in extra intel (dropped file)"
+  },
+  {
+   "tr": "Hazırlanıyor",
+   "en": "Preparing"
+  },
+  {
+   "tr": "Örnek sandbox içine kopyalanıyor",
+   "en": "Copying the sample into the sandbox"
+  },
+  {
+   "tr": "Disk görüntüsü sandbox diskine kopyalanıyor",
+   "en": "Copying the disk image to the sandbox disk"
+  },
+  {
+   "tr": "Karşılaştırma için temiz sistem görüntüsü alınıyor",
+   "en": "Taking a clean system snapshot for comparison"
+  },
+  {
+   "tr": "Örneğin işlemlerinin bellek dökümü alınıyor",
+   "en": "Dumping the memory of the sample's processes"
+  },
+  {
+   "tr": "Karşılaştırma için temiz Windows Gezgini'nin belleği alınıyor",
+   "en": "Dumping the memory of a clean Windows Explorer for comparison"
+  },
+  {
+   "tr": "Ag kaydi durduruluyor ve donusturuluyor",
+   "en": "Stopping and converting the network capture"
+  },
+  {
+   "tr": "Ağ kaydı durduruluyor ve dönüştürülüyor",
+   "en": "Stopping and converting the network capture"
+  },
+  {
+   "tr": "Son sistem goruntusu aliniyor ve karsilastiriliyor",
+   "en": "Taking the final system snapshot and comparing"
+  },
+  {
+   "tr": "Son sistem görüntüsü alınıyor ve karşılaştırılıyor",
+   "en": "Taking the final system snapshot and comparing"
+  },
+  {
+   "tr": "İzleme bitti, sonuçlar toplanıyor",
+   "en": "Monitoring finished, collecting the results"
+  },
+  {
+   "tr": "İzleniyor: {0} sn kaldı · {1} yeni işlem ({2} tanesi örnekten) · {3} bağlantı",
+   "en": "Monitoring: {0} s left · {1} new processes ({2} from the sample) · {3} connections"
+  },
+  {
+   "tr": "Sandbox penceresi kaybolmuştu ({0}/3): ",
+   "en": "The sandbox window had disappeared ({0}/3): "
+  },
+  {
+   "tr": "İzleyici {0} sn'dir yanıt vermiyor — örnek izleme scriptini durdurmuş olabilir. O ana kadar toplanan veriler saklandı.",
+   "en": "The monitor has not responded for {0} s — the sample may have stopped the monitoring script. The data collected until then was kept."
+  },
+  {
+   "tr": "Sandbox zaman aşımına uğradı.",
+   "en": "The sandbox timed out."
+  },
+  {
+   "tr": "Sandbox penceresi izleme bitmeden kapatıldı.",
+   "en": "The sandbox window was closed before monitoring finished."
+  },
+  {
+   "tr": "{0} açılamadı: 7-Zip kurulu değil.",
+   "en": "Could not open {0}: 7-Zip is not installed."
+  },
+  {
+   "tr": "Disk görüntüsü açılıyor (çalıştırılmıyor): {0}",
+   "en": "Opening the disk image (not running it): {0}"
+  },
+  {
+   "tr": "{0} açılamadı (7-Zip çıkış kodu {1}).",
+   "en": "Could not open {0} (7-Zip exit code {1})."
+  },
+  {
+   "tr": "{0} açıldı ama içinde çalıştırılabilir dosya yok.",
+   "en": "{0} was opened but contains no executable file."
+  },
+  {
+   "tr": "Klasörde çalıştırılabilir dosya yoktu; {0} ana bilgisayarda açılıp içeriği sandbox'a verildi.",
+   "en": "The folder had no executable file; {0} was opened on the host and its contents were given to the sandbox."
+  },
+  {
+   "tr": "Windows Sandbox kapalı. Üstteki 'Windows Sandbox'ı Etkinleştir' butonunu kullanıp bilgisayarı yeniden başlatın.",
+   "en": "Windows Sandbox is off. Use the 'Enable Windows Sandbox' button at the top and restart the computer."
+  },
+  {
+   "tr": "VirtualBox (VBoxManage.exe) bulunamadı.",
+   "en": "VirtualBox (VBoxManage.exe) not found."
+  },
+  {
+   "tr": "Sırada: başka bir analizin sandbox'ı bitince otomatik başlayacak.",
+   "en": "Queued: it will start automatically when another analysis's sandbox finishes."
+  },
+  {
+   "tr": "Sandbox meşgul, sıraya alındı.",
+   "en": "The sandbox is busy; queued."
+  },
+  {
+   "tr": "Sıra geldi, sandbox hazırlanıyor.",
+   "en": "Its turn came; preparing the sandbox."
+  },
+  {
+   "tr": "HTTPS çözme açık: sandbox içinde mitmproxy çalışacak (sertifika sabitleyen programlar bağlanamayabilir).",
+   "en": "HTTPS decryption is on: mitmproxy will run inside the sandbox (programs that pin certificates may fail to connect)."
+  },
+  {
+   "tr": "HTTPS çözme istendi ama mitmproxy bulunamadı ya da dosyası doğrulanamadı; bu analizde HTTPS çözülmeyecek.",
+   "en": "HTTPS decryption was requested but mitmproxy was not found or its file could not be verified; HTTPS will not be decrypted in this analysis."
+  },
+  {
+   "tr": "Process Monitor da sandbox içinde çalışacak.",
+   "en": "Process Monitor will also run inside the sandbox."
+  },
+  {
+   "tr": "açık (trafik kaydediliyor)",
+   "en": "on (traffic is recorded)"
+  },
+  {
+   "tr": "kapalı",
+   "en": "off"
+  },
+  {
+   "tr": "VirtualBox VM ({0}) temiz snapshot'tan başlatılıyor (internet {1}, {2} dk)...",
+   "en": "Starting VirtualBox VM ({0}) from a clean snapshot (internet {1}, {2} min)..."
+  },
+  {
+   "tr": "VirtualBox VM '{0}' başlatıldı (snapshot: {1}).",
+   "en": "VirtualBox VM '{0}' started (snapshot: {1})."
+  },
+  {
+   "tr": "Açık bir Windows Sandbox penceresi var (aynı anda yalnızca bir tane açılabilir). Kapatıp tekrar deneyin.",
+   "en": "A Windows Sandbox window is already open (only one can run at a time). Close it and try again."
+  },
+  {
+   "tr": "Sandbox'a ekran kartı (vGPU) verildi: GPU isteyen programlar çalışabilir, ama ana bilgisayarın ekran kartı sürücüsü sandbox'a açıldığı için yalıtım daha zayıf.",
+   "en": "The sandbox was given the graphics card (vGPU): programs that need a GPU can run, but isolation is weaker because the host's graphics driver is exposed to the sandbox."
+  },
+  {
+   "tr": "Sandbox açılıyor (internet {0}, {1} dk)...",
+   "en": "Opening the sandbox (internet {0}, {1} min)..."
+  },
+  {
+   "tr": "Windows Sandbox başlatıldı. Örnek bir kurulum penceresi açarsa sandbox penceresinin içinden ilerleyebilirsiniz.",
+   "en": "Windows Sandbox started. If the sample opens an installer window, you can advance it from inside the sandbox window."
+  },
+  {
+   "tr": "İptal: izleme erken bitirildi, o ana kadar toplanan sonuçlar raporlanıyor.",
+   "en": "Cancel: monitoring ended early; reporting the results collected so far."
+  },
+  {
+   "tr": "VirtualBox VM kapatılıp temiz snapshot'a ({0}) geri döndürülüyor.",
+   "en": "Shutting down the VirtualBox VM and restoring the clean snapshot ({0})."
+  },
+  {
+   "tr": "Sandbox kapatılıyor (içindeki her şey silinir).",
+   "en": "Closing the sandbox (everything inside it is deleted)."
+  },
+  {
+   "tr": "İzleyici durdu; 'kapatma' seçili olmadığı için ortam açık bırakıldı. İçindekileri ana bilgisayara kopyalamayın.",
+   "en": "The monitor stopped; the environment was left open because 'close' was not selected. Do not copy anything from it to the host."
+  },
+  {
+   "tr": "Bellek dökümleri YARA ile taranıyor...",
+   "en": "Scanning the memory dumps with YARA..."
+  },
+  {
+   "tr": "Bellek dökümü taraması: {0} YARA eşleşmesi",
+   "en": "Memory dump scan: {0} YARA matches"
+  },
+  {
+   "tr": "Temiz Windows Gezgini'nin belleğinde {0} kural eşleşti (",
+   "en": "{0} rules matched in the memory of a clean Windows Explorer ("
+  },
+  {
+   "tr": "); örneğin {0} eşleşmesi ortam gürültüsü sayıldı.",
+   "en": "); {0} of the sample's matches were counted as environment noise."
+  },
+  {
+   "tr": "Bellek dökümlerinde zararlı ailesi / ayar aranıyor...",
+   "en": "Looking for malware families / configs in the memory dumps..."
+  },
+  {
+   "tr": "Bellek dökümünde zararlı ailesi: ",
+   "en": "Malware family in the memory dump: "
+  },
+  {
+   "tr": "Bellek dökümü taranamadı: {0}",
+   "en": "Could not scan the memory dump: {0}"
+  },
+  {
+   "tr": "Sandbox'tan dosyalar alınamadı: {0}",
+   "en": "Could not collect files from the sandbox: {0}"
+  },
+  {
+   "tr": "output klasöründe beklenmeyen {0} dosya karantinaya alındı (.quarantine): {1}",
+   "en": "{0} unexpected files in the output folder were quarantined (.quarantine): {1}"
+  },
+  {
+   "tr": "bırakılan",
+   "en": "dropped"
+  },
+  {
+   "tr": "Tamamlandı. Ağ kaydı: {0}",
+   "en": "Finished. Network capture: {0}"
+  },
+  {
+   "tr": "İzleyici yanıt vermeyi bıraktı (örnek tarafından durdurulmuş olabilir). Son canlı veriler aşağıda.",
+   "en": "The monitor stopped responding (the sample may have stopped it). The last live data is below."
+  },
+  {
+   "tr": "Sandbox davranış raporu (behavior.json) oluşmadı.",
+   "en": "The sandbox behavior report (behavior.json) was not produced."
+  },
+  {
+   "tr": "Analiz hatayla bittiği için ortam kapatılıyor (içindeki her şey silinir).",
+   "en": "Closing the environment because the analysis ended with an error (everything inside it is deleted)."
+  },
+  {
+   "tr": "Ortam kapatılamadı: {0}",
+   "en": "Could not close the environment: {0}"
+  },
+  {
+   "tr": "aynı metinler örnek başlamadan önce alınan temiz Windows Gezgini'nin belleğinde de var; Windows ortamından geliyor, tek başına kanıt değil",
+   "en": "the same strings are also in the memory of a clean Windows Explorer taken before the sample started; they come from the Windows environment and are not evidence on their own"
+  },
+  {
+   "tr": "betik motorunun kendi belleğinde bu kalıplar normalde de bulunur; tek başına kanıt değil",
+   "en": "these patterns are normally present in the script engine's own memory; not evidence on their own"
+  },
+  {
+   "tr": "{0} (yeniden adlandırılamadı)",
+   "en": "{0} (could not be renamed)"
+  },
+  {
+   "tr": "İzlemeyi erken bitirme isteği gönderildi.",
+   "en": "Request to end monitoring early sent."
+  },
+  {
+   "tr": "Kurulumun bittiği bildirildi; {0} dakika daha izlenip izleme bitirilecek.",
+   "en": "The install was reported as finished; monitoring continues for {0} more minutes and then ends."
+  },
+  {
+   "tr": "Kurulum sonrası izleme süresi doldu; izleme bitiriliyor.",
+   "en": "The post-install monitoring time is up; ending monitoring."
+  },
+  {
+   "tr": "Hata raporlama / telemetri",
+   "en": "Error reporting / telemetry"
+  },
+  {
+   "tr": "KÖTÜYE KULLANIMA AÇIK SERVİS — incele",
+   "en": "ABUSED SERVICE — review"
+  },
+  {
+   "tr": "Paylaşımlı bulut / CDN — incele",
+   "en": "Shared cloud / CDN — review"
+  },
+  {
+   "tr": "BİLİNMEYEN — incele",
+   "en": "UNKNOWN — review"
+  },
+  {
+   "tr": "Yerel (gürültü)",
+   "en": "Local (noise)"
+  },
+  {
+   "tr": "Windows/Microsoft (gürültü)",
+   "en": "Windows/Microsoft (noise)"
+  },
+  {
+   "tr": "DNS yanıtı",
+   "en": "DNS answer"
+  },
+  {
+   "tr": "Kurulum / Lisans Müdahale Betiği",
+   "en": "Setup / License Tampering Script"
+  },
+  {
+   "tr": "geçersiz bellek erişimi",
+   "en": "invalid memory access"
+  },
+  {
+   "tr": "Windows'un güvenlik kontrolü programı durdurdu",
+   "en": "Windows' security check stopped the program"
+  },
+  {
+   "tr": "bellek (heap) bozulması",
+   "en": "memory (heap) corruption"
+  },
+  {
+   "tr": "yığın taşması",
+   "en": "stack overflow"
+  },
+  {
+   "tr": "geçersiz işlemci komutu",
+   "en": "invalid processor instruction"
+  },
+  {
+   "tr": ".NET istisnası",
+   "en": ".NET exception"
+  },
+  {
+   "tr": "kesme noktası",
+   "en": "breakpoint"
+  },
+  {
+   "tr": "yığın taşması koruması (stack cookie) tetiklendi",
+   "en": "stack overflow protection (stack cookie) triggered"
+  },
+  {
+   "tr": "geçersiz parametre",
+   "en": "invalid parameter"
+  },
+  {
+   "tr": "program kendini acil kapattı",
+   "en": "the program terminated itself in an emergency"
+  },
+  {
+   "tr": "Control Flow Guard ihlali: izin verilmeyen bir adrese dolaylı çağrı",
+   "en": "Control Flow Guard violation: indirect call to a disallowed address"
+  },
+  {
+   "tr": "Çalışma sırasında programlar çöktü ({0} çökme): ",
+   "en": "Programs crashed during the run ({0} crashes): "
+  },
+  {
+   "tr": " Control Flow Guard ihlali genelde bellekte ya da dosyada yamalanmış/kancalanmış kodda görülür",
+   "en": " A Control Flow Guard violation is usually seen in code that was patched/hooked in memory or on disk"
+  },
+  {
+   "tr": "; bu pakette crack bulguları da var, yama bu sürümle uyumsuz olabilir.",
+   "en": "; this package also has crack findings, the patch may not match this version."
+  },
+  {
+   "tr": "Bilgi çalma zinciri",
+   "en": "Info-stealing chain"
+  },
+  {
+   "tr": "İndirip çalıştırma",
+   "en": "Download and execute"
+  },
+  {
+   "tr": "Analiz sürüyor",
+   "en": "Analysis in progress"
+  },
+  {
+   "tr": "Bilinen zararlı",
+   "en": "Known malware"
+  },
+  {
+   "tr": "Büyük olasılıkla zararlı",
+   "en": "Likely malicious"
+  },
+  {
+   "tr": "Şüpheli (crack / lisans müdahalesi)",
+   "en": "Suspicious (crack / license tamper)"
+  },
+  {
+   "tr": "Büyük olasılıkla zararsız, notlara bakın",
+   "en": "Most likely harmless, see the notes"
+  },
+  {
+   "tr": "Zararlı davranış görülmedi",
+   "en": "No malicious behavior seen"
+  },
+  {
+   "tr": "VirusTotal: bağlantı {0} motor tarafından zararlı/oltalama olarak işaretli",
+   "en": "VirusTotal: {0} engines flag the link as malicious/phishing"
+  },
+  {
+   "tr": "VirusTotal: bağlantıyı {0} motor zararlı, {1} motor şüpheli işaretledi.",
+   "en": "VirusTotal: {0} engines flagged the link as malicious, {1} as suspicious."
+  },
+  {
+   "tr": "Tarayıcı beklenmeyen bir program başlattı (açık istismarı ya da indirilenin çalışması olabilir): ",
+   "en": "The browser started an unexpected program (could be an exploit or the download being run): "
+  },
+  {
+   "tr": "İndirilen dosya sandbox'ta çalıştırıldı: '{0}' ({1}); {2} işlem başlattı. Davranışı bu analizin davranış bulgularında.",
+   "en": "The downloaded file was run in the sandbox: '{0}' ({1}); it started {2} processes. Its behavior is in this analysis's behavior findings."
+  },
+  {
+   "tr": "İndirilen dosya çalıştırılamadı: '{0}' ({1}).",
+   "en": "The downloaded file could not be run: '{0}' ({1})."
+  },
+  {
+   "tr": "'İndirileni çalıştır' seçiliydi ama çalıştırılacak bir indirme olmadı",
+   "en": "'Run the download' was selected but there was no download to run"
+  },
+  {
+   "tr": " (çalıştırılamayan türde indirildi: {0}).",
+   "en": " (it downloaded a type that cannot be run: {0})."
+  },
+  {
+   "tr": " (bağlantı çalıştırılabilir bir dosya indirmedi ya da indirme süre içinde bitmedi).",
+   "en": " (the link did not download an executable file, or the download did not finish in time)."
+  },
+  {
+   "tr": "Bağlantı yönlendirdi: ",
+   "en": "The link redirected: "
+  },
+  {
+   "tr": "'{0}' sandbox'ta çalıştırıldı, hepsi",
+   "en": "'{0}' was run in the sandbox, all"
+  },
+  {
+   "tr": "çalıştırılmadı,",
+   "en": "not run,"
+  },
+  {
+   "tr": "Bağlantı {0} dosya indirdi ({1} ana bilgisayarda statik olarak incelendi): ",
+   "en": "The link downloaded {0} files ({1} analyzed statically on the host): "
+  },
+  {
+   "tr": "İndirilen dosya ana bilgisayarda açılırken kayboldu (antivirüs zararlı bulup silmiş olabilir): {0}",
+   "en": "The downloaded file disappeared while being opened on the host (antivirus may have found it malicious and deleted it): {0}"
+  },
+  {
+   "tr": "Kurulum başlamamış görünüyor: '{0}' çalıştı ama hiçbir alt işlem başlatmadı, otomatik tıklayıcı hiçbir butona basamadı ve yeni bir program dosyası oluşmadı. Büyük olasılıkla bir butona (ör. 'Install') basılmasını bekledi; kurulumun ne yaptığı incelenmedi. Ekran görüntülerine bakın. 'Sandbox'ta tekrar çalıştır' ile asıl kurulum dosyasını seçin ya da canlı ekranda sandbox penceresini öne getirip butona kendiniz basın.",
+   "en": "The installer does not seem to have started: '{0}' ran but started no child process, the auto-clicker could not press any button and no new program file was created. It most likely waited for a button (e.g. 'Install') to be pressed; what the installer does was not analyzed. Look at the screenshots. Use 'Run in sandbox again' to choose the real installer file, or bring the sandbox window to the front in the live screen and press the button yourself."
+  },
+  {
+   "tr": "Kurulum bitmedi: süre dolduğunda {0} hâlâ açıktı ve bir seçim bekliyordu (düğmeler: ",
+   "en": "Setup not finished: when time ran out {0} was still open and waiting for a choice (buttons: "
+  },
+  {
+   "tr": "). Bu sonuç yalnızca kurulumun başını kapsıyor; kurulumun ne yaptığı tam görülmedi. ",
+   "en": "). This result covers only the start of the install; what the installer does was not fully seen. "
+  },
+  {
+   "tr": "Kurulum ekranları sonuna kadar (Finish / Kapat) ilerletilmeden izleme bitti; tekrar çalıştırıp kurulumu tamamladıktan sonra 'Kurulumu bitirdim'e basın.",
+   "en": "Monitoring ended before the setup screens were advanced to the end (Finish / Close); run it again, and after completing the install press 'I finished the install'."
+  },
+  {
+   "tr": "'Sandbox'ta tekrar çalıştır'da 'Kurulumu ben ilerleteceğim'i seçip kurulumu kendiniz tamamlayın.",
+   "en": "In 'Run in sandbox again', choose 'I will advance the installer' and complete the install yourself."
+  },
+  {
+   "tr": "Kurulum bitmedi: süre dolduğunda {0} hâlâ çalışıyordu (yalnızca İptal düğmesi vardı). Bu sonuç kurulumun yalnızca bir kısmını kapsıyor; izleme süresini uzatıp tekrar çalıştırın.",
+   "en": "Setup not finished: when time ran out {0} was still running (it only had a Cancel button). This result covers only part of the install; extend the monitoring time and run it again."
+  },
+  {
+   "tr": "capa zararlı ailesi kuralı: '{0}' — {1}",
+   "en": "capa malware family rule: '{0}' — {1}"
+  },
+  {
+   "tr": "capa yetenekleri: '{0}' (imzasız) — ",
+   "en": "capa capabilities: '{0}' (unsigned) — "
+  },
+  {
+   "tr": ". Tek başına zararlı anlamına gelmez; davranışla birlikte değerlendirilir.",
+   "en": ". This alone does not mean malicious; it is weighed together with the behavior."
+  },
+  {
+   "tr": "FLOSS: '{0}' dosyasının gizleyip çalışırken oluşturduğu metinlerde {1}: ",
+   "en": "FLOSS: in the strings '{0}' hides and builds at run time, {1}: "
+  },
+  {
+   "tr": "FLOSS: '{0}' dosyasında gizlenmiş adresler var: {1}",
+   "en": "FLOSS: '{0}' contains hidden addresses: {1}"
+  },
+  {
+   "tr": "Birleşik kural — {0}: ",
+   "en": "Combined rule — {0}: "
+  },
+  {
+   "tr": "yem dosyalara erişim ({0})",
+   "en": "access to decoy files ({0})"
+  },
+  {
+   "tr": "hassas kimlik dosyalarına erişim ({0} olay)",
+   "en": "access to sensitive credential files ({0} events)"
+  },
+  {
+   "tr": "capa: '{0}' kimlik verisi toplama yeteneği",
+   "en": "capa: '{0}' can collect credentials"
+  },
+  {
+   "tr": "'{0}' tarayıcı/cüzdan yolları içeriyor ({1} farklı)",
+   "en": "'{0}' contains browser/wallet paths ({1} different)"
+  },
+  {
+   "tr": "FLOSS: '{0}' tarayıcı/cüzdan yollarını gizliyor",
+   "en": "FLOSS: '{0}' hides browser/wallet paths"
+  },
+  {
+   "tr": "kötüye kullanılan servisle iletişim ({0})",
+   "en": "communication with an abused service ({0})"
+  },
+  {
+   "tr": "HTTPS ile veri gönderme ({0})",
+   "en": "sending data over HTTPS ({0})"
+  },
+  {
+   "tr": "örneğin süreçleri bilinmeyen adrese bağlandı ({0})",
+   "en": "the sample's processes connected to an unknown address ({0})"
+  },
+  {
+   "tr": "Bilgi çalma zinciri (kimlik verisine erişim + dışarı veri gönderme)",
+   "en": "Credential theft chain (credential access + outbound exfiltration)"
+  },
+  {
+   "tr": "İndirip çalıştırma (dropper)",
+   "en": "Download & execute (dropper)"
+  },
+  {
+   "tr": "örneğin süreçleri {0} ağ bağlantısı kurdu",
+   "en": "the sample's processes made {0} network connections"
+  },
+  {
+   "tr": "kullanıcı klasörüne bıraktığı imzasız programı çalıştırdı ({0})",
+   "en": "ran the unsigned program it dropped in the user folder ({0})"
+  },
+  {
+   "tr": "Bıraktığı imzasız programı çalıştırdı",
+   "en": "Executed dropped unsigned binary"
+  },
+  {
+   "tr": "ağ bağlantısı görülmedi",
+   "en": "no network connection seen"
+  },
+  {
+   "tr": "kullanıcı klasörüne yazılan program başlatıldı ({0})",
+   "en": "the program written to the user folder was started ({0})"
+  },
+  {
+   "tr": "Örnek bıraktığı programı otomatik başlatmaya ekledi",
+   "en": "Added dropped binary to autostart"
+  },
+  {
+   "tr": "+{0} kayıt daha",
+   "en": "+{0} more entries"
+  },
+  {
+   "tr": "otomatik başlatma kaydı: {0}",
+   "en": "autostart entry: {0}"
+  },
+  {
+   "tr": "{0} ağ bağlantısı kurdu ({1}:{2})",
+   "en": "{0} made a network connection ({1}:{2})"
+  },
+  {
+   "tr": "capa: '{0}' enjeksiyon yeteneği",
+   "en": "capa: '{0}' can inject code"
+  },
+  {
+   "tr": "Meşru .NET aracı içine kod enjeksiyonu deseni",
+   "en": "Code injection into legitimate .NET tool"
+  },
+  {
+   "tr": "örnek {0} başlattı (argümansız)",
+   "en": "the sample started {0} (without arguments)"
+  },
+  {
+   "tr": "capa: '{0}' sanal makine / antivirüs tespiti",
+   "en": "capa: '{0}' detects virtual machines / antivirus"
+  },
+  {
+   "tr": "'{0}' sanal makine adlarını arıyor ({1} farklı)",
+   "en": "'{0}' looks for virtual machine names ({1} different)"
+  },
+  {
+   "tr": "Örnek sandbox'ı fark edip sessiz kalmış olabilir",
+   "en": "Sample may have detected the sandbox and stayed quiet"
+  },
+  {
+   "tr": "sandbox'ta neredeyse hiç davranış görülmedi (VirtualBox ya da standart kullanıcı seçeneğiyle yeniden deneyin)",
+   "en": "almost no behavior was seen in the sandbox (try again with VirtualBox or the standard-user option)"
+  },
+  {
+   "tr": "Dosyanın gizlediği adrese bağlanıldı",
+   "en": "Contacted address hidden in binary"
+  },
+  {
+   "tr": "sandbox'ta bağlanıldı: {0}",
+   "en": "connected in the sandbox: {0}"
+  },
+  {
+   "tr": "capa: '{0}' kurtarmayı engelleme yeteneği",
+   "en": "capa: '{0}' can block recovery"
+  },
+  {
+   "tr": "Fidye yazılımı deseni",
+   "en": "Ransomware pattern"
+  },
+  {
+   "tr": "{0} yem dosya değiştirildi/silindi",
+   "en": "{0} decoy files were changed/deleted"
+  },
+  {
+   "tr": "{0} ayarı (C2): {1}",
+   "en": "{0} config (C2): {1}"
+  },
+  {
+   "tr": "MalwareBazaar: '{0}' bilinen zararlı örnektir ({1}).",
+   "en": "MalwareBazaar: '{0}' is a known malicious sample ({1})."
+  },
+  {
+   "tr": "Hybrid Analysis: '{0}' zararlı olarak sınıflandırılmış ({1}).",
+   "en": "Hybrid Analysis: '{0}' is classified as malicious ({1})."
+  },
+  {
+   "tr": "Hybrid Analysis: '{0}' şüpheli işaretlenmiş ({1}).",
+   "en": "Hybrid Analysis: '{0}' is flagged as suspicious ({1})."
+  },
+  {
+   "tr": "ThreatFox: '{0}' bilinen zararlı IOC'sidir ({1}).",
+   "en": "ThreatFox: '{0}' is a known malicious IOC ({1})."
+  },
+  {
+   "tr": "CIRCL Hashlookup: '{0}' zararlı olarak işaretli ({1}).",
+   "en": "CIRCL Hashlookup: '{0}' is flagged as malicious ({1})."
+  },
+  {
+   "tr": "VirusTotal: '{0}' zararlı yazılım ailesi olarak tespit edildi ({1} motor): {2}",
+   "en": "VirusTotal: '{0}' was detected as a malware family ({1} engines): {2}"
+  },
+  {
+   "tr": "VirusTotal: '{0}' {1} motor tarafından HackTool/Crack olarak işaretlendi (değiştirilmiş dosya).",
+   "en": "VirusTotal: '{0}' was flagged as HackTool/Crack by {1} engines (modified file)."
+  },
+  {
+   "tr": "VirusTotal: '{0}' {1} motor tarafından zararlı işaretlendi.",
+   "en": "VirusTotal: '{0}' was flagged as malicious by {1} engines."
+  },
+  {
+   "tr": "VirusTotal: '{0}' {1} motor tarafından işaretlendi (düşük, motor adlarına bakın).",
+   "en": "VirusTotal: '{0}' was flagged by {1} engines (low, see the engine names)."
+  },
+  {
+   "tr": "{0} dosya açıldıktan sonra kayboldu — büyük ihtimalle Windows Defender karantinaya aldı.",
+   "en": "{0} files disappeared after being opened — most likely Windows Defender quarantined them."
+  },
+  {
+   "tr": "{0} dosyanın imzası bozuk (HashMismatch) — orijinal dosya sonradan değiştirilmiş (yama).",
+   "en": "{0} files have a broken signature (HashMismatch) — the original file was modified afterwards (patched)."
+  },
+  {
+   "tr": "{0} dosyanın dijital imzası kontrol edilemedi, bu yüzden imzasız sayıldı (imza sonuçları güvenilir değil): {1}",
+   "en": "The digital signatures of {0} files could not be checked, so they were counted as unsigned (signature results are not reliable): {1}"
+  },
+  {
+   "tr": "bellek dökümü",
+   "en": "memory dump"
+  },
+  {
+   "tr": "Zararlı ailesi tespit edildi: {0} — '{1}' ({2})",
+   "en": "Malware family detected: {0} — '{1}' ({2})"
+  },
+  {
+   "tr": ". Ayardan çıkan adresler (C2): {0}",
+   "en": ". Addresses from the config (C2): {0}"
+  },
+  {
+   "tr": ". Ayar çıkarılamadı (imza eşleşti).",
+   "en": ". The config could not be extracted (the signature matched)."
+  },
+  {
+   "tr": ". Ayar çıkarıldı.",
+   "en": ". Config extracted."
+  },
+  {
+   "tr": "Analiz/koruma aracı imzası: {0} — '{1}' ({2}); tek başına zararlı değil.",
+   "en": "Analysis/protection tool signature: {0} — '{1}' ({2}); not malicious on its own."
+  },
+  {
+   "tr": "Zararlı ailesi / ayar taraması yapılamadı: {0}",
+   "en": "The malware family / config scan could not run: {0}"
+  },
+  {
+   "tr": "Uzantı/Biçim kandırmacası '{0}': {1}",
+   "en": "Extension/format deception '{0}': {1}"
+  },
+  {
+   "tr": "Statik analiz: '{0}' çok yüksek risk puanı aldı ({1}/100).",
+   "en": "Static analysis: '{0}' got a very high risk score ({1}/100)."
+  },
+  {
+   "tr": "Statik analiz: '{0}' yüksek risk puanı aldı ({1}/100).",
+   "en": "Static analysis: '{0}' got a high risk score ({1}/100)."
+  },
+  {
+   "tr": "Statik: '{0}' imzalı ({1}) ama şu izleri içeriyor: {2} — gömülü tarayıcı motorlarında normal olabilir; imzalı zararlılar da olur, VT ve sandbox sonucuyla birlikte değerlendirin.",
+   "en": "Static: '{0}' is signed ({1}) but contains these traces: {2} — this can be normal in embedded browser engines; signed malware exists too, weigh it with the VT and sandbox results."
+  },
+  {
+   "tr": "Statik: '{0}' imzasız ve şu izleri içeriyor: {1}",
+   "en": "Static: '{0}' is unsigned and contains these traces: {1}"
+  },
+  {
+   "tr": "Sandbox izleyicisi örnek çalıştırıldıktan ~{0} sn sonra yanıt vermeyi bıraktı ({1} sn sessizlik) — örnek analiz aracını durdurmuş olabilir (anti-analiz davranışı).",
+   "en": "The sandbox monitor stopped responding ~{0} s after the sample started ({1} s of silence) — the sample may have stopped the analysis tool (anti-analysis behavior)."
+  },
+  {
+   "tr": "Sandbox izleyicisi bir ara {0} sn yanıt vermedi (sistem çok yoğun olabilir).",
+   "en": "The sandbox monitor did not respond for {0} s at one point (the system may have been very busy)."
+  },
+  {
+   "tr": "Sandbox içinden analiz klasörüne beklenmeyen {0} dosya yazıldı (karantinaya alındı): ",
+   "en": "{0} unexpected files were written to the analysis folder from inside the sandbox (quarantined): "
+  },
+  {
+   "tr": "Yerel ağ engeli sandbox içinde kaldırıldı/kapatıldı — örnek ağ korumasını devre dışı bırakmaya çalıştı: ",
+   "en": "The local network block was removed/disabled inside the sandbox — the sample tried to disable the network protection: "
+  },
+  {
+   "tr": "Yerel ağ engeli uygulanamadı ({0}); sandbox ev ağınıza erişebilirdi.",
+   "en": "The local network block could not be applied ({0}); the sandbox could have reached your home network."
+  },
+  {
+   "tr": "Sandbox içindeki Defender tehdit buldu: {0}",
+   "en": "Defender inside the sandbox found a threat: {0}"
+  },
+  {
+   "tr": "Defender ayarları değiştirildi (istisna eklendi / koruma kapatıldı): {0}",
+   "en": "Defender settings were changed (exclusion added / protection turned off): {0}"
+  },
+  {
+   "tr": "Tarayıcının kendisi yem dosya okudu (Edge diğer tarayıcıları tanımak için okur; web sayfaları diske erişemez): {0}",
+   "en": "The browser itself read decoy files (Edge reads them to detect other browsers; web pages cannot access the disk): {0}"
+  },
+  {
+   "tr": "Yem dosyalara (honeyfile) erişildi/değiştirildi: {0}",
+   "en": "Decoy files (honeyfiles) were accessed/changed: {0}"
+  },
+  {
+   "tr": "Yem dosya erişim izi (işlem doğrulanamadı, arka plan taraması olabilir): {0}",
+   "en": "Trace of decoy file access (the process could not be confirmed; may be a background scan): {0}"
+  },
+  {
+   "tr": "{0} yeni sürücü kuruldu: {1}",
+   "en": "{0} new drivers installed: {1}"
+  },
+  {
+   "tr": "Başlangıç klasörüne {0} dosya eklendi.",
+   "en": "{0} files were added to the Startup folder."
+  },
+  {
+   "tr": "WMI olay aboneliği kalıcılığı eklendi ({0} kayıt).",
+   "en": "WMI event subscription persistence added ({0} entries)."
+  },
+  {
+   "tr": "AppInit_DLLs / LogonScript kalıcılığı eklendi: {0}",
+   "en": "AppInit_DLLs / LogonScript persistence added: {0}"
+  },
+  {
+   "tr": "BITS arka plan aktarım görevi oluşturuldu ({0} görev): {1}",
+   "en": "BITS background transfer job created ({0} jobs): {1}"
+  },
+  {
+   "tr": "Mevcut servisin çalıştırdığı dosya değiştirildi (servis ele geçirme): {0}",
+   "en": "The file run by an existing service was changed (service hijacking): {0}"
+  },
+  {
+   "tr": "{0} mevcut servisin başlatma türü değişti (Windows da yapabilir): ",
+   "en": "The start type of {0} existing services changed (Windows can do this too): "
+  },
+  {
+   "tr": "PowerShell profil dosyası oluşturuldu/değiştirildi ({0}).",
+   "en": "A PowerShell profile file was created/changed ({0})."
+  },
+  {
+   "tr": "HKCU COM sınıfı kaydı eklendi ({0}) — COM hijacking ihtimali.",
+   "en": "HKCU COM class registration added ({0}) — possible COM hijacking."
+  },
+  {
+   "tr": "Active Setup kalıcılık kaydı eklendi ({0}).",
+   "en": "Active Setup persistence entry added ({0})."
+  },
+  {
+   "tr": "{0} yeni zamanlanmış görev — ürüne mi ait kontrol edin.",
+   "en": "{0} new scheduled tasks — check whether they belong to the product."
+  },
+  {
+   "tr": "{0} otomatik başlatma kaydı eklendi/değişti.",
+   "en": "{0} autostart entries added/changed."
+  },
+  {
+   "tr": "hosts dosyası değişti ({0} satır) — lisans sunucularını engelleme.",
+   "en": "The hosts file changed ({0} lines) — blocking license servers."
+  },
+  {
+   "tr": "hosts dosyasından {0} satır silindi.",
+   "en": "{0} lines were removed from the hosts file."
+  },
+  {
+   "tr": "{0} güvenlik duvarı kuralı eklendi — ürünün internet erişimini kesme.",
+   "en": "{0} firewall rules added — cutting the product's internet access."
+  },
+  {
+   "tr": "Yeni dinleyici (listening) TCP portu açıldı: {0}",
+   "en": "A new listening TCP port was opened: {0}"
+  },
+  {
+   "tr": "{0} işlem şüpheli komut satırıyla çalıştı (gizli/şifreli PowerShell, indirme, Defender müdahalesi...).",
+   "en": "{0} processes ran with a suspicious command line (hidden/encoded PowerShell, download, Defender tampering...)."
+  },
+  {
+   "tr": "Mevcut {0} çalıştırılabilir dosya değiştirildi: {1}",
+   "en": "{0} existing executable files were changed: {1}"
+  },
+  {
+   "tr": "Edge kısayolu değişti ({0}): Edge ilk açılışta kendi kısayollarını günceller; zararlılar da tarayıcı kısayoluna argüman ekleyebilir. {1}",
+   "en": "The Edge shortcut changed ({0}): Edge updates its own shortcuts on first start; malware can also add arguments to a browser shortcut. {1}"
+  },
+  {
+   "tr": "Bırakılan dosya '{0}' şüpheli dizgeler içeriyor: {1}",
+   "en": "The dropped file '{0}' contains suspicious strings: {1}"
+  },
+  {
+   "tr": "Bırakılan imzasız dosya '{0}' yüksek entropili ({1}/8).",
+   "en": "The dropped unsigned file '{0}' has high entropy ({1}/8)."
+  },
+  {
+   "tr": "AppData/Temp/ProgramData içine {0} yeni çalıştırılabilir dosya bırakıldı.",
+   "en": "{0} new executable files were dropped in AppData/Temp/ProgramData."
+  },
+  {
+   "tr": "Örneğin başlattığı işlemler {0} ağ bağlantısı açtı.",
+   "en": "The processes the sample started opened {0} network connections."
+  },
+  {
+   "tr": "Bellek dökümünde YARA [{0}]: {1} (pid {2}) — {3}",
+   "en": "YARA in the memory dump [{0}]: {1} (pid {2}) — {3}"
+  },
+  {
+   "tr": "tarayıcı motorunun kendi belleğinde bu kalıplar normalde de bulunur; tek başına kanıt değil",
+   "en": "these patterns are normally present in the browser engine's own memory; not evidence on their own"
+  },
+  {
+   "tr": " (bellekte görüldü; tek başına kesin kanıt değil)",
+   "en": " (seen in memory; not conclusive evidence on its own)"
+  },
+  {
+   "tr": "{0} süreç",
+   "en": "{0} processes"
+  },
+  {
+   "tr": "Bellek dökümünde YARA [{0}]: {1} ({2}) — {3} ({4})",
+   "en": "YARA in the memory dump [{0}]: {1} ({2}) — {3} ({4})"
+  },
+  {
+   "tr": "HTTPS çözme çalışmadı ({0}); şifreli trafiğin içeriği görülemedi.",
+   "en": "HTTPS decryption did not work ({0}); the contents of encrypted traffic could not be seen."
+  },
+  {
+   "tr": "HTTPS içinde kötüye kullanılan servise istek: ",
+   "en": "Request to an abused service inside HTTPS: "
+  },
+  {
+   "tr": "HTTPS ile {0} istekte veri gönderildi (Microsoft/Adobe dışı): ",
+   "en": "Data was sent in {0} HTTPS requests (outside Microsoft/Adobe): "
+  },
+  {
+   "tr": "{0} adresin HTTPS trafiği çözülemedi (program kendi sertifikasını bekliyor / sertifika sabitleme): ",
+   "en": "The HTTPS traffic of {0} addresses could not be decrypted (the program expects its own certificate / certificate pinning): "
+  },
+  {
+   "tr": "Örneğin bıraktığı {0} dosya dışarı alınıp çalıştırılmadan incelendi: ",
+   "en": "{0} files dropped by the sample were copied out and analyzed without running them: "
+  },
+  {
+   "tr": "Örneğin bıraktığı dosya ana bilgisayarda açılırken kayboldu (antivirüs zararlı bulup silmiş olabilir): {0}",
+   "en": "A file dropped by the sample disappeared while being opened on the host (antivirus may have found it malicious and deleted it): {0}"
+  },
+  {
+   "tr": "Örneğin PowerShell süreçleri {0} betik çalıştırdı; Windows'un kaydettiği çözülmüş hâlleri ([PowerShell betiği]) statik olarak incelendi.",
+   "en": "The sample's PowerShell processes ran {0} scripts; the decoded forms Windows recorded ([PowerShell script]) were analyzed statically."
+  },
+  {
+   "tr": "Betik/tarayıcı motoru belleğinde {0} gösterge ({1}): ",
+   "en": "{0} indicators in the script/browser engine's memory ({1}): "
+  },
+  {
+   "tr": "Canlı işlem belleğinde zararlı/şüpheli izler tespit edildi ({0}): ",
+   "en": "Malicious/suspicious traces found in live process memory ({0}): "
+  },
+  {
+   "tr": "Örneğin belleğinde {0} adres görüldü (bağlantı kurulduğu anlamına gelmez): ",
+   "en": "{0} addresses were seen in the sample's memory (this does not mean a connection was made): "
+  },
+  {
+   "tr": "FakeNet tuzağı kötüye kullanılan servise istek yakaladı: {0}",
+   "en": "The FakeNet trap caught a request to an abused service: {0}"
+  },
+  {
+   "tr": "FakeNet tuzağı {0} ağ isteği yakaladı: {1}",
+   "en": "The FakeNet trap caught {0} network requests: {1}"
+  },
+  {
+   "tr": "Kurulum boyutu büyük olduğu için salt okunur paylaşılan klasörden yerinde çalıştırıldı. Kurulum kendi klasörüne dosya yazmaya çalıştıysa hata vermiş olabilir.",
+   "en": "Because the installer is large, it was run in place from the read-only shared folder. If the installer tried to write files to its own folder, it may have failed."
+  },
+  {
+   "tr": "Canlı: Defender ayarları değişti.",
+   "en": "Live: Defender settings changed."
+  },
+  {
+   "tr": "Canlı: {0} yeni servis.",
+   "en": "Live: {0} new services."
+  },
+  {
+   "tr": "Canlı: {0} şüpheli komut satırı.",
+   "en": "Live: {0} suspicious command lines."
+  },
+  {
+   "tr": "Procmon: hassas sistem/kimlik dosyalarına erişim tespit edildi ({0} olay).",
+   "en": "Procmon: access to sensitive system/credential files detected ({0} events)."
+  },
+  {
+   "tr": "Zararlıların sık kullandığı servislerle iletişim (sohbet API'si, paste sitesi, tünel, IP sorgulama...): {0}",
+   "en": "Communication with services malware often uses (chat API, paste site, tunnel, IP lookup...): {0}"
+  },
+  {
+   "tr": "{0} bilinmeyen (Microsoft/Adobe dışı) alan adıyla iletişim: {1}",
+   "en": "Communication with {0} unknown (non-Microsoft/Adobe) domains: {1}"
+  },
+  {
+   "tr": "{0} paylaşımlı bulut/CDN adresi (Windows'un kendi trafiği de olabilir, zararlılar da kullanır): {1}",
+   "en": "{0} shared cloud/CDN addresses (may be Windows' own traffic; malware uses them too): {1}"
+  },
+  {
+   "tr": "DNS-over-HTTPS (DoH) sunucusu tespit edildi: {0} — şifreli DNS sorguları normal DNS listesinde görünmeyebilir.",
+   "en": "DNS-over-HTTPS (DoH) server detected: {0} — encrypted DNS queries may not show in the normal DNS list."
+  },
+  {
+   "tr": "Ağ özeti kısmi: {0} sorgusu zaman aşımına uğradı (kayıt çok büyük). Tamamı için kaydı Wireshark'ta açın.",
+   "en": "Partial network summary: the {0} query timed out (the capture is very large). Open the capture in Wireshark for everything."
+  },
+  {
+   "tr": "VirusTotal kontrolü yapılmadı ({0}).",
+   "en": "VirusTotal check not done ({0})."
+  },
+  {
+   "tr": "Sandbox adımı çalışmadı: dosyanın davranışı (işlemler, ağ, kalıcılık) incelenmedi; bu sonuç sadece statik kontrollere dayanıyor.",
+   "en": "The sandbox step did not run: the file's behavior (processes, network, persistence) was not analyzed; this result relies only on static checks."
+  },
+  {
+   "tr": "Sandbox açıldı ama çalıştırılacak dosya bulunamadı (.exe/.msi/script yok, ISO bağlanamadı); dosyanın davranışı incelenmedi — bu sonuç temiz olduğu anlamına gelmez. ",
+   "en": "The sandbox opened but no file to run was found (no .exe/.msi/script, the ISO could not be mounted); the file's behavior was not analyzed — this result does not mean it is clean. "
+  },
+  {
+   "tr": "Kurulum",
+   "en": "Setup"
+  },
+  {
+   "tr": " **ŞÜPHELİ**",
+   "en": " **SUSPICIOUS**"
+  },
+  {
+   "tr": "Rapor hazırlanıyor...",
+   "en": "Preparing the report..."
+  },
+  {
+   "tr": "Ağ kaydı tshark ile özetleniyor...",
+   "en": "Summarizing the network capture with tshark..."
+  },
+  {
+   "tr": "capture.pcapng hazır; otomatik özet için Wireshark kurun (tshark ile gelir).",
+   "en": "capture.pcapng is ready; install Wireshark (it includes tshark) for an automatic summary."
+  },
+  {
+   "tr": "report.md yazıldı.",
+   "en": "report.md written."
+  },
+  {
+   "tr": "# SafeBox analiz raporu",
+   "en": "# SafeBox analysis report"
+  },
+  {
+   "tr": "- **Örnek:** {0}",
+   "en": "- **Sample:** {0}"
+  },
+  {
+   "tr": "- **Sonuç seviyesi:** {0}",
+   "en": "- **Result level:** {0}"
+  },
+  {
+   "tr": " (eksik analiz: ",
+   "en": " (incomplete analysis: "
+  },
+  {
+   "tr": "- CRACK/LİSANS: {0}",
+   "en": "- CRACK/LICENSE: {0}"
+  },
+  {
+   "tr": "- BİLGİ (CIRCL NSRL bilinen temiz): {0}",
+   "en": "- INFO (CIRCL NSRL known clean): {0}"
+  },
+  {
+   "tr": "- Otomatik kontroller kırmızı bayrak bulmadı. Bu dosyanın temiz olduğunu **kanıtlamaz**.",
+   "en": "- The automatic checks found no red flags. This does **not prove** the file is clean."
+  },
+  {
+   "tr": "## Bağlantı analizi",
+   "en": "## Link analysis"
+  },
+  {
+   "tr": "- **Bağlantı:** {0}",
+   "en": "- **Link:** {0}"
+  },
+  {
+   "tr": "- **VirusTotal:** {0} zararlı / {1} şüpheli — {2}",
+   "en": "- **VirusTotal:** {0} malicious / {1} suspicious — {2}"
+  },
+  {
+   "tr": "- **VirusTotal:** daha önce taranmamış",
+   "en": "- **VirusTotal:** not scanned before"
+  },
+  {
+   "tr": "- **İndirilen:** {0} ({1} bayt)",
+   "en": "- **Downloaded:** {0} ({1} bytes)"
+  },
+  {
+   "tr": "## Örneğin bıraktığı dosyalar (dışarı alınıp incelendi)",
+   "en": "## Files dropped by the sample (copied out and analyzed)"
+  },
+  {
+   "tr": "## Çalıştırılan PowerShell betikleri (4104, çözülmüş)",
+   "en": "## PowerShell scripts that ran (4104, decoded)"
+  },
+  {
+   "tr": "## Zararlı ailesi ve ayar (CAPE ayıklayıcıları)",
+   "en": "## Malware family and config (CAPE extractors)"
+  },
+  {
+   "tr": "## Birleşik kurallar (farklı türde kanıtların birlikte görüldüğü)",
+   "en": "## Combined rules (different kinds of evidence seen together)"
+  },
+  {
+   "tr": "## Yetenekler ve gizlenmiş metinler (capa {0} / FLOSS {1})",
+   "en": "## Capabilities and hidden strings (capa {0} / FLOSS {1})"
+  },
+  {
+   "tr": "- {0} imzasız program {1} MB'tan büyük olduğu için incelenmedi (bu araçlar büyük dosyalarda saatler sürebilir): ",
+   "en": "- {0} unsigned programs were not analyzed because they are larger than {1} MB (these tools can take hours on large files): "
+  },
+  {
+   "tr": "- FLOSS: {0} gizlenmiş metin",
+   "en": "- FLOSS: {0} hidden strings"
+  },
+  {
+   "tr": "; kural eşleşmeleri: ",
+   "en": "; rule matches: "
+  },
+  {
+   "tr": "{0} dosya, {1} çalıştırılabilir, {2} imzasız, {3} imzası bozuk, {4} kayıp.",
+   "en": "{0} files, {1} executable, {2} unsigned, {3} with a broken signature, {4} missing."
+  },
+  {
+   "tr": "| Dosya | Durum | Zararlı | Etiket | Link |",
+   "en": "| File | Status | Malicious | Label | Link |"
+  },
+  {
+   "tr": "## Statik analiz (en riskli 15)",
+   "en": "## Static analysis (15 riskiest)"
+  },
+  {
+   "tr": "  - Dizge içi IP'ler: `{0}`",
+   "en": "  - IPs in strings: `{0}`"
+  },
+  {
+   "tr": "  - Çözülen gizli komut ({0}): `{1}`",
+   "en": "  - Decoded hidden command ({0}): `{1}`"
+  },
+  {
+   "tr": "### YARA eşleşmeleri",
+   "en": "### YARA matches"
+  },
+  {
+   "tr": "## Sandbox davranışı",
+   "en": "## Sandbox behavior"
+  },
+  {
+   "tr": "- Çalıştırılan: `{0}` ({1})",
+   "en": "- Run: `{0}` ({1})"
+  },
+  {
+   "tr": "- Ağ kaydı: {0}",
+   "en": "- Network capture: {0}"
+  },
+  {
+   "tr": "- İzleme: {0} → {1}",
+   "en": "- Monitoring: {0} → {1}"
+  },
+  {
+   "tr": " — **KALDIRILMAYA ÇALIŞILDI**",
+   "en": " — **SOMETHING TRIED TO REMOVE IT**"
+  },
+  {
+   "tr": "- Yerel ağ engeli: {0}",
+   "en": "- Local network block: {0}"
+  },
+  {
+   "tr": "Yem dosya (honeyfile) uyarıları",
+   "en": "Decoy file (honeyfile) alerts"
+  },
+  {
+   "tr": "Defender değişiklikleri",
+   "en": "Defender changes"
+  },
+  {
+   "tr": "Yeni sürücüler",
+   "en": "New drivers"
+  },
+  {
+   "tr": "Çöken programlar (Windows hata kayıtları)",
+   "en": "Crashed programs (Windows error records)"
+  },
+  {
+   "tr": "{0} {1} → {2} (gönderilen {3} bayt)",
+   "en": "{0} {1} → {2} ({3} bytes sent)"
+  },
+  {
+   "tr": "Çözülmüş HTTPS istekleri",
+   "en": "Decrypted HTTPS requests"
+  },
+  {
+   "tr": "Bellek dökümü YARA eşleşmeleri",
+   "en": "Memory dump YARA matches"
+  },
+  {
+   "tr": " — temiz Windows Gezgini'nde de var",
+   "en": " — also in a clean Windows Explorer"
+  },
+  {
+   "tr": "Otomatik başlatma kayıtları",
+   "en": "Autostart entries"
+  },
+  {
+   "tr": "Yeni zamanlanmış görevler",
+   "en": "New scheduled tasks"
+  },
+  {
+   "tr": "Başlangıç klasörü",
+   "en": "Startup folder"
+  },
+  {
+   "tr": "WMI kalıcılık abonelikleri",
+   "en": "WMI persistence subscriptions"
+  },
+  {
+   "tr": "COM hijacking kayıtları",
+   "en": "COM hijacking entries"
+  },
+  {
+   "tr": "BITS görevleri",
+   "en": "BITS jobs"
+  },
+  {
+   "tr": "Ayarı değişen mevcut servisler",
+   "en": "Existing services whose settings changed"
+  },
+  {
+   "tr": "Active Setup kayıtları",
+   "en": "Active Setup entries"
+  },
+  {
+   "tr": "hosts eklenen satırlar",
+   "en": "hosts lines added"
+  },
+  {
+   "tr": "hosts silinen satırlar",
+   "en": "hosts lines removed"
+  },
+  {
+   "tr": "Güvenlik duvarı kuralları",
+   "en": "Firewall rules"
+  },
+  {
+   "tr": "Bellek taraması bulguları (MemoryFindings)",
+   "en": "Memory scan findings (MemoryFindings)"
+  },
+  {
+   "tr": "Otomatik kurulum tıklamaları (AutoClicks)",
+   "en": "Automatic setup clicks (AutoClicks)"
+  },
+  {
+   "tr": "Süre sonunda açık kalan pencereler",
+   "en": "Windows still open when time ran out"
+  },
+  {
+   "tr": "{0} '{1}' — düğmeler: {2}",
+   "en": "{0} '{1}' — buttons: {2}"
+  },
+  {
+   "tr": "Yeni çalıştırılabilir dosyalar",
+   "en": "New executable files"
+  },
+  {
+   "tr": "Değiştirilen çalıştırılabilir dosyalar",
+   "en": "Changed executable files"
+  },
+  {
+   "tr": "### Örneğin süreç ağacı",
+   "en": "### The sample's process tree"
+  },
+  {
+   "tr": "### İşlemler",
+   "en": "### Processes"
+  },
+  {
+   "tr": " [örnek]",
+   "en": " [sample]"
+  },
+  {
+   "tr": "### TCP bağlantıları",
+   "en": "### TCP connections"
+  },
+  {
+   "tr": "### Sandbox ekran görüntüleri ({0})",
+   "en": "### Sandbox screenshots ({0})"
+  },
+  {
+   "tr": "## Ağ özeti (tshark)",
+   "en": "## Network summary (tshark)"
+  },
+  {
+   "tr": "### Tespit edilen DoH sunucuları",
+   "en": "### Detected DoH servers"
+  },
+  {
+   "tr": "## Kod ↔ trafik karşılaştırması",
+   "en": "## Code ↔ traffic comparison"
+  },
+  {
+   "tr": "Dosyalarda {0} adres geçiyor, {1} tanesine sandbox'ta bağlanıldı (Microsoft / Adobe / telemetri adresleri hariç). Bu listeler tek başına bulgu değildir.",
+   "en": "{0} addresses appear in the files, {1} of them were connected to in the sandbox (excluding Microsoft / Adobe / telemetry addresses). These lists are not findings on their own."
+  },
+  {
+   "tr": "### Kodda geçen ama hiç bağlanılmayan adresler",
+   "en": "### Addresses in the code that were never connected to"
+  },
+  {
+   "tr": "Yedek komuta sunucusu ya da yalnızca belli koşulda (tarih, ülke, sandbox dışı) çalışan bağlantı olabilir.",
+   "en": "Could be a backup command server, or a connection that only happens under certain conditions (date, country, outside a sandbox)."
+  },
+  {
+   "tr": "### Örneğin bağlandığı ama hiçbir dosyada geçmeyen adresler",
+   "en": "### Addresses the sample connected to that appear in no file"
+  },
+  {
+   "tr": "Adres çalışırken çözülmüş ya da başka bir yerden (Pastebin, Telegram...) alınmış olabilir.",
+   "en": "The address may have been decoded at run time or fetched from somewhere else (Pastebin, Telegram...)."
+  },
+  {
+   "tr": "## Sınırlar",
+   "en": "## Limits"
+  },
+  {
+   "tr": "- Zararlılar sandbox'ı fark edip sessiz kalabilir veya izleme süresinden uzun bekleyebilir.",
+   "en": "- Malware can notice the sandbox and stay quiet, or wait longer than the monitoring time."
+  },
+  {
+   "tr": "- Temiz sonuç riski azaltır, güvenli olduğunu kanıtlamaz.",
+   "en": "- A clean result lowers the risk; it does not prove the file is safe."
+  },
+  {
+   "tr": "- Windows arka plan trafiği kayda karışır; 'gürültü' sınıflandırması tahmindir.",
+   "en": "- Windows background traffic mixes into the capture; the 'noise' classification is an estimate."
+  },
+  {
+   "tr": "{0} ayarı — {1}",
+   "en": "{0} config — {1}"
+  },
+  {
+   "tr": "zararlı ailesi C2",
+   "en": "malware family C2"
+  },
+  {
+   "tr": "Orijinal örnek",
+   "en": "Original sample"
+  },
+  {
+   "tr": "İmza: {0}",
+   "en": "Signature: {0}"
+  },
+  {
+   "tr": "Statik dizge içi IP",
+   "en": "IP in a static string"
+  },
+  {
+   "tr": "URL içinde: {0}",
+   "en": "In a URL: {0}"
+  },
+  {
+   "tr": "VT/İstihbarat: {0}",
+   "en": "VT/Intel: {0}"
+  },
+  {
+   "tr": "Sandbox'ta yeni oluşturulan dosya",
+   "en": "File newly created in the sandbox"
+  },
+  {
+   "tr": "FakeNet tuzağı",
+   "en": "FakeNet trap"
+  },
+  {
+   "tr": "Dış IP",
+   "en": "External IP"
+  },
+  {
+   "tr": "Yerel/LAN (örnek)",
+   "en": "Local/LAN (sample)"
+  },
+  {
+   "tr": "Örnek bağlantısı",
+   "en": "Sample connection"
+  },
+  {
+   "tr": "Dış IP (SYN)",
+   "en": "External IP (SYN)"
+  },
+  {
+   "tr": " ({0} imzası bozulmuş/HashMismatch)",
+   "en": " ({0} have a broken signature/HashMismatch)"
+  },
+  {
+   "tr": "{0} dosya resmi sürümden farklı hash'e sahip",
+   "en": "{0} files have a different hash from the official version"
+  },
+  {
+   "tr": "Hedef pakette resmi sürüme ek {0} yeni dosya var.",
+   "en": "The target package has {0} new files in addition to the official version."
+  },
+  {
+   "tr": " ve {0} yeni YARA eşleşmesi",
+   "en": " and {0} new YARA matches"
+  },
+  {
+   "tr": "{0} dosyada statik risk artışı",
+   "en": "static risk increased in {0} files"
+  },
+  {
+   "tr": "Hedef sandbox'ta fazladan {0} kalıcılık/güvenlik/davranış farkı bıraktı.",
+   "en": "The target left {0} extra persistence/security/behavior differences in the sandbox."
+  },
+  {
+   "tr": "Hedef fazladan {0} alan adı ve {1} IP ile iletişim kurdu.",
+   "en": "The target communicated with {0} extra domains and {1} IPs."
+  },
+  {
+   "tr": "Process Injection / Bellek Müdahalesi",
+   "en": "Process Injection / Memory Tampering"
+  },
+  {
+   "tr": "Kimlik Bilgisi Erişimi",
+   "en": "Credential Access"
+  },
+  {
+   "tr": "İndirme & Çalıştırma",
+   "en": "Download & Execute"
+  },
+  {
+   "tr": "Klavye / Ekran İzleme",
+   "en": "Keyboard / Screen Monitoring"
+  },
+  {
+   "tr": "Süreç enjeksiyonu birleşimi (başka işlemde bellek ayırma + yazma + çalıştırma)",
+   "en": "Process injection combination (allocate + write + run memory in another process)"
+  },
+  {
+   "tr": "Process hollowing birleşimi (işlem belleğini boşaltma + yazma + yeniden başlatma)",
+   "en": "Process hollowing combination (unmap process memory + write + resume)"
+  },
+  {
+   "tr": "İndir ve çalıştır birleşimi",
+   "en": "Download and execute combination"
+  },
+  {
+   "tr": "Tuş kaydı birleşimi (klavye kancası + tuş durumu okuma)",
+   "en": "Keylogging combination (keyboard hook + key state reading)"
+  },
+  {
+   "tr": "Kayıtlı parola kasası okuma",
+   "en": "Reading the stored password vault"
+  },
+  {
+   "tr": "Hata ayıklayıcıdan gizlenme",
+   "en": "Hiding from a debugger"
+  },
+  {
+   "tr": "Infostealer (Tarayıcı/Cüzdan Hırsızı)",
+   "en": "Infostealer (Browser/Wallet Stealer)"
+  },
+  {
+   "tr": "Tarayıcı şifreleri, çerezler, Discord/Telegram oturumları veya kripto cüzdan dosyalarının yolları. Tek bir iz gömülü tarayıcı motorlarında normaldir; birkaç farklı iz bir arada bilgi çalan yazılımlara özgüdür.",
+   "en": "Paths of browser passwords, cookies, Discord/Telegram sessions or crypto wallet files. A single trace is normal in embedded browser engines; several different traces together are typical of info-stealing malware."
+  },
+  {
+   "tr": "Anti-VM / Analiz Aracı Tespiti",
+   "en": "Anti-VM / Analysis Tool Detection"
+  },
+  {
+   "tr": "Sanal makinede ya da analiz araçları altında çalışıp çalışmadığını kontrol ediyor olabilir. Sürücüler ve sanallaştırma yazılımları bu adları meşru olarak içerir.",
+   "en": "It may be checking whether it runs in a virtual machine or under analysis tools. Drivers and virtualization software contain these names legitimately."
+  },
+  {
+   "tr": "Gizli Komut Çalıştırma / Defender Atlatma",
+   "en": "Hidden Command Execution / Defender Evasion"
+  },
+  {
+   "tr": "Gizli/şifreli PowerShell, internetten script çalıştırma, Defender istisnası ekleme veya iz silme komutları.",
+   "en": "Hidden/encoded PowerShell, running scripts from the internet, adding Defender exclusions or commands that erase traces."
+  },
+  {
+   "tr": "Kalıcılık (Başlangıç / Zamanlanmış Görev)",
+   "en": "Persistence (Startup / Scheduled Task)"
+  },
+  {
+   "tr": "Bilgisayar açılınca otomatik çalışma kaydı veya zamanlanmış görev. Kurulum programlarında da sık görülür.",
+   "en": "An autostart entry or scheduled task that runs when the computer starts. Also common in installers."
+  },
+  {
+   "tr": "Şüpheli Ağ / Komuta Kontrol (C2) İletişimi",
+   "en": "Suspicious Network / Command and Control (C2) Communication"
+  },
+  {
+   "tr": "Çalınan verileri göndermek için sık kullanılan Telegram bot API'si, Discord webhook'u, Pastebin, Tor veya tünel adresi.",
+   "en": "A Telegram bot API, Discord webhook, Pastebin, Tor or tunnel address, often used to send stolen data."
+  },
+  {
+   "tr": "Şüpheli Dosya Barındırma",
+   "en": "Suspicious File Hosting"
+  },
+  {
+   "tr": "Ek yük (payload) indirmek için sık kullanılan dosya barındırma adresleri. Güncelleyiciler de kullanabilir.",
+   "en": "File hosting addresses often used to download an extra payload. Updaters may use them too."
+  },
+  {
+   "tr": "Batch caret temizliği",
+   "en": "Batch caret cleanup"
+  },
+  {
+   "tr": "KRİTİK: Dosya adında Unicode yön değiştirme karakteri (RLO/BiDi) tespit edildi — uzantı gizleme tekniği: {0}",
+   "en": "CRITICAL: A Unicode direction-override character (RLO/BiDi) was found in the file name — extension hiding technique: {0}"
+  },
+  {
+   "tr": "Çift uzantı kandırmacası tespit edildi ('{0}'): belge/medya gibi görünüp çalıştırılabilir dosya.",
+   "en": "Double extension deception detected ('{0}'): looks like a document/media file but is executable."
+  },
+  {
+   "tr": "KRİTİK: Dosya '{0}' uzantılı ama içeriği çalıştırılabilir Windows programı (MZ başlığı)!",
+   "en": "CRITICAL: The file has the '{0}' extension but its content is a Windows executable program (MZ header)!"
+  },
+  {
+   "tr": "Office Harici Şablon / Bağlantı",
+   "en": "Office External Template / Link"
+  },
+  {
+   "tr": "Office ilişkisinde ({0}) dış HTTP bağlantısı (uzaktan şablon enjeksiyonu riski) var.",
+   "en": "The Office relationship ({0}) has an external HTTP link (remote template injection risk)."
+  },
+  {
+   "tr": "Office Gömülü Çalıştırılabilir",
+   "en": "Office Embedded Executable"
+  },
+  {
+   "tr": "Office paketi içinde çalıştırılabilir gömülü dosya var: {0}",
+   "en": "The Office package contains an embedded executable file: {0}"
+  },
+  {
+   "tr": "Şüpheli PDF Eylemi",
+   "en": "Suspicious PDF Action"
+  },
+  {
+   "tr": "PDF belgesinde otomatik tetiklenen komut/JavaScript/Launch eylemi var: {0}",
+   "en": "The PDF document has an automatically triggered command/JavaScript/Launch action: {0}"
+  },
+  {
+   "tr": "PDF Gömülü Kod / Dosya",
+   "en": "PDF Embedded Code / File"
+  },
+  {
+   "tr": "PDF belgesinde gömülü betik veya ek dosya etiketleri: {0}",
+   "en": "Embedded script or attachment tags in the PDF document: {0}"
+  },
+  {
+   "tr": "MSI Özel Eylemi (CustomAction)",
+   "en": "MSI Custom Action (CustomAction)"
+  },
+  {
+   "tr": "MSI kurulum paketi içinde şüpheli komut/betik çalıştırma izleri: {0}",
+   "en": "Traces of suspicious command/script execution inside the MSI installer: {0}"
+  },
+  {
+   "tr": "Kurulum/yapılandırma dosyasında servis, görev veya lisans bileşeni müdahalesi: {0}",
+   "en": "Tampering with a service, task or license component in a setup/config file: {0}"
+  },
+  {
+   "tr": ".NET bellek içi yükleme (Reflection + Base64/İndirme)",
+   "en": ".NET in-memory loading (Reflection + Base64/Download)"
+  },
+  {
+   "tr": ".NET P/Invoke bellek/süreç müdahalesi",
+   "en": ".NET P/Invoke memory/process tampering"
+  },
+  {
+   "tr": ".NET DPAPI tarayıcı/cüzdan veri çözme",
+   "en": ".NET DPAPI browser/wallet data decryption"
+  },
+  {
+   "tr": "Olağandışı derleme zamanı: {0}",
+   "en": "Unusual compile time: {0}"
+  },
+  {
+   "tr": "Geçersiz ({0})",
+   "en": "Invalid ({0})"
+  },
+  {
+   "tr": "Bozuk PE derleme zaman damgası.",
+   "en": "Corrupt PE compile timestamp."
+  },
+  {
+   "tr": "TLS callback fonksiyonu tanımlı (main öncesi gizli kod çalıştırabilir).",
+   "en": "A TLS callback function is defined (can run hidden code before main)."
+  },
+  {
+   "tr": "Hem yazılabilir hem çalıştırılabilir (RWX) bölüm tespit edildi: '{0}'.",
+   "en": "A section that is both writable and executable (RWX) was found: '{0}'."
+  },
+  {
+   "tr": "'{0}' bölümünde VirtualSize ({1}) >> RawSize ({2}) anomalisi.",
+   "en": "VirtualSize ({1}) >> RawSize ({2}) anomaly in the '{0}' section."
+  },
+  {
+   "tr": "Çalıştırılabilir '{0}' bölümü çok yüksek entropiye ({1}/8.0) sahip (şifrelenmiş/paketlenmiş kod ihtimali).",
+   "en": "The executable '{0}' section has very high entropy ({1}/8.0) (possibly encrypted/packed code)."
+  },
+  {
+   "tr": "Bilinen paketleyici/koruyucu bölüm adı tespit edildi: '{0}' (UPX / VMProtect / Themida).",
+   "en": "A known packer/protector section name was found: '{0}' (UPX / VMProtect / Themida)."
+  },
+  {
+   "tr": "Giriş noktası (EntryPoint) standart kod bölümü yerine '{0}' bölümünde.",
+   "en": "The entry point is in the '{0}' section instead of the standard code section."
+  },
+  {
+   "tr": "Çok az statik import ({0}) ve dinamik API çözümü (LoadLibrary/GetProcAddress).",
+   "en": "Very few static imports ({0}) and dynamic API resolution (LoadLibrary/GetProcAddress)."
+  },
+  {
+   "tr": "Binary padding / file pumping şüphesi: {0} MB düşük entropili ({1}/8) overlay.",
+   "en": "Suspected binary padding / file pumping: {0} MB low-entropy ({1}/8) overlay."
+  },
+  {
+   "tr": "Yüksek entropili ({0}/8) büyük PE overlay ({1} MB).",
+   "en": "Large high-entropy ({0}/8) PE overlay ({1} MB)."
+  },
+  {
+   "tr": "Sahte üretici kimliği şüphesi: Dosya meta verisinde '{0}' yazıyor ancak geçerli dijital imzası yok ({1}).",
+   "en": "Suspected fake vendor identity: the file metadata says '{0}' but there is no valid digital signature ({1})."
+  },
+  {
+   "tr": "Sistem dosyası kılığına girme: Orijinal adı '{0}' olan imzasız dosya '{1}' adıyla gizlenmiş.",
+   "en": "Disguised as a system file: an unsigned file whose original name is '{0}' is hidden under the name '{1}'."
+  },
+  {
+   "tr": "LNK Kısayol Komutu",
+   "en": "LNK Shortcut Command"
+  },
+  {
+   "tr": "LNK kısayolu sistem aracı/komut çalıştırıyor: {0}",
+   "en": "The LNK shortcut runs a system tool/command: {0}"
+  },
+  {
+   "tr": "KRİTİK: Dosyanın dijital imzası bozulmuş (HashMismatch)! Orijinal dosya sonradan yamalanmış veya içine kod enjekte edilmiş.",
+   "en": "CRITICAL: The file's digital signature is broken (HashMismatch)! The original file was patched afterwards or code was injected into it."
+  },
+  {
+   "tr": "Geçerli dijital imza: {0} (imza zararsızlık kanıtı değildir; risk puanını düşürmez)",
+   "en": "Valid digital signature: {0} (a signature is not proof of harmlessness; it does not lower the risk score)"
+  },
+  {
+   "tr": "Script dosyası: imzasız olması normaldir, puana eklenmedi. İçeriğine bakın.",
+   "en": "Script file: being unsigned is normal, not added to the score. Look at its contents."
+  },
+  {
+   "tr": "Program geçerli bir dijital imzaya sahip değil (Durum: {0}).",
+   "en": "The program does not have a valid digital signature (Status: {0})."
+  },
+  {
+   "tr": "'{0}' sıkça DLL Hijacking veya yama/crack işlemlerinde değiştirilen kritik bir dosya adıdır ve imzasızdır.",
+   "en": "'{0}' is a critical file name often replaced in DLL hijacking or patch/crack operations, and it is unsigned."
+  },
+  {
+   "tr": "Paketlenmiş/şifrelenmiş kod: ",
+   "en": "Packed/encrypted code: "
+  },
+  {
+   "tr": ".NET göstergesi ({0}): {1}",
+   "en": ".NET indicator ({0}): {1}"
+  },
+  {
+   "tr": "{0} gizlenmiş/şifreli komut bloğu çözüldü ({1}).",
+   "en": "{0} hidden/encoded command blocks were decoded ({1})."
+  },
+  {
+   "tr": "Tek başına şüpheli olmayan API'ler var ({0}); zararlıya özgü bir birleşim yok, puana eklenmedi.",
+   "en": "There are APIs that are not suspicious on their own ({0}); no malware-specific combination, not added to the score."
+  },
+  {
+   "tr": "{0} ({1} farklı iz, {2}): {3}",
+   "en": "{0} ({1} different traces, {2}): {3}"
+  },
+  {
+   "tr": "YÜKSEK RİSK (Tehlikeli / Şüpheli)",
+   "en": "HIGH RISK (Dangerous / Suspicious)"
+  },
+  {
+   "tr": "ORTA RİSK (İnceleme & Sandbox Şart)",
+   "en": "MEDIUM RISK (Review & Sandbox Required)"
+  },
+  {
+   "tr": "DÜŞÜK RİSK (statik incelemede belirgin iz yok)",
+   "en": "LOW RISK (no clear trace in static analysis)"
+  },
+  {
+   "tr": "Belirtilen dosya veya klasör bulunamadı: {0}",
+   "en": "The specified file or folder was not found: {0}"
+  },
+  {
+   "tr": "ZIP açılmış boyutu 1 GB sınırını aşıyor.",
+   "en": "The unpacked ZIP size exceeds the 1 GB limit."
+  },
+  {
+   "tr": "ZIP içinde güvenli olmayan yol: {0}",
+   "en": "Unsafe path inside the ZIP: {0}"
+  },
+  {
+   "tr": "SafeBox - Zararlı Yazılım & Sandbox Analiz Merkezi",
+   "en": "SafeBox - Malware & Sandbox Analysis Center"
+  },
+  {
+   "tr": "Sadece yerel erişim.",
+   "en": "Local access only."
+  },
+  {
+   "tr": "Başka bir siteden gelen istek reddedildi.",
+   "en": "Request from another site rejected."
+  },
+  {
+   "tr": "Yetkisiz erişim: API belirteci (token) eksik veya geçersiz.",
+   "en": "Unauthorized: the API token is missing or invalid."
+  },
+  {
+   "tr": "Yükleme boyutu bilinmiyor; dosyayı yol seçerek analiz edin.",
+   "en": "Upload size unknown; analyze the file by choosing its path."
+  },
+  {
+   "tr": "Dosya {0} GB; panele bırakma sınırı {1} GB. Büyük dosyaları 'Dosya' / 'Klasör' butonuyla yol seçerek analiz edin (kopyalama gerekmez).",
+   "en": "The file is {0} GB; the drop limit for the panel is {1} GB. Analyze large files by choosing their path with the 'File' / 'Folder' button (no copy needed)."
+  },
+  {
+   "tr": "{0} sürücüsünde yeterli boş alan yok ({1} GB boş, {2} GB gerekli).",
+   "en": "Not enough free space on drive {0} ({1} GB free, {2} GB needed)."
+  },
+  {
+   "tr": "Geçersiz erişim belirteci (token).",
+   "en": "Invalid access token."
+  },
+  {
+   "tr": "Geçersiz SHA-256",
+   "en": "Invalid SHA-256"
+  },
+  {
+   "tr": "Sadece analiz edilen örneklerin dosyaları yüklenebilir.",
+   "en": "Only files of analyzed samples can be uploaded."
+  },
+  {
+   "tr": "Geçersiz yükleme grubu.",
+   "en": "Invalid upload group."
+  },
+  {
+   "tr": "Geçersiz dosya yolu.",
+   "en": "Invalid file path."
+  },
+  {
+   "tr": "Dosya {0} GB sınırını aşıyor.",
+   "en": "The file exceeds the {0} GB limit."
+  },
+  {
+   "tr": "Birlikte bırakılan dosyaların toplamı {0} GB sınırını aşıyor.",
+   "en": "The files dropped together exceed the {0} GB limit."
+  },
+  {
+   "tr": "Karşılaştırmak için iki farklı analiz seçin.",
+   "en": "Choose two different analyses to compare."
+  },
+  {
+   "tr": "Analiz bulunamadı",
+   "en": "Analysis not found"
+  },
+  {
+   "tr": "En az 1 gün.",
+   "en": "At least 1 day."
+  },
+  {
+   "tr": "HTML rapor henüz yok",
+   "en": "No HTML report yet"
+  },
+  {
+   "tr": "Rapor henüz yok",
+   "en": "No report yet"
+  },
+  {
+   "tr": "Geçersiz format (csv veya stix olmalı).",
+   "en": "Invalid format (must be csv or stix)."
+  },
+  {
+   "tr": "Canlı görüntü henüz yok",
+   "en": "No live image yet"
+  },
+  {
+   "tr": "Görüntü yazılıyor, birazdan tekrar deneyin",
+   "en": "The image is being written, try again in a moment"
+  },
+  {
+   "tr": "Ekran görüntüsü bulunamadı",
+   "en": "Screenshot not found"
+  },
+  {
+   "tr": "Ağ kaydı yok",
+   "en": "No network capture"
+  },
+  {
+   "tr": "Wireshark kurulu değil",
+   "en": "Wireshark is not installed"
+  },
+  {
+   "tr": "Process Monitor kaydı yok",
+   "en": "No Process Monitor log"
+  },
+  {
+   "tr": "Geçersiz önizleme modu (text, strings veya hex olmalı).",
+   "en": "Invalid preview mode (must be text, strings or hex)."
+  },
+  {
+   "tr": "Sembolik bağlantılar önizlenemez.",
+   "en": "Symbolic links cannot be previewed."
+  },
+  {
+   "tr": "Yalnızca bu analizin örnek dosyaları önizlenebilir.",
+   "en": "Only this analysis's sample files can be previewed."
+  },
+  {
+   "tr": "Dosya bulunamadı.",
+   "en": "File not found."
+  },
+  {
+   "tr": "[İkili dosya — metin görünümü]\n\n",
+   "en": "[Binary file — text view]\n\n"
+  },
+  {
+   "tr": "YARA kural dosyası bulunamadı.",
+   "en": "YARA rule file not found."
+  },
+  {
+   "tr": "Zararlı ailesi kuralı",
+   "en": "Malware family rule"
+  },
+  {
+   "tr": "Süreç enjeksiyonu / kabuk kodu çalıştırma",
+   "en": "Process injection / shellcode execution"
+  },
+  {
+   "tr": "Tarayıcı, parola ya da kart verisi toplama",
+   "en": "Collecting browser, password or card data"
+  },
+  {
+   "tr": "Tuş kaydı / ekran, kamera ya da mikrofon kaydı",
+   "en": "Keylogging / screen, camera or microphone recording"
+  },
+  {
+   "tr": "Sanal makine / antivirüs tespiti, iz silme",
+   "en": "Virtual machine / antivirus detection, erasing traces"
+  },
+  {
+   "tr": "Kalıcılık kurma (başlangıç, servis, görev)",
+   "en": "Establishing persistence (startup, service, task)"
+  },
+  {
+   "tr": "Kurtarmayı engelleme / disk silme",
+   "en": "Blocking recovery / wiping disks"
+  },
+  {
+   "tr": "Uzaktan komut alma / dosya aktarma (C2)",
+   "en": "Receiving remote commands / transferring files (C2)"
+  },
+  {
+   "tr": "capa çıktısı okunamadı",
+   "en": "capa output could not be read"
+  },
+  {
+   "tr": "FLOSS çıktısı okunamadı",
+   "en": "FLOSS output could not be read"
+  },
+  {
+   "tr": "dosya capa için çok büyük",
+   "en": "the file is too large for capa"
+  },
+  {
+   "tr": "dosya FLOSS için çok büyük",
+   "en": "the file is too large for FLOSS"
+  },
+  {
+   "tr": "süre sınırı",
+   "en": "time limit"
+  },
+  {
+   "tr": "Geçersiz SHA-256 hash.",
+   "en": "Invalid SHA-256 hash."
+  },
+  {
+   "tr": "Bağlantı hatası: {0}",
+   "en": "Connection error: {0}"
+  },
+  {
+   "tr": "MalwareBazaar Auth-Key gerekiyor (ücretsiz hesapla alınabilir).",
+   "en": "MalwareBazaar requires an Auth-Key (free with an account)."
+  },
+  {
+   "tr": "MalwareBazaar hız sınırına ulaşıldı.",
+   "en": "MalwareBazaar rate limit reached."
+  },
+  {
+   "tr": "Geçersiz JSON yanıtı",
+   "en": "Invalid JSON response"
+  },
+  {
+   "tr": "Hybrid Analysis API anahtarı girilmemiş.",
+   "en": "No Hybrid Analysis API key entered."
+  },
+  {
+   "tr": "Hybrid Analysis API anahtarı geçersiz veya yetkisiz.",
+   "en": "The Hybrid Analysis API key is invalid or unauthorized."
+  },
+  {
+   "tr": "Hybrid Analysis hız sınırına ulaşıldı.",
+   "en": "Hybrid Analysis rate limit reached."
+  },
+  {
+   "tr": "CIRCL Hashlookup hız sınırına ulaşıldı.",
+   "en": "CIRCL Hashlookup rate limit reached."
+  },
+  {
+   "tr": "ThreatFox hız sınırına ulaşıldı.",
+   "en": "ThreatFox rate limit reached."
+  },
+  {
+   "tr": "VirusTotal kotası doldu (ücretsiz hesap: günde 500 istek). Kalan dosyalar sorgulanmadı; yarın tekrar deneyin.",
+   "en": "VirusTotal quota used up (free account: 500 requests per day). The remaining files were not looked up; try again tomorrow."
+  },
+  {
+   "tr": "Geçersiz VirusTotal API anahtarı (HTTP 401).",
+   "en": "Invalid VirusTotal API key (HTTP 401)."
+  },
+  {
+   "tr": "Şüpheli",
+   "en": "Suspicious"
+  },
+  {
+   "tr": "Belirtilmemiş",
+   "en": "Not specified"
+  },
+  {
+   "tr": "Dosya 650 MB'tan büyük, VirusTotal'a yüklenemez.",
+   "en": "The file is larger than 650 MB and cannot be uploaded to VirusTotal."
+  },
+  {
+   "tr": "Büyük dosya yükleme adresi alınamadı.",
+   "en": "Could not get the large-file upload address."
+  },
+  {
+   "tr": "Yükleme hatası HTTP {0}: {1}",
+   "en": "Upload error HTTP {0}: {1}"
+  },
+  {
+   "tr": "VirusTotal API anahtarı girilmemiş. Sağ üstteki 'VirusTotal API Ayarları' butonundan ekleyebilirsiniz.",
+   "en": "No VirusTotal API key entered. You can add one with the 'VirusTotal API Settings' button at the top right."
+  },
+  {
+   "tr": "Bu dosya VirusTotal'da hiç taranmamış. 650 MB altındaysa yükleyip taratabilirsiniz.",
+   "en": "This file has never been scanned on VirusTotal. If it is under 650 MB you can upload it for a scan."
+  },
+  {
+   "tr": "API anahtarı gerekli.",
+   "en": "An API key is required."
+  },
+  {
+   "tr": "Dosya VirusTotal'a yüklendi. Tarama 1-3 dakika sürer; sonra 'VirusTotal ile Sorgula'ya tekrar basın.",
+   "en": "The file was uploaded to VirusTotal. The scan takes 1-3 minutes; then press 'Query VirusTotal' again."
+  },
+  {
+   "tr": "Yükleme sırasında hata: {0}",
+   "en": "Error during upload: {0}"
+  },
+  {
+   "tr": "{0}: desteklenmeyen değiştirici {1}",
+   "en": "{0}: unsupported modifier {1}"
+  },
+  {
+   "tr": "hiç dizi (string) yok",
+   "en": "no strings"
+  },
+  {
+   "tr": "koşul tanımsız diziye bakıyor: {0}",
+   "en": "the condition refers to an undefined string: {0}"
+  },
+  {
+   "tr": "koşul tanımsız ya da desteklenmeyen diziye bakıyor: {0}",
+   "en": "the condition refers to an undefined or unsupported string: {0}"
+  },
+  {
+   "tr": "koşul desteklenmiyor (ör. filesize, uint16, #sayım, @konum, modüller): {0}",
+   "en": "unsupported condition (e.g. filesize, uint16, #count, @offset, modules): {0}"
+  },
+  {
+   "tr": "{0}: derlenemedi, atlandı ({1})",
+   "en": "{0}: could not be compiled, skipped ({1})"
+  },
+  {
+   "tr": "{0}/{1}: yerleşik motor çalıştıramıyor, atlandı ({2})",
+   "en": "{0}/{1}: the built-in engine cannot run it, skipped ({2})"
+  },
+  {
+   "tr": "{0}: okunamadı, atlandı ({1})",
+   "en": "{0}: could not be read, skipped ({1})"
+  },
+  {
+   "tr": "yara-python kurulu değil: yerleşik motor sadece basit kuralları çalıştırır. 'pip install yara-python' önerilir.",
+   "en": "yara-python is not installed: the built-in engine only runs simple rules. 'pip install yara-python' is recommended."
+  },
+  {
+   "tr": "Geçersiz YARA dosya adı (.yar veya .yara ile bitmeli, harf/rakam/_/-/. kullanılmalı).",
+   "en": "Invalid YARA file name (must end with .yar or .yara and use letters/digits/_/-/.)."
+  },
+  {
+   "tr": "Geçersiz YARA dosya yolu.",
+   "en": "Invalid YARA file path."
+  },
+  {
+   "tr": "Kural dosyası bulunamadı: {0}",
+   "en": "Rule file not found: {0}"
+  },
+  {
+   "tr": "Kural içeriği boş olamaz.",
+   "en": "The rule content cannot be empty."
+  },
+  {
+   "tr": "Kural dosyası 2 MB sınırını aşıyor.",
+   "en": "The rule file exceeds the 2 MB limit."
+  },
+  {
+   "tr": "YARA sözdizimi hatası: {0}",
+   "en": "YARA syntax error: {0}"
+  },
+  {
+   "tr": "Dosyada geçerli bir YARA kuralı bulunamadı.",
+   "en": "No valid YARA rule found in the file."
+  },
+  {
+   "tr": "Geçerli bir YARA kuralı bulunamadı.",
+   "en": "No valid YARA rule found."
+  },
+  {
+   "tr": "Yerleşik motor bu kuralları çalıştıramıyor: {0}",
+   "en": "The built-in engine cannot run these rules: {0}"
+  },
+  {
+   "tr": "Yerleşik kural dosyası (safebox_builtin.yar) düzenlenemez.",
+   "en": "The built-in rule file (safebox_builtin.yar) cannot be edited."
+  },
+  {
+   "tr": "Yerleşik kural dosyası (safebox_builtin.yar) silinemez.",
+   "en": "The built-in rule file (safebox_builtin.yar) cannot be deleted."
+  },
+  {
+   "tr": "Yönetici (UAC) onay penceresi açıldı. Onaydan sonra özellik kurulur; aktif olması için bilgisayarı yeniden başlatın.",
+   "en": "The administrator (UAC) prompt opened. The feature is installed after you approve; restart the computer to activate it."
+  },
+  {
+   "tr": "Yönetici penceresi açılamadı: {0}",
+   "en": "Could not open the administrator prompt: {0}"
+  },
+  {
+   "tr": "Windows Sandbox başlatılamadı (.wsb ve wsb.exe başarısız oldu).",
+   "en": "Windows Sandbox could not be started (.wsb and wsb.exe both failed)."
+  },
+  {
+   "tr": "'{0}' şu an '{1}' durumunda. Ayarlar ancak VM kapalıyken değişir; önce VM'i kapatın.",
+   "en": "'{0}' is currently '{1}'. Settings can only change while the VM is off; shut down the VM first."
+  },
+  {
+   "tr": "Tüm ağ kartları kapatıldı",
+   "en": "All network adapters disabled"
+  },
+  {
+   "tr": "Pano paylaşımı kapatıldı",
+   "en": "Clipboard sharing disabled"
+  },
+  {
+   "tr": "Sürükle-bırak kapatıldı",
+   "en": "Drag and drop disabled"
+  },
+  {
+   "tr": "USB denetleyicileri kapatıldı (USB bellek / cihaz geçişi yok)",
+   "en": "USB controllers disabled (no USB storage / device passthrough)"
+  },
+  {
+   "tr": "3D hızlandırma kapatıldı (grafik sürücüsü saldırı yüzeyi)",
+   "en": "3D acceleration disabled (graphics driver attack surface)"
+  },
+  {
+   "tr": "Uzaktan ekran (VRDE) kapatıldı",
+   "en": "Remote display (VRDE) disabled"
+  },
+  {
+   "tr": "{0} — BAŞARISIZ: {1}",
+   "en": "{0} — FAILED: {1}"
+  },
+  {
+   "tr": "VM'de paylaşılan klasör var — VirtualBox ayarlarından kaldırın (zararlı oradan ana bilgisayara ulaşabilir).",
+   "en": "The VM has a shared folder — remove it in the VirtualBox settings (malware could reach the host through it)."
+  },
+  {
+   "tr": "Snapshot alınamadı: {0}",
+   "en": "Could not take a snapshot: {0}"
+  },
+  {
+   "tr": "Temiz snapshot alındı: '{0}'",
+   "en": "Clean snapshot taken: '{0}'"
+  },
+  {
+   "tr": "'{0}' için bazı adımlar başarısız oldu, aşağıya bakın.",
+   "en": "Some steps failed for '{0}', see below."
+  },
+  {
+   "tr": " Not: Bu VM'i başka işler için de kullanıyorsanız (hesap oturumları vb.) zararlı testi için ayrı bir VM kullanın.",
+   "en": " Note: if you also use this VM for other things (signed-in accounts etc.), use a separate VM for malware testing."
+  },
+  {
+   "tr": "VirtualBox yapılandırma hatası: {0}",
+   "en": "VirtualBox configuration error: {0}"
+  },
+  {
+   "tr": "VirtualBox VM adı belirtilmedi.",
+   "en": "No VirtualBox VM name given."
+  },
+  {
+   "tr": "VirtualBox misafir Windows kullanıcı adı belirtilmedi.",
+   "en": "No guest Windows user name given for VirtualBox."
+  },
+  {
+   "tr": "'{0}' için temiz snapshot bulunamadı. Önce 'VM'i izole et + snapshot' butonunu kullanın.",
+   "en": "No clean snapshot found for '{0}'. Use the 'Isolate VM + snapshot' button first."
+  },
+  {
+   "tr": "VirtualBox VM '{0}' temiz snapshot'a ({1}) döndürülüyor...",
+   "en": "Restoring VirtualBox VM '{0}' to the clean snapshot ({1})..."
+  },
+  {
+   "tr": "Snapshot geri yüklenemedi ({0}): {1}",
+   "en": "Could not restore the snapshot ({0}): {1}"
+  },
+  {
+   "tr": "VirtualBox VM başlatılamadı: {0}",
+   "en": "Could not start the VirtualBox VM: {0}"
+  },
+  {
+   "tr": "VirtualBox Guest Additions bekleniyor...",
+   "en": "Waiting for VirtualBox Guest Additions..."
+  },
+  {
+   "tr": "VirtualBox Guest Additions yanıt vermedi (oturum bilgisi veya Guest Additions kurulumunu kontrol edin).",
+   "en": "VirtualBox Guest Additions did not respond (check the sign-in details or the Guest Additions installation)."
+  },
+  {
+   "tr": "Paylaşılan klasör ({0}) bağlanamadı: {1}",
+   "en": "Could not mount the shared folder ({0}): {1}"
+  },
+  {
+   "tr": "VM içinde izleyici başlatılamadı: {0}",
+   "en": "Could not start the monitor inside the VM: {0}"
+  },
+  {
+   "tr": "Sağ tık menüsü yalnızca Windows'ta desteklenir.",
+   "en": "The right-click menu is supported only on Windows."
+  },
+  {
+   "tr": "Dosya Gezgini sağ tık menüsü eklendi (HKEY_CURRENT_USER).",
+   "en": "File Explorer right-click menu added (HKEY_CURRENT_USER)."
+  },
+  {
+   "tr": "Dosya Gezgini sağ tık menüsü kaldırıldı.",
+   "en": "File Explorer right-click menu removed."
+  },
+  {
+   "tr": "Açık bir Windows Sandbox penceresi bulunamadı.",
+   "en": "No open Windows Sandbox window found."
+  },
+  {
+   "tr": "Sandbox penceresi arka plana alındı (çalışmaya devam ediyor).",
+   "en": "The sandbox window was sent to the background (it keeps running)."
+  },
+  {
+   "tr": "Pencere bulundu ama arka plana alınamadı.",
+   "en": "The window was found but could not be sent to the background."
+  },
+  {
+   "tr": "Sandbox penceresi kapalıydı, yeniden açıldı ve ",
+   "en": "The sandbox window was closed; it was reopened and "
+  },
+  {
+   "tr": "öne getirildi.",
+   "en": "brought to the front."
+  },
+  {
+   "tr": " ve",
+   "en": " and"
+  },
+  {
+   "tr": "; Windows öne almaya izin vermedi, görev çubuğunda yanıp sönüyor olmalı.",
+   "en": "; Windows did not allow bringing it to the front, it should be flashing in the taskbar."
+  },
+  {
+   "tr": "SafeBox yerel sunucusu başlatılamadı.",
+   "en": "The SafeBox local server could not be started."
+  },
+  {
+   "tr": "SafeBox başlatılamadı:\n{0}",
+   "en": "SafeBox could not be started:\n{0}"
+  },
+  {
+   "tr": "Ornek sandbox icine kopyalaniyor",
+   "en": "Copying the sample into the sandbox"
+  },
+  {
+   "tr": "Disk goruntusu sandbox diskine kopyalaniyor",
+   "en": "Copying the disk image to the sandbox disk"
+  },
+  {
+   "tr": "Temiz sistem goruntusu (baseline) aliniyor",
+   "en": "Taking a clean system snapshot (baseline)"
+  },
+  {
+   "tr": "Bellek dokumu aliniyor (ornek islemleri)",
+   "en": "Dumping memory (sample processes)"
+  },
+  {
+   "tr": "Temiz Windows Gezgini bellegi aliniyor (karsilastirma icin)",
+   "en": "Dumping a clean Windows Explorer's memory (for comparison)"
+  },
+  {
+   "tr": "Hash & dijital imza",
+   "en": "Hash & digital signature"
+  },
+  {
+   "tr": "{0} dosyalar: {1}",
+   "en": "{0} files: {1}"
+  },
+  {
+   "tr": "Dosyalar hash'leniyor...",
+   "en": "Hashing the files..."
+  },
+  {
+   "tr": "'{0}' penceresi ({1})",
+   "en": "'{0}' window ({1})"
+  },
+  {
+   "tr": "{0} penceresi",
+   "en": "{0} window"
+  },
+  {
+   "tr": "- **Tarih:** {0}",
+   "en": "- **Date:** {0}"
+  },
+  {
+   "tr": "## Bulgular",
+   "en": "## Findings"
+  },
+  {
+   "tr": "## Envanter",
+   "en": "## Inventory"
+  },
+  {
+   "tr": "{0} dosyalar capa / FLOSS ile inceleniyor ({1})...",
+   "en": "Analyzing {0} files with capa / FLOSS ({1})..."
+  },
+  {
+   "tr": "[orijinal] {0}",
+   "en": "[original] {0}"
+  },
+  {
+   "tr": "Ek istihbarat (MB/HA/CIRCL/TF) sorgusu: {0}",
+   "en": "Extra intel (MB/HA/CIRCL/TF) lookup: {0}"
+  },
+  {
+   "tr": "komut: {0}",
+   "en": "command: {0}"
+  },
+  {
+   "tr": "YARA [{0}]: '{1}' ({2})",
+   "en": "YARA [{0}]: '{1}' ({2})"
+  },
+  {
+   "tr": "- NOT: {0}",
+   "en": "- NOTE: {0}"
+  },
+  {
+   "tr": "## MITRE ATT&CK teknikleri",
+   "en": "## MITRE ATT&CK techniques"
+  },
+  {
+   "tr": "CIRCL Hashlookup: bilinen temiz (NSRL)",
+   "en": "CIRCL Hashlookup: known clean (NSRL)"
+  },
+  {
+   "tr": " (ek istihbarat temiz)",
+   "en": " (extra intel clean)"
+  },
+  {
+   "tr": "Sandbox penceresi: ",
+   "en": "Sandbox window: "
+  },
+  {
+   "tr": "fast-fail kodu {0}",
+   "en": "fast-fail code {0}"
+  },
+  {
+   "tr": "bellekte {0}",
+   "en": "in memory {0}"
+  },
+  {
+   "tr": "metin: {0}",
+   "en": "text: {0}"
+  },
+  {
+   "tr": "gizli metin (FLOSS): {0}",
+   "en": "hidden text (FLOSS): {0}"
+  },
+  {
+   "tr": "{0} yeni servis kuruldu.",
+   "en": "{0} new services installed."
+  },
+  {
+   "tr": "- **Puan:** {0}/10 — {1}",
+   "en": "- **Score:** {0}/10 — {1}"
+  },
+  {
+   "tr": "- **KIRMIZI:** {0}",
+   "en": "- **RED:** {0}"
+  },
+  {
+   "tr": "- {0} ({1} bayt)",
+   "en": "- {0} ({1} bytes)"
+  },
+  {
+   "tr": "### #{0} — pid {1}, {2} karakter",
+   "en": "### #{0} — pid {1}, {2} characters"
+  },
+  {
+   "tr": "CIRCL NSRL (bilinen temiz)",
+   "en": "CIRCL NSRL (known clean)"
+  },
+  {
+   "tr": "- **{0}** — risk {1}/100, imza: {2}; ",
+   "en": "- **{0}** — risk {1}/100, signature: {2}; "
+  },
+  {
+   "tr": "Defender tespitleri",
+   "en": "Defender detections"
+  },
+  {
+   "tr": "Yeni servisler",
+   "en": "New services"
+  },
+  {
+   "tr": "PowerShell profilleri",
+   "en": "PowerShell profiles"
+  },
+  {
+   "tr": "Yeni dinleyici portlar (TCP)",
+   "en": "New listening ports (TCP)"
+  },
+  {
+   "tr": "FakeNet yakalanan istekler",
+   "en": "Requests caught by FakeNet"
+  },
+  {
+   "tr": "SafeBox inceleme: {0}",
+   "en": "SafeBox analysis: {0}"
+  },
+  {
+   "tr": "kontrol edilemedi",
+   "en": "could not be checked"
+  },
+  {
+   "tr": "{0} {1} kez ({2}, 0x{3}",
+   "en": "{0} {1} times ({2}, 0x{3}"
+  },
+  {
+   "tr": "FLOSS: '{0}' bu adresleri gizliyor",
+   "en": "FLOSS: '{0}' hides these addresses"
+  },
+  {
+   "tr": " — ana bilgisayarda kayboldu",
+   "en": " — disappeared on the host"
+  },
+  {
+   "tr": "### UDP hedefleri",
+   "en": "### UDP destinations"
+  },
+  {
+   "tr": "- capa: {0} yetenek",
+   "en": "- capa: {0} capabilities"
+  },
+  {
+   "tr": "{0} dosyalar incelenemedi: {1}",
+   "en": "{0} files could not be analyzed: {1}"
+  },
+  {
+   "tr": "derleme: {0}",
+   "en": "compiled: {0}"
+  },
+  {
+   "tr": "{0} {1} ({2} bayt)",
+   "en": "{0} {1} ({2} bytes)"
+  },
+  {
+   "tr": ". Karara giren gruplar: ",
+   "en": ". Groups that decided the verdict: "
+  },
+  {
+   "tr": "; adresler: {0}",
+   "en": "; addresses: {0}"
+  },
+  {
+   "tr": "Servis Kurma",
+   "en": "Service Installation"
+  },
+  {
+   "tr": ".NET koruyucu / obfuscator izi",
+   "en": ".NET protector / obfuscator trace"
+  },
+  {
+   "tr": "PE anomalisi: {0}",
+   "en": "PE anomaly: {0}"
+  },
+  {
+   "tr": "Eski Office Makro (OLE2/VBA)",
+   "en": "Legacy Office Macro (OLE2/VBA)"
+  },
+  {
+   "tr": "OLE2 Office belgesinde VBA makro izleri: {0}",
+   "en": "VBA macro traces in the OLE2 Office document: {0}"
+  },
+  {
+   "tr": "Office Makro (VBA)",
+   "en": "Office Macro (VBA)"
+  },
+  {
+   "tr": "Office belgesinde makro projesi (vbaProject.bin) bulundu",
+   "en": "A macro project (vbaProject.bin) was found in the Office document"
+  },
+  {
+   "tr": "Durum: {0}",
+   "en": "Status: {0}"
+  },
+  {
+   "tr": "bilinen temiz",
+   "en": "known clean"
+  },
+  {
+   "tr": "{0}: hex joker/atlama/regex dizisi desteklenmiyor",
+   "en": "{0}: hex wildcard/jump/regex strings are not supported"
+  },
+  {
+   "tr": "Sandbox penceresi ",
+   "en": "Sandbox window "
+  },
+  {
+   "tr": "'{0}' izole edildi.",
+   "en": "'{0}' isolated."
+  },
+  {
+   "tr": "Arşiv / Paket",
+   "en": "Archive / Unpack"
+  },
+  {
+   "tr": "Dosya açma",
+   "en": "Extraction"
+  },
+  {
+   "tr": "Envanter & İmza",
+   "en": "Inventory & Signatures"
+  },
+  {
+   "tr": "Envanter",
+   "en": "Inventory"
+  },
+  {
+   "tr": "Statik Analiz",
+   "en": "Static Analysis"
+  },
+  {
+   "tr": "Statik analiz",
+   "en": "Static analysis"
+  },
+  {
+   "tr": "Rapor",
+   "en": "Report"
+  },
+  {
+   "tr": "Büyük olasılıkla zararsız",
+   "en": "Likely benign"
+  },
+  {
+   "tr": "Zararlı davranış yok",
+   "en": "No malicious behavior"
+  },
+  {
+   "tr": "İnceleniyor",
+   "en": "Analyzing"
+  },
+  {
+   "tr": "VT'de yok",
+   "en": "Not on VT"
+  },
+  {
+   "tr": "VT'de kayıtlı (indirilen dosya)",
+   "en": "Known on VT (downloaded)"
+  },
+  {
+   "tr": "VT'de yok (indirilen dosya)",
+   "en": "Not on VT (downloaded)"
+  },
+  {
+   "tr": "Sorgulanmadı",
+   "en": "Not queried"
+  },
+  {
+   "tr": "statik",
+   "en": "static"
+  },
+  {
+   "tr": "bellek",
+   "en": "memory"
+  }
+ ],
+ "internal": [
+  "güvenlik duvarı kuralı|Yerel ağ engeli sandbox içinde kaldırıldı",
+  "Uzantı/Biçim kandırmacası|Sahte üretici",
+  "HashMismatch|imzası bozuk|çalıştırılabilir dosya değiştirildi",
+  "yeni servis|servis ele geçirme|yeni sürücü",
+  "zamanlanmış görev",
+  "otomatik başlatma kaydı|Başlangıç klasörüne",
+  "WMI olay aboneliği|Persistence_WMI",
+  "COM sınıfı",
+  "şüpheli komut satırı|PowerShell_Hidden_Download|Reverse_Shell",
+  "Yem dosya|honeyfile|Credential_Stealer|hassas sistem/kimlik",
+  "sohbet API|Chat_Webhook|kötüye kullanılan servise",
+  "License_Service_Tamper|Lisans Müdahale",
+  "Süreç enjeksiyonu|enjeksiyon deseni",
+  "parola ya da kart verisi|Bilgi çalma zinciri",
+  "Tuş kaydı",
+  "Sanal makine / antivirüs tespiti|sandbox'ı fark",
+  "Kurtarmayı engelleme|Fidye yazılımı deseni",
+  "bıraktığı programı otomatik başlatmaya",
+  "FLOSS:|gizlediği adrese",
+  "^(MalwareBazaar|ThreatFox):|zararlı yazılım ailesi|^CIRCL Hashlookup: .* zararlı|^Bellek dökümünde YARA|^Zararlı ailesi tespit edildi",
+  "^\\W*(finish|bitir|close|kapat|done|exit|çık|restart|reboot|yeniden\\s+başlat)",
+  "^\\W*(next|ileri|install|yükle|kur\\b|i\\s*agree|agree|accept|kabul|devam|continue|browse|gözat|yes|evet|no\\b|hayır|skip|atla|retry|yeniden\\s+dene|customi[sz]e|özelleştir|upgrade|güncelle|repair|onar|ok\\b|tamam)",
+  "<!DOCTYPE html>\n<html lang=\"tr\">\n<head>\n  <meta charset=\"UTF-8\">\n  <title>SafeBox Analiz Raporu - {0}</title>\n  <style>\n    body {{ background: #0b0f19; color: #e2e8f0; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; padding: 2rem; max-width: 1000px; margin: 0 auto; line-height: 1.5; }}\n    h1 {{ color: #38bdf8; border-bottom: 1px solid #1e293b; padding-bottom: 0.5rem; }}\n    h2 {{ color: #94a3b8; margin-top: 1.5rem; border-bottom: 1px solid #1e293b; padding-bottom: 0.3rem; }}\n    h3 {{ color: #cbd5e1; margin-top: 1rem; }}\n    .badge {{ display: inline-block; padding: 0.25rem 0.75rem; border-radius: 9999px; font-weight: bold; background: {1}22; color: {2}; border: 1px solid {3}66; margin-bottom: 1rem; }}\n    .item-red {{ background: rgba(239, 68, 68, 0.15); border: 1px solid rgba(239, 68, 68, 0.4); color: #fca5a5; padding: 0.5rem 0.75rem; border-radius: 8px; margin: 0.3rem 0; font-size: 0.9rem; }}\n    .item-note {{ background: rgba(245, 158, 11, 0.15); border: 1px solid rgba(245, 158, 11, 0.4); color: #fde68a; padding: 0.5rem 0.75rem; border-radius: 8px; margin: 0.3rem 0; font-size: 0.9rem; }}\n    code {{ background: #1e293b; color: #38bdf8; padding: 0.15rem 0.3rem; border-radius: 4px; font-family: Consolas, monospace; font-size: 0.85em; }}\n    ul {{ padding-left: 1.25rem; margin: 0.4rem 0; }}\n    li {{ margin: 0.25rem 0; }}\n    li.d1 {{ margin-left: 1.2rem; }} li.d2 {{ margin-left: 2.4rem; }} li.d3 {{ margin-left: 3.6rem; }} li.d4 {{ margin-left: 4.8rem; }} li.d5, li.d6 {{ margin-left: 6rem; }}\n    .table-wrap {{ overflow-x: auto; margin: 1rem 0; }}\n    table {{ width: 100%; border-collapse: collapse; font-size: 0.85rem; }}\n    th, td {{ padding: 0.5rem; text-align: left; border: 1px solid #1e293b; }}\n    th {{ background: #111827; color: #94a3b8; }}\n    a {{ color: #38bdf8; text-decoration: none; }}\n    a:hover {{ text-decoration: underline; }}\n  </style>\n</head>\n<body>\n  <div class=\"badge\">SONUÇ: {4}</div>\n  {5}\n</body>\n</html>",
+  "Add-Type -AssemblyName System.Windows.Forms; $f = New-Object System.Windows.Forms.FolderBrowserDialog; $f.Description = 'Analiz edilecek klasoru secin'; if ($f.ShowDialog() -eq 'OK') { Write-Output $f.SelectedPath }",
+  "Add-Type -AssemblyName System.Windows.Forms; $f = New-Object System.Windows.Forms.OpenFileDialog; $f.Title = 'Analiz edilecek dosyayi veya arsivi secin'; if ($f.ShowDialog() -eq 'OK') { Write-Output $f.FileName }",
+  "SafeBox analiz oncesi temiz yedek",
+  "SafeBox ile analiz et",
+  "SafeBox Analiz Raporu",
+  "SONUÇ"
+ ]
+}
