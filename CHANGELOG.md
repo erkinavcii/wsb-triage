@@ -1,0 +1,49 @@
+# Changelog
+
+All notable changes to **SafeBox / wsb-triage** are documented in this file.
+
+## [v1.0.0] - 2026-12-13
+
+First full public release of SafeBox (`wsb-triage`), a local, privacy-first Windows Sandbox & VirtualBox malware analysis and triage workbench.
+
+### Highlights
+
+- **Bilingual Web UI (`EN / TR`) & Redesigned Panel**
+  - Full **English / Turkish** UI language switcher (`EN / TR` in the top bar and auth screen, persisted in `localStorage`, defaulting automatically to the browser locale) with strict CSP (`script-src 'self'; style-src 'self'`).
+  - Step-by-step **4-step New Analysis wizard** (Source → Profile → Grouped Settings → Summary & Warnings) with ready-made profiles (`Standard`, `Large installer`, `Suspicious file`, `Offline`, `Static only`).
+  - Tabbed, paginated analysis workspace (**Summary**, **Behavior**, **Network**, **Files**, **Intel**, **Screen**, **Log**) with dark/light theme toggle, live sandbox preview, and front/back window controls.
+
+- **Link (URL) Analysis & Optional Download Execution**
+  - Opens URLs strictly inside Windows Sandbox Edge (never on the host) with internet + HTTPS decryption forced on, recording redirect chains and VirusTotal URL lookups.
+  - Extracts every downloaded file XOR-encoded to the host for static analysis, YARA, and hash intel without executing it.
+  - Optional **"Also run the downloaded file"** toggle detonates the first runnable download inside the sample's process tree with auto-clicking scoped strictly to that binary's windows.
+
+- **Deep Behavioral Analysis, Dropped Files & PowerShell 4104**
+  - Captures unsigned dropped executables/scripts XOR-encoded out of the sandbox and inspects them on the host without execution (flagging host AV deletions as red).
+  - Enables **PowerShell ScriptBlockLogging (Event ID 4104)** before baseline, reassembling multi-part decoded script blocks (`-EncodedCommand` / Base64 layers in cleartext) and feeding them into YARA & deobfuscation.
+  - **Code ↔ Traffic address correlation:** compares URLs/domains/IPs found in static binaries/strings against live sandbox network traffic (`dormant` vs `runtime-only` hosts).
+  - **Installer completion & manual-advance mode:** lets you choose between SafeBox auto-clicking or manual walkthrough (**"I finished the install"** + 2-minute post-install observation) and flags unfinished setups instead of letting stalled installers read as clean.
+  - Invariant-culture matching in `Inside-Sandbox.ps1` (fixes Turkish dotted/dotless `I` matching for installer buttons and paths) and hardened honeyfile read/copy auditing (`SeSecurityPrivilege` + Event 4663).
+
+- **Memory Scanning, Malware Family & C2 Config Extraction (CAPE)**
+  - Early (6 s) and end-of-run private/executable **memory dumps** scanned in RAM with YARA and deleted immediately.
+  - Excludes Windows system DLL code and compares hits against a clean pre-sample **`explorer.exe` baseline dump** so OS/environment strings are demoted from red findings to notes.
+  - Optional **CAPE-parsers** integration (66 malware families) running in an isolated subprocess on high-risk files and carved PE images from memory dumps, elevating extracted C2 addresses into the verdict, report, and IOC exports.
+
+- **Capabilities & Hidden Strings (Mandiant capa / FLOSS)**
+  - Runs standalone SHA-256-pinned **capa** and **FLOSS** binaries in parallel alongside the sandbox (never executing the sample).
+  - Surfaces verdict-relevant capability groups (injection, credential collection, keylogging, VM/AV evasion, persistence, C2) as notes without drowning normal installers, while flagging capa malware-family rules and hidden C2 URLs in FLOSS strings as red.
+
+- **Optional HTTPS Decryption (mitmproxy) & Offline FakeNet**
+  - SHA-256-pinned `mitmproxy` inside the sandbox decrypts outbound HTTPS requests (full URL, method, status, byte counts, first 1 KB preview) and flags exfiltration to abused services (Telegram, Discord webhooks, paste sites).
+  - Offline **FakeNet** DNS/HTTP sinkhole captures every host/URI a sample tries to reach with internet disabled.
+
+- **Verdict Engine: 1–10 Risk Score, 7 Composite Rules, Process Tree & MITRE ATT&CK**
+  - Structured **1–10 risk score** with incomplete-analysis tagging and separate **Crack / license tamper** classification so expected crack scripts do not mask real malware.
+  - **7 multi-evidence composite behavioral rules** (credential access + outbound exfiltration, download + execute unsigned dropped binary, dropped binary added to autostart, bare `.NET` LOLBin making network connections, evasion capability + silent sandbox run, hidden binary address contacted at runtime, honeyfile modification + recovery inhibition).
+  - Interactive parent→child **Process Tree** (handling reused PIDs safely) and **MITRE ATT&CK** technique tags with evidence.
+
+- **Multi-Source Threat Intelligence, Reporting & Diffing**
+  - Parallel **VirusTotal** lookups alongside sandbox execution, plus hash-only fallback & on-demand queries for **MalwareBazaar**, **Hybrid Analysis**, **ThreatFox**, and keyless **CIRCL Hashlookup (NSRL)**.
+  - Standalone HTML, Markdown, JSON reports, **CSV & STIX 2.1 IOC** exports, and side-by-side **Run Comparison** (official vs. suspect build).
+  - Automated test suite with **318 passing tests** covering static analysis, unpacking, YARA, threat intel, quarantine, CSP/token security, i18n parity, and API endpoints.

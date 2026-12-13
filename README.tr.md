@@ -48,7 +48,7 @@
 - **İndirilenler Klasörü İzleyici:** İndirmesi biten yeni dosyaları algılar; otomatik modda VirusTotal'e dosya yüklemez (yalnızca hash sorar) ve örneği çalıştıracağı için Sandbox adımında onayını bekler.
 - **Dosya Gezgini Sağ Tık Menüsü:** Panel üst barından tek tıkla yönetici yetkisi gerekmeden (`HKCU`) dosya ve klasörlere *"SafeBox ile analiz et"* bağlam menüsü eklenip kaldırılabilir (`enqueue.py`).
 - **Windows Masaüstü Bildirimi:** Analiz tamamlandığında veya kırmızı bayrak oluştuğunda isteğe bağlı masaüstü bildirimi gönderir.
-- **Çevrimdışı Yerel Arayüz & Güçlendirilmiş Güvenlik:** Dış CDN bağlantısı içermez (`static\styles.css`), sıkı CSP (`script-src 'self'; style-src 'self'`), CSRF/DNS-rebinding koruması ve rastgele oturum belirteci (`X-SafeBox-Token` + `HttpOnly; SameSite=Strict` çerez) kullanır.
+- **Çevrimdışı İki Dilli Arayüz (`TR / EN`) & Güçlendirilmiş Güvenlik:** Üst çubuktan tek tıkla **Türkçe / İngilizce** dil değişimi (tarayıcı dilini otomatik algılar), dış CDN bağlantısı içermez (`static\styles.css`, `static\i18n.js`), sıkı CSP (`script-src 'self'; style-src 'self'`), CSRF/DNS-rebinding koruması ve rastgele oturum belirteci (`X-SafeBox-Token` + `HttpOnly; SameSite=Strict` çerez) kullanır.
 
 ---
 
@@ -94,7 +94,7 @@ pytest
 | `enqueue.py` | Sağ tık menüsünden hızlı analiz başlatıcı |
 | `rules\safebox_builtin.yar` | Yerleşik YARA tespit kuralları |
 | `sandbox\Inside-Sandbox.ps1` | Sandbox içinde çalışan izleyici (`pktmon`, `Invoke-FakeUser`, `Capture-Screen`, işlem/bağlantı farkı) |
-| `static\` | Çevrimdışı derlenmiş `styles.css`, `app.js`, `auth.js`, `index.html`, `auth.html` |
+| `static\` | Çevrimdışı derlenmiş `styles.css`, `i18n.js`, `app.js`, `auth.js`, `index.html`, `auth.html` |
 | `tests\` | Birim, statik, güvenlik ve API test paketi |
 | `cases\<tarih>_<ad>\` | Her analiz: `input\`, `unpacked\`, `output\` (`capture.pcapng`, `screenshots\`, `behavior.json`, `timeline.log`), `report.md`, `report.html`, `state.json` |
 

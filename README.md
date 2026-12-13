@@ -23,7 +23,7 @@ SafeBox is a lightweight, local web-based triage and malware analysis workbench 
   </tr>
 </table>
 
-A new analysis is a four-step wizard: pick the source (file, folder, archive or link), pick a profile (Standard, Large installer, Suspicious file, Offline, Static only) and who advances the installer, adjust grouped settings if needed, then review and start. Results are split into paginated Summary, Behavior, Network, Files, Intel, Screen and Log tabs. *(The UI is in Turkish.)*
+A new analysis is a four-step wizard: pick the source (file, folder, archive or link), pick a profile (Standard, Large installer, Suspicious file, Offline, Static only) and who advances the installer, adjust grouped settings if needed, then review and start. Results are split into paginated Summary, Behavior, Network, Files, Intel, Screen and Log tabs. The Web UI supports live **English / Turkish (`EN / TR`)** switching from the top bar (defaulting automatically to your browser locale).
 
 ---
 
@@ -151,7 +151,7 @@ A new analysis is a four-step wizard: pick the source (file, folder, archive or 
 
 ## Running Automated Tests
 
-SafeBox includes an automated unit and API test suite covering archive and installer unpacking, YARA scanning, VirusTotal/MalwareBazaar/Hybrid Analysis lookup and throttling, output quarantine & screenshot validation, IOC export (CSV/STIX 2.1), run comparison diffs, sandbox option/context-menu handling, and CSP/token security:
+SafeBox includes an automated unit and API test suite covering archive and installer unpacking, YARA scanning, VirusTotal/MalwareBazaar/Hybrid Analysis lookup and throttling, output quarantine & screenshot validation, IOC export (CSV/STIX 2.1), run comparison diffs, sandbox option/context-menu handling, EN/TR i18n parity, and CSP/token security:
 
 ```cmd
 pip install -r requirements-dev.txt
