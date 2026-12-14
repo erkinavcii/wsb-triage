@@ -2,7 +2,7 @@
 
 All notable changes to **SafeBox / wsb-triage** are documented in this file.
 
-## [Unreleased]
+## [v1.1.0] - 2026-12-14
 
 ### Added
 
