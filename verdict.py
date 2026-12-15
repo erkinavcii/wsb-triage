@@ -358,6 +358,13 @@ _NEVER_USER_READERS = {
     "wmiprvse.exe", "runtimebroker.exe", "sihost.exe", "installutil.exe", "msbuild.exe", "regasm.exe", "regsvcs.exe",
     "forfiles.exe", "pcalua.exe", "hh.exe", "cmstp.exe", "odbcconf.exe", "esentutl.exe", "unknown",
 }
+# Browser switches that hand the browser to another program or hide it. Nobody opens a browser from the desktop with
+# these; malware does (through explorer.exe, so the browser looks user-opened) to read cookies and saved logins.
+# Chromium on Windows accepts "--x", "-x" and "/x". --user-data-dir is left out: Edge's own child processes carry it.
+_AUTOMATED_BROWSER_RX = re.compile(
+    r"(?:^|[\s\"'])(?:--?|/)(?:remote-debugging-(?:port|pipe|address|targets)|remote-allow-origins|load-extension|"
+    r"disable-extensions-except|headless|enable-automation|disable-web-security|ssl-key-log-file|"
+    r"marionette|start-debugger-server)(?![\w-])", re.I)
 # Programs that were already on the sandbox's disk, not files the sample brought or wrote
 _PREINSTALLED_DIR_RX = re.compile(r"^[a-z]:\\(program files( \(x86\))?|windows)\\", re.I)
 
@@ -371,8 +378,9 @@ def _user_opened_honey_reads(b: Optional[Dict[str, Any]]) -> List[str]:
     """Honeyfile alerts whose reader the user opened by hand inside the sandbox, not the sample. All of these must hold:
     the reader's pid matches exactly one process record, of the same name; it is marked as outside the sample's tree;
     its program was already installed (Program Files / Windows) and is not a new or changed executable; it is not a
-    script host or a program starter; and its parents, all outside the tree, lead back to explorer.exe (the desktop,
-    taskbar or Start menu). Anything else stays red."""
+    script host or a program starter; its parents, all outside the tree, lead back to explorer.exe (the desktop,
+    taskbar or Start menu); and every command line on that path is known and has no remote-control or headless browser
+    switch. Anything else stays red."""
     b = b or {}
     alerts = [str(a) for a in b.get("HoneyfileAlerts") or []]
     if not alerts:
@@ -394,6 +402,9 @@ def _user_opened_honey_reads(b: Optional[Dict[str, Any]]) -> List[str]:
         cur = rec
         for _ in range(16):
             if cur.get("InTree") is not False or cur.get("FromDownload") is True:
+                return False
+            cmd = str(cur.get("CommandLine") or "")
+            if not cmd.strip() or _AUTOMATED_BROWSER_RX.search(cmd):
                 return False
             parent_name = str(cur.get("ParentName") or "").lower()
             if parent_name.removesuffix(".exe") == "explorer":

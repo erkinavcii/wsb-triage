@@ -1431,6 +1431,31 @@ def test_decoy_read_stays_red_unless_clearly_a_user_opened_program(tmp_path, cas
     assert not any("elle açılan bir program" in n for n in v["notes"]), case
 
 
+@pytest.mark.parametrize("flags, red", [
+    (" --remote-debugging-port=9222", True), (' "--load-extension=C:\\x"', True), (" --headless=new", True),
+    (" -remote-debugging-pipe", True), (" /headless", True),
+    # what Edge itself adds, and a page whose address only mentions a switch
+    (" --no-startup-window --win-session-start", False), (" --profile-directory=Default --flag-switches-begin", False),
+    (" https://example.com/docs/headless?x=--headless", False),
+])
+def test_decoy_read_by_a_remote_controlled_browser_stays_red(tmp_path, flags, red):
+    """Malware can start the installed browser through explorer.exe, so it looks user-opened, and drive it over the
+    debugging port or an extension to read cookies. Child processes are judged by the browser that started them."""
+    for pid in (700, 710):
+        alert = rf"ACCESSED (infostealer read by msedge.exe pid={pid}): {_DESKTOP}\Desktop\wallet_keys.txt"
+        procs = [_proc(700, 3000, "msedge.exe", _EDGE, "explorer", CommandLine=f'"{_EDGE}"{flags}'),
+                 _proc(710, 700, "msedge.exe", _EDGE, "msedge.exe", CommandLine=f'"{_EDGE}" --type=utility "--user-data-dir=C:\\x"')]
+        v = _honey_job(tmp_path, f"p{pid}", [alert], procs)
+        assert any("Yem dosyalara" in r for r in v["red"]) is red, pid
+        assert any("elle açılan bir program" in n for n in v["notes"]) is (not red), pid
+
+
+def test_decoy_read_stays_red_when_the_command_line_is_unknown(tmp_path):
+    alert = rf"ACCESSED (infostealer read by msedge.exe pid=700): {_DESKTOP}\Desktop\wallet_keys.txt"
+    v = _honey_job(tmp_path, "no_cmd", [alert], [_proc(700, 3000, "msedge.exe", _EDGE, "explorer", CommandLine=None)])
+    assert any("Yem dosyalara" in r for r in v["red"])
+
+
 def test_decoy_changed_by_a_user_opened_program_stays_red(tmp_path):
     alert = rf"MODIFIED (infostealer read by msedge.exe pid=700): {_DESKTOP}\Desktop\wallet_keys.txt"
     v = _honey_job(tmp_path, "modified", [alert], [_proc(700, 3000, "msedge.exe", _EDGE, "explorer")])
