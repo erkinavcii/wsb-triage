@@ -2,6 +2,25 @@
 
 All notable changes to **SafeBox / wsb-triage** are documented in this file.
 
+## [Unreleased]
+
+### Added
+
+- **Delete the extracted disc image afterwards:** a folder holding only an `.iso` / `.img` is extracted on the host
+  for the sandbox (`image_root`, about 5.7 GB for a Photoshop installer). The new switch (wizard and re-run dialog,
+  option `delete_image_root`, off by default) deletes it once the sandbox or VM is closed. The list of runnable files
+  inside stays in the analysis record so the re-run picker still shows it; a re-run extracts the image again. Nothing
+  is deleted while the sandbox is kept open or could not be closed, and only the analysis's own `image_root/<name>`
+  folder is removed.
+
+### Fixed
+
+- **False alarm in file analysis:** a decoy file read by a program the user opened by hand inside the sandbox (for
+  example Edge reading Chrome's `Local State`) is now a note instead of a red finding, as link analysis already did
+  for Edge. The reader must be outside the sample's process tree, started from the desktop (explorer.exe), installed
+  under Program Files or Windows, not a new or changed executable and not a script host. Changes to a decoy and any
+  other reader stay red.
+
 ## [v1.1.0] - 2026-12-14
 
 ### Added
