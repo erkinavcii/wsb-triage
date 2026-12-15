@@ -22,6 +22,13 @@ All notable changes to **SafeBox / wsb-triage** are documented in this file.
 
 ### Fixed
 
+- **Interrupted sandbox runs keep their data:** when the sandbox window is closed, the monitor stops or the time runs
+  out before the final report is written, the processes, connections and persistence changes recorded until then now
+  count in the verdict and the report. The result is marked incomplete, and checks that could not run are not listed
+  as clean.
+- **A sandbox that opens but never starts the monitor** is reported after 5 minutes with what to do next, instead of
+  waiting for the whole run time plus 15 minutes without an explanation.
+- A re-run that ends early no longer shows the previous run's behavior and network results as its own.
 - English reports and the English panel no longer leave these in Turkish: the sample tag (`[sample]`), the origin tags
   in front of file names (`[dropped]`, `[downloaded]`, `[PowerShell script]`), the signature field and file sizes.
 - **False alarm in file analysis:** a decoy file read by a program the user opened by hand inside the sandbox (for
@@ -29,6 +36,8 @@ All notable changes to **SafeBox / wsb-triage** are documented in this file.
   for Edge. The reader must be outside the sample's process tree, started from the desktop (explorer.exe), installed
   under Program Files or Windows, not a new or changed executable, not a script host, and not a browser started with
   remote-control or headless switches (`--remote-debugging-port`, `--load-extension`, `--headless` and similar).
+  Browser child processes, which are recorded without a path or command line, are judged by the browser that started
+  them.
   Changes to a decoy and any other reader stay red.
 
 ## [v1.1.0] - 2026-12-14

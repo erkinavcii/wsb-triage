@@ -32,7 +32,8 @@ Kod ve testler var, ama gerçek koşulda denenmedi:
 2. **Birleşik kurallar gerçek bir zararlıda hiç tetiklenmedi.** Yedi kural (bilgi çalma zinciri, indirip çalıştırma, bıraktığını otomatik başlatma, .NET aracına enjeksiyon, sandbox'ı fark etme, gizli adrese bağlanma, fidye deseni) yalnızca testteki örnek verilerle doğrulandı. Yanlış alarm denemesi tek bir gerçek analizle (Photoshop.2026) yapıldı; hiçbiri tetiklenmedi. Aşağıdaki "Kıyaslama yöntemi" bunun için.
 3. **CAPE ayar çıkarma gerçek zararlıda denenmedi.** Sentetik bir dosyada ve meşru programlarda (eşleşme yok) denendi.
 4. **FLOSS'un gizli metinden C2 bulması** yalnızca testlerle doğrulandı; gerçek bir dosyada FLOSS yalnızca notepad'in tek yığın metnini buldu.
-5. **İzleyicideki PID düzeltmesi canlı sandbox'ta denenmedi** (PowerShell sözdizimi / ASCII testleri geçiyor). Bir sonraki demo çalıştırmasında süreç ağacında `cmd.exe` altında `PING.EXE` görünmeli.
+
+15 Aralık'ta canlı doğrulananlar: izleyicideki PID düzeltmesi (demo çalıştırmasında `cmd.exe` altında `PING.EXE` görünüyor), disk görüntüsünün sandbox kapanınca silinmesi ve masaüstünden açılan Edge'in yem dosya okumasının not olması.
 
 ## Triage (tria.ge) ile karşılaştırmadan kalanlar
 
