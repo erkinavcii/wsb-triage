@@ -530,6 +530,10 @@
    "en": "Looking up the hashes of {0} new executable files dropped inside the sandbox..."
   },
   {
+   "tr": "[indirilen] {0}",
+   "en": "[downloaded] {0}"
+  },
+  {
    "tr": "[bırakılan] {0}",
    "en": "[dropped] {0}"
   },
@@ -1568,6 +1572,10 @@
   {
    "tr": "- **VirusTotal:** daha önce taranmamış",
    "en": "- **VirusTotal:** not scanned before"
+  },
+  {
+   "tr": "- **İndirilen:** {0} ({1} bayt) sha256 {2}",
+   "en": "- **Downloaded:** {0} ({1} bytes) sha256 {2}"
   },
   {
    "tr": "- **İndirilen:** {0} ({1} bayt)",
@@ -2824,6 +2832,14 @@
   {
    "tr": "CIRCL NSRL (bilinen temiz)",
    "en": "CIRCL NSRL (known clean)"
+  },
+  {
+   "tr": "/100, imza: {0};",
+   "en": "/100, signature: {0};"
+  },
+  {
+   "tr": " ({0} bayt) sha256 ",
+   "en": " ({0} bytes) sha256 "
   },
   {
    "tr": "- **{0}** — risk {1}/100, imza: {2}; ",

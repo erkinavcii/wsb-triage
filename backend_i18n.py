@@ -153,9 +153,23 @@ def translate_deep(obj: Any, lang: Optional[str] = "en", skip_keys: frozenset = 
 _MD_PREFIX = re.compile(r"^(\s*(?:[-*]|#{1,6}|\d+\.)\s+)(.*)$", re.S)
 
 
+# The report's "[örnek]" tag (reporting.py) sits inside lines that are otherwise names, paths and addresses, so it is
+# matched by position: outside a code span, followed by ":", ")" or the end of the line.
+_SAMPLE_TAG = re.compile(r" \[örnek\](?=[:)]|\s*$)")
+
+
+def _translate_sample_tag(line: str) -> str:
+    parts = line.split("`")
+    for i in range(0, len(parts), 2):
+        last = i == len(parts) - 1
+        parts[i] = _SAMPLE_TAG.sub(lambda m, p=parts[i], last=last: " [sample]" if last or m.end() < len(p) else m.group(0), parts[i])
+    return "`".join(parts)
+
+
 def translate_markdown_line(line: str, lang: Optional[str] = "en") -> str:
     if normalize_lang(lang) != "en" or not line.strip():
         return line
+    line = _translate_sample_tag(line)
     out = catalog().translate(line, whole_only=True)
     if out != line:
         return out

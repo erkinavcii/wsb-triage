@@ -133,6 +133,19 @@ def _samples():
 
 
 @pytest.mark.skipif(not shutil.which("node"), reason="needs Node")
+def test_sample_tag_is_translated_only_where_the_report_writes_it():
+    tr = bi.translate_markdown
+    assert tr("- evil.example ×2 (`a.exe, b.exe` [örnek])") == "- evil.example ×2 (`a.exe, b.exe` [sample])"
+    assert tr("- 10:00 a.exe → 1.2.3.4:443 [örnek]").endswith(":443 [sample]")
+    assert tr("- 10:00:00 a.exe (12) **ŞÜPHELİ** [örnek]: `a.exe`").endswith("[sample]: `a.exe`")
+    assert tr("- **[indirilen] a.exe** — risk 45/100, imza: NotSigned; x") == "- **[downloaded] a.exe** — risk 45/100, signature: NotSigned; x"
+    assert tr("- a.exe (12 bayt) sha256 ab") == "- a.exe (12 bytes) sha256 ab"
+    # text that belongs to the sample stays as it is
+    assert tr("- 10:00:00 a.exe (12) [örnek]: `cmd /c x [örnek]`") == "- 10:00:00 a.exe (12) [sample]: `cmd /c x [örnek]`"
+    assert tr("- `C:\\x [örnek]`") == "- `C:\\x [örnek]`"
+    assert tr("- 10:00 a.exe [örnek]", "tr").endswith("[örnek]")
+
+
 def test_panel_javascript_translates_like_python(tmp_path):
     samples = _samples()
     (tmp_path / "in.json").write_text(json.dumps(samples, ensure_ascii=False), encoding="utf-8")

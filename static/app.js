@@ -13,6 +13,9 @@ const baseName = p => String(p || '').split(/[\\/]/).filter(Boolean).pop() || St
 const I18N = window.SafeBoxI18n;
 const T = (k, v) => (I18N ? I18N.t(k, v) : k);
 const TB = s => (I18N ? I18N.trBackend(s) : String(s ?? ''));
+// File names are shown as they are; only the origin tag the backend puts in front of them is translated.
+const REL_TAGS = { '[bırakılan]': 'files.tag_dropped', '[indirilen]': 'files.tag_downloaded', '[PowerShell betiği]': 'files.tag_script' };
+const REL = s => String(s ?? '').replace(/^\[(?:bırakılan|indirilen|PowerShell betiği)\](?= )/, t => `[${T(REL_TAGS[t])}]`);
 
 let caps = {}, vtModalOpen = false, recentJobs = [], lastWatch = null;
 let activeJobId = null, activeJob = null, pollTimer = null;
@@ -1227,7 +1230,7 @@ function fileCard(f, idx, vt, fl) {
   const risk = asNum(f.risk_score);
   return `<details class="fcard">
     <summary>${ic('right', 'chev')}<span class="risk ${riskTone(risk)}" title="${esc(T('files.risk_title'))}">${risk}</span>
-      <span class="grow"><span class="strong mono break">${esc(f.rel)}</span><span class="row row-wrap">${sigChip(f.signature)}${vt ? vtCell(vt.result, vt.intel) : ''}${capaChip(fl)}<span class="tiny faint">${esc(f.file_size_mb)} MB · ${esc(T('files.pe_entropy'))} ${esc(f.entropy)}/8</span></span></span></summary>
+      <span class="grow"><span class="strong mono break">${esc(REL(f.rel))}</span><span class="row row-wrap">${sigChip(f.signature)}${vt ? vtCell(vt.result, vt.intel) : ''}${capaChip(fl)}<span class="tiny faint">${esc(f.file_size_mb)} MB · ${esc(T('files.pe_entropy'))} ${esc(f.entropy)}/8</span></span></span></summary>
     <div class="fbody">
       <div class="kv"><span>SHA-256: <b class="mono">${esc(sha)}</b></span></div>
       ${peMeta}
@@ -1341,7 +1344,7 @@ function renderIntelTab(st) {
     <div class="table-wrap"><table class="tbl"><tr><th>${esc(T('intel.col_file'))}</th><th>${esc(T('intel.col_status'))}</th><th>${esc(T('intel.col_result'))}</th><th>${esc(T('intel.col_label'))}</th><th></th></tr>${pg.items.map(e => {
       const r = e.result, intel = e.intel, m = r && r.stats ? asNum(r.stats.malicious) : 0;
       const engines = r ? asObjs(r.flagged_engines).slice(0, 4).map(x => `${esc(x.engine)}: ${esc(x.result)}`).join(' · ') : '';
-      return `<tr class="${m >= 3 || (intel && intel.malicious) ? 'hl tone-crit' : ''}"><td class="mono break">${esc(e.rel)}</td><td class="muted">${esc(TB(e.status))}</td><td class="nowrap">${vtCell(r, intel) || '<span class="faint">—</span>'}</td>
+      return `<tr class="${m >= 3 || (intel && intel.malicious) ? 'hl tone-crit' : ''}"><td class="mono break">${esc(REL(e.rel))}</td><td class="muted">${esc(TB(e.status))}</td><td class="nowrap">${vtCell(r, intel) || '<span class="faint">—</span>'}</td>
         <td>${r && r.has_dangerous_malware_family ? `<span class="chip tone-crit">${esc(T('files.malware_family'))}</span> ` : ''}${r ? esc(r.suggested_threat_label) : ''}${intel && intel.summary ? `<div class="small strong">${esc(intel.summary)}</div>` : ''}<div class="tiny faint">${engines}</div></td>
         <td><a class="btn btn-sm btn-ghost" target="_blank" rel="noopener" href="${esc(e.gui_url)}">VT ${ic('external')}</a></td></tr>`;
     }).join('')}</table></div>${pg.ctrl}</div></div>`);
@@ -1461,7 +1464,7 @@ function openPreviewModal(idx) {
   if (!activeJob || !activeJob.static || !activeJob.static[idx]) return;
   const f = activeJob.static[idx];
   previewCtx = { jobId: activeJob.id, filePath: f.file_path, mode: 'text' };
-  $('previewTitle').textContent = f.rel || f.file_name;
+  $('previewTitle').textContent = REL(f.rel || f.file_name);
   showModal('previewModal');
   loadPreviewContent('text');
 }
@@ -1541,9 +1544,9 @@ $('btnRunCompare').onclick = async () => {
     const d = await api(`/api/compare?base=${encodeURIComponent(baseId)}&target=${encodeURIComponent(targetId)}`);
     const hi = asArr(d.highlights).length ? `<div class="findings">${findingRows(asArr(d.highlights), 'tone-med', T('cmp.tag'))}</div>` : `<div class="empty">${esc(T('cmp.no_diff'))}</div>`;
     const files = d.files || {};
-    const fileRows = asObjs(files.modified).map(m => `${m.sig_broken ? T('cmp.sig_broken') + ' ' : T('cmp.modified') + ' '}${m.rel} (${m.base_sig} → ${m.target_sig})`)
-      .concat(asObjs(files.added).map(a => `${T('cmp.added')} ${a.rel} (${a.sig})`));
-    const stRows = asObjs(d.static_deltas).map(s => `${s.rel}: ${T('cmp.score')} ${s.base_score ?? T('cmp.none')} → ${s.target_score}${asArr(s.new_yara).length ? ` · ${T('cmp.new_yara')}: ${asArr(s.new_yara).join(', ')}` : ''}`);
+    const fileRows = asObjs(files.modified).map(m => `${m.sig_broken ? T('cmp.sig_broken') + ' ' : T('cmp.modified') + ' '}${REL(m.rel)} (${m.base_sig} → ${m.target_sig})`)
+      .concat(asObjs(files.added).map(a => `${T('cmp.added')} ${REL(a.rel)} (${a.sig})`));
+    const stRows = asObjs(d.static_deltas).map(s => `${REL(s.rel)}: ${T('cmp.score')} ${s.base_score ?? T('cmp.none')} → ${s.target_score}${asArr(s.new_yara).length ? ` · ${T('cmp.new_yara')}: ${asArr(s.new_yara).join(', ')}` : ''}`);
     const bd = d.behavior_diff || {}, nd = d.network_diff || {};
     const persAll = asArr(bd.services).concat(asArr(bd.tasks), asArr(bd.runkeys), asArr(bd.wmi_subscriptions), asArr(bd.com_hijacks), asArr(bd.appinit_dlls), asArr(bd.bits_jobs), asArr(bd.ps_profiles));
     const boxes = [
