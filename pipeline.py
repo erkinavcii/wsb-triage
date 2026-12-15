@@ -126,6 +126,7 @@ MAX_UNPACK_RATIO = 1000            # unpacked/packed above this (and > 1 GB) = z
 DISK_RESERVE_BYTES = 2 * 1024 ** 3  # keep this much free when extracting
 TSHARK_TIMEOUT_SEC = 300          # per tshark query; a timeout gives a partial network summary, not a failed analysis
 SIGCHECK_BATCH = 500              # files per Authenticode check run
+MONITOR_START_SEC = 300           # no sign of the monitor this long after launch -> the sandbox opened but never ran it
 MONITOR_DEAD_SEC = 180            # no live.json update for this long while observing -> monitor considered killed
 AV_SETTLE_SEC = 3                 # pause before hashing so real-time antivirus can quarantine files first
 
@@ -2392,9 +2393,17 @@ def _observe_sandbox_loop(job: Job, out: Path, duration: int, check_alive_fn) ->
     last_beat, last_beat_t, sample_started_t, max_gap = None, None, None, 0.0
     job.state["sandbox"].pop("monitor_lost", None)
     job.state["sandbox"].pop("monitor_max_gap", None)
+    job.state["sandbox"].pop("early_end", None)
+    monitor_seen = False
     while not done_flag.exists():
         time.sleep(4)
         now = time.time()
+        monitor_seen = monitor_seen or any((out / n).exists() for n in ("status.txt", "timeline.log", "live.json"))
+        if not monitor_seen and now - started > MONITOR_START_SEC:
+            # Seen live: the sandbox window opened but its logon command never ran. Nothing will come any more.
+            job.state["sandbox"]["early_end"] = "no_monitor"
+            job.log(f"Sandbox açıldı ama içindeki izleyici {MONITOR_START_SEC // 60} dakika içinde başlamadı; beklenmiyor.")
+            break
         live = sanitize_sandbox_json(_read_json(out / "live.json"))
         if live:
             job.state["sandbox"]["live"] = live
@@ -2421,12 +2430,14 @@ def _observe_sandbox_loop(job: Job, out: Path, duration: int, check_alive_fn) ->
             break
         job.save()
         if now > deadline:
+            job.state["sandbox"]["early_end"] = "timeout"
             job.log("Sandbox zaman aşımına uğradı.")
             break
         if time.time() - started > 90:
             state = check_alive_fn()          # None = check failed (busy system): not evidence of closing
             misses = misses + 1 if state is False else 0
             if misses >= 3:
+                job.state["sandbox"]["early_end"] = "closed"
                 job.log("Sandbox penceresi izleme bitmeden kapatıldı.")
                 break
     live = sanitize_sandbox_json(_read_json(out / "live.json"))
@@ -2434,6 +2445,57 @@ def _observe_sandbox_loop(job: Job, out: Path, duration: int, check_alive_fn) ->
         job.state["sandbox"]["live"] = live
     if max_gap > 60:
         job.state["sandbox"]["monitor_max_gap"] = int(max_gap)
+
+
+def _parents_first(procs: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
+    """live.json lists the newest first; the process tree needs oldest first, and a parent before a child that started
+    in the same second."""
+    rest = sorted(procs, key=lambda p: str(p.get("FirstSeen") or ""))
+    out: List[Dict[str, Any]] = []
+    while rest:
+        same = [p for p in rest if p.get("FirstSeen") == rest[0].get("FirstSeen")]
+        pids = {str(p.get("Pid")) for p in same}
+        i = next((n for n, p in enumerate(same) if str(p.get("Ppid")) not in pids or p.get("Ppid") == p.get("Pid")), 0)
+        out.append(same[i])
+        rest = [p for p in rest if p is not same[i]]
+    return out
+
+
+def partial_behavior(job: Job, live: Any) -> Optional[Dict[str, Any]]:
+    """behavior.json is written only at the very end. When a run stops before that (window closed, monitor stopped, time
+    out), the last live.json still holds the processes, connections and quick persistence check: this puts them in the
+    same shape, marked "Partial", so they count in the verdict and the report. What only the final pass looks at
+    (decoys, new files, drivers, listening ports...) is absent, not "clean"."""
+    if not isinstance(live, dict) or not (live.get("Processes") or live.get("Connections") or live.get("Quick")):
+        return None
+    q = live.get("Quick") if isinstance(live.get("Quick"), dict) else {}
+    return {
+        "Partial": True,
+        "Target": live.get("Target") or "", "TargetNote": live.get("TargetNote") or "",
+        "Started": job.state["stages"]["sandbox"].get("started") or "", "Ended": live.get("Updated") or "",
+        "CaptureStatus": "yok (izleme yarıda kaldı)", "RunMode": live.get("RunMode") or "",
+        "LanBlock": live.get("LanBlock") if isinstance(live.get("LanBlock"), dict) else {},
+        "Processes": _parents_first(live.get("Processes") or []),
+        "Network": {"Connections": live.get("Connections") or []},
+        "Persistence": {k: q.get(k) or [] for k in ("Services", "Tasks", "RunKeys", "Startup")},
+        "Defender": {"Added": q.get("Defender") or []}, "Hosts": {"Added": q.get("Hosts") or []}, "Files": {},
+    }
+
+
+def _early_end_text(job: Job, partial: bool) -> str:
+    """Stage message of a run that left no behavior.json."""
+    sbx = job.state["sandbox"]
+    if sbx.get("monitor_lost"):
+        return "İzleyici yanıt vermeyi bıraktı (örnek tarafından durdurulmuş olabilir). Son canlı veriler aşağıda."
+    end = sbx.get("early_end")
+    if end == "no_monitor":
+        return (f"Sandbox açıldı ama içindeki izleyici {MONITOR_START_SEC // 60} dakika içinde başlamadı; örnek çalıştırılmadı. "
+                "Tekrar çalıştırın; yine olursa bilgisayarı yeniden başlatın.")
+    if not partial:
+        return "Sandbox davranış raporu (behavior.json) oluşmadı."
+    if end == "closed":
+        return "Sandbox izleme bitmeden kapandı. O ana kadar toplanan veriler sonuca eklendi."
+    return "Sandbox izlemesi tamamlanmadı. O ana kadar toplanan veriler sonuca eklendi."
 
 
 SANDBOX_RUNNABLE_EXT = {".exe", ".msi", ".bat", ".cmd", ".ps1", ".vbs", ".vbe", ".js", ".jse", ".wsf", ".hta",
@@ -2611,6 +2673,9 @@ def stage_sandbox(job: Job) -> None:
             out.mkdir()
         tools = job.tools_dir
         (tools / "stop.flag").unlink(missing_ok=True)
+        # a re-run that ends early must not show the previous run's results as its own (they stay in output_prev_*)
+        job.state["behavior"] = job.state["network"] = None
+        job.state.setdefault("sandbox", {})["live"] = None
         job.state.setdefault("sandbox", {}).pop("finish_at", None)      # "I finished the install" of an earlier run
         shutil.copy2(MONITOR_SCRIPT, tools / "Inside-Sandbox.ps1")
         want_https = bool(job.opt("decrypt_https")) and bool(job.opt("network")) and backend == "wsb"
@@ -2718,6 +2783,10 @@ def stage_sandbox(job: Job) -> None:
         if quarantined:
             job.log(f"output klasöründe beklenmeyen {len(quarantined)} dosya karantinaya alındı (.quarantine): {', '.join(quarantined[:10])}")
         beh = sanitize_sandbox_json(_read_json(out / "behavior.json"))
+        partial = False
+        if not beh:
+            beh = partial_behavior(job, job.state["sandbox"].get("live"))
+            partial = beh is not None
         if beh:
             beh.get("Files", {}).pop("NewFilesSample", None)
             beh["MemoryYara"] = mem_yara
@@ -2737,11 +2806,10 @@ def stage_sandbox(job: Job) -> None:
                     fn()
                 except Exception as e:  # noqa: BLE001 - never lose the sandbox results over these extras
                     job.log(f"{label} dosyalar incelenemedi: {e}")
+        if beh and not partial:
             job.stage("sandbox", "done", f"Tamamlandı. Ağ kaydı: {beh.get('CaptureStatus')}")
-        elif job.state["sandbox"].get("monitor_lost"):
-            job.stage("sandbox", "error", "İzleyici yanıt vermeyi bıraktı (örnek tarafından durdurulmuş olabilir). Son canlı veriler aşağıda.")
         else:
-            job.stage("sandbox", "error", "Sandbox davranış raporu (behavior.json) oluşmadı.")
+            job.stage("sandbox", "error", _early_end_text(job, partial))
     finally:
         # An error (or cancel) after launch must not leave the sandbox running: the next analysis would be refused
         # ("a sandbox is already open") and the sample would keep running unobserved.

@@ -346,3 +346,114 @@ def test_memory_dump_code_and_key_match_the_host():
     assert "public static long DumpProcess(" in ps and "function Dump-ProcessMemory" in ps
     assert "$MemDumpKey = [Text.Encoding]::ASCII.GetBytes('" + pipeline.MEMDUMP_KEY.decode() + "')" in ps
     assert "MemoryDumps     = @($memDumps)" in ps
+
+
+# ---------------------------------------------------------------- runs that end early
+class _Clock:
+    """Stands in for the time module: sleep() moves the clock, and an optional hook acts like the sandbox."""
+    def __init__(self, hook=None):
+        self.now, self.hook = 1000.0, hook
+
+    def time(self):
+        return self.now
+
+    def sleep(self, s):
+        self.now += s
+        if self.hook:
+            self.hook(self.now - 1000.0)
+
+
+def _live(**extra):
+    return {"Updated": "10:05:00", "Phase": "observing", "SecondsLeft": 10, "Target": "setup.exe", "RunMode": "copied",
+            "LanBlock": {"Requested": True, "Applied": True},
+            "Processes": [{"FirstSeen": "10:00:01", "Pid": 5, "Ppid": 1, "ParentName": "powershell", "Name": "setup.exe",
+                           "Path": "C:\\x\\setup.exe", "CommandLine": "setup.exe", "InTree": True, "Suspicious": False}],
+            "Connections": [{"FirstSeen": "10:00:02", "Process": "setup.exe", "Pid": 5, "Remote": "203.0.113.5", "Port": 443, "FromSample": True}],
+            "Quick": {"Services": ["EvilSvc | Auto | C:\\x\\evil.exe"], "Tasks": [], "RunKeys": [], "Startup": [], "Defender": [], "Hosts": []},
+            **extra}
+
+
+def test_monitor_that_never_starts_is_noticed_early(tmp_path, monkeypatch):
+    """Seen live: the sandbox window opened, its logon command never ran, and SafeBox waited 20 minutes in silence."""
+    import pipeline
+    from conftest import bare_job
+    job = bare_job(tmp_path)
+    clock = _Clock()
+    monkeypatch.setattr(pipeline, "time", clock)
+    pipeline._observe_sandbox_loop(job, job.output_dir, 600, lambda: True)
+    assert job.state["sandbox"]["early_end"] == "no_monitor"
+    assert clock.now - 1000 <= pipeline.MONITOR_START_SEC + 10
+    assert "başlamadı" in pipeline._early_end_text(job, False)
+
+
+def test_slow_monitor_start_is_waited_for(tmp_path, monkeypatch):
+    import pipeline
+    from conftest import bare_job
+    job = bare_job(tmp_path)
+    out = job.output_dir
+
+    def sandbox(t):
+        if t > pipeline.MONITOR_START_SEC - 20:
+            (out / "timeline.log").write_text("[10:00:00] Monitor started.", encoding="utf-8")
+        if t > pipeline.MONITOR_START_SEC + 300:
+            (out / "done.flag").write_text("x", encoding="utf-8")
+    monkeypatch.setattr(pipeline, "time", _Clock(sandbox))
+    pipeline._observe_sandbox_loop(job, out, 600, lambda: True)
+    assert "early_end" not in job.state["sandbox"]
+
+
+def _run_stage(tmp_path, monkeypatch, observe, **behavior_before):
+    import pipeline
+    import sandbox_manager as sbm
+    from conftest import bare_job
+    job = bare_job(tmp_path)
+    (job.case_dir / "input" / "setup.exe").write_bytes(b"MZ")
+    job.state.update(behavior_before)
+    monkeypatch.setattr(sbm, "windows_sandbox_available", lambda: True)
+    monkeypatch.setattr(sbm, "sandbox_state", lambda: False)
+    monkeypatch.setattr(sbm, "launch_sandbox", lambda wsb: "sid")
+    monkeypatch.setattr(sbm, "stop_sandbox", lambda sid=None: None)
+    monkeypatch.setattr(pipeline, "_arrange_sandbox_window_when_ready", lambda job, front: None)
+    monkeypatch.setattr(pipeline, "_observe_sandbox_loop", observe)
+    pipeline.stage_sandbox(job)
+    job.state["status"] = "done"
+    pipeline.compute_verdict(job)
+    return job
+
+
+def test_closed_window_keeps_what_was_recorded(tmp_path, monkeypatch):
+    import pipeline
+    import reporting
+
+    def closed(job, out, duration, alive):
+        job.state["sandbox"]["live"] = pipeline.sanitize_sandbox_json(_live())
+        job.state["sandbox"]["early_end"] = "closed"
+    job = _run_stage(tmp_path, monkeypatch, closed)
+    b, v = job.state["behavior"], job.state["verdict"]
+    assert b["Partial"] is True and b["Processes"][0]["Name"] == "setup.exe"
+    assert b["Network"]["Connections"][0]["Remote"] == "203.0.113.5"
+    assert job.state["stages"]["sandbox"]["status"] == "error"          # never counted as a finished run
+    assert "Sandbox" in v["not_run"] and v["incomplete"]
+    assert any("yeni servis" in r for r in v["red"])                    # what was recorded counts
+    assert any("yarıda kaldı" in n for n in v["notes"]) and not any("adımı çalışmadı" in n for n in v["notes"])
+    reporting.write_report(job)
+    rep = (job.case_dir / "report.md").read_text(encoding="utf-8")
+    assert "Eksik izleme" in rep and "EvilSvc" in rep and "Yeni sürücüler" not in rep
+
+
+def test_live_process_list_is_put_parents_first():
+    import pipeline
+    p = lambda t, pid, ppid: {"FirstSeen": t, "Pid": pid, "Ppid": ppid}  # noqa: E731
+    live = [p("10:00:09", 9, 3), p("10:00:05", 3, 2), p("10:00:05", 4, 3), p("10:00:05", 2, 1), p("10:00:01", 7, 7)]
+    assert [x["Pid"] for x in pipeline._parents_first(live)] == [7, 2, 3, 4, 9]
+    assert pipeline._parents_first([p("10:00:05", 2, 3), p("10:00:05", 3, 2)])     # a loop must not hang
+
+
+def test_failed_rerun_does_not_show_the_previous_run(tmp_path, monkeypatch):
+    def nothing(job, out, duration, alive):
+        job.state["sandbox"]["early_end"] = "no_monitor"
+    job = _run_stage(tmp_path, monkeypatch, nothing, behavior={"Target": "old.exe", "Persistence": {"Services": ["Old | x"]}},
+                     network={"dns": []})
+    assert job.state["behavior"] is None and job.state["network"] is None
+    assert any("izleyici başlamadı" in n for n in job.state["verdict"]["notes"])
+    assert not job.state["verdict"]["red"]

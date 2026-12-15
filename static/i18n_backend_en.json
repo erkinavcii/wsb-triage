@@ -770,6 +770,38 @@
    "en": "Finished. Network capture: {0}"
   },
   {
+   "tr": "Sandbox açıldı ama içindeki izleyici {0} dakika içinde başlamadı; beklenmiyor.",
+   "en": "The sandbox opened but the monitor inside it did not start within {0} minutes; not waiting any longer."
+  },
+  {
+   "tr": "yok (izleme yarıda kaldı)",
+   "en": "none (monitoring was interrupted)"
+  },
+  {
+   "tr": "Sandbox açıldı ama içindeki izleyici {0} dakika içinde başlamadı; örnek çalıştırılmadı. Tekrar çalıştırın; yine olursa bilgisayarı yeniden başlatın.",
+   "en": "The sandbox opened but the monitor inside it did not start within {0} minutes; the sample was not run. Run it again; if it happens again, restart the computer."
+  },
+  {
+   "tr": "Sandbox izleme bitmeden kapandı. O ana kadar toplanan veriler sonuca eklendi.",
+   "en": "The sandbox was closed before monitoring finished. The data collected until then is included in the result."
+  },
+  {
+   "tr": "Sandbox izlemesi tamamlanmadı. O ana kadar toplanan veriler sonuca eklendi.",
+   "en": "Sandbox monitoring did not finish. The data collected until then is included in the result."
+  },
+  {
+   "tr": "Sandbox izlemesi yarıda kaldı: o ana kadar kaydedilen işlemler, bağlantılar ve kalıcılık değişiklikleri sonuca eklendi; son kontroller (yem dosyalar, yeni dosyalar, sürücüler, ağ kaydı) yapılamadı. Kesin sonuç için sandbox'ta tekrar çalıştırın.",
+   "en": "Sandbox monitoring was interrupted: the processes, connections and persistence changes recorded until then are included; the final checks (decoy files, new files, drivers, network capture) could not be done. Run it in the sandbox again for a complete result."
+  },
+  {
+   "tr": "Sandbox açıldı ama içindeki izleyici başlamadı: örnek çalıştırılmadı, davranışı incelenmedi; bu sonuç sadece statik kontrollere dayanıyor. Sandbox'ta tekrar çalıştırın.",
+   "en": "The sandbox opened but the monitor inside it did not start: the sample was not run and its behavior was not analyzed; this result relies only on static checks. Run it in the sandbox again."
+  },
+  {
+   "tr": "- **Eksik izleme:** sandbox izlemesi yarıda kaldı; aşağıda yalnızca o ana kadar kaydedilenler var, son kontroller yapılamadı.",
+   "en": "- **Incomplete monitoring:** the sandbox run was interrupted; only what was recorded until then is listed below, the final checks could not be done."
+  },
+  {
    "tr": "İzleyici yanıt vermeyi bıraktı (örnek tarafından durdurulmuş olabilir). Son canlı veriler aşağıda.",
    "en": "The monitor stopped responding (the sample may have stopped it). The last live data is below."
   },

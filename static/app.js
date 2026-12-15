@@ -850,7 +850,10 @@ function renderBanner(st) {
     if (st.status === 'done' || st.status === 'waiting_sandbox') { html = callout('tone-ok', 'check', esc(T('ban.done', { dur })), lines); tab = T('ban.done_tab'); }
     else if (st.status === 'cancelled') { html = callout('tone-info', 'stop', esc(T('ban.cancelled', { dur })), lines); tab = T('ban.cancelled_tab'); }
     else { html = callout('tone-crit', 'alert', esc(T('ban.error', { dur })), lines); tab = T('ban.error_tab'); }
-    if (sb.status === 'done' && !target) {
+    if (sb.status === 'error') {
+      html += callout('tone-med', 'alert', esc(T('ban.sb_incomplete_title')), [esc(TB(sb.msg)),
+        `<button class="btn btn-sm mt-sm" data-act="sandbox">${ic('play')} ${esc(T('job.act_rerun_sb'))}</button>`]);
+    } else if (sb.status === 'done' && !target) {
       html += callout('tone-crit', 'alert', esc(T('ban.nothing_ran_title')),
         [esc(T('ban.nothing_ran_body'))]);
     } else if (sb.status === 'done' && (st.verdict || {}).install_not_started) {
@@ -879,10 +882,11 @@ function renderBanner(st) {
 
 // ---------------------------------------------------------------- derived data shared by the tabs
 function jobContext(st) {
-  const b = st.behavior && typeof st.behavior === 'object' ? st.behavior : null;
+  // An interrupted run has only the live data (behavior.Partial): shown as such, so unchecked items never read as clean
+  const b = st.behavior && typeof st.behavior === 'object' && st.behavior.Partial !== true ? st.behavior : null;
   const live = ((st.sandbox || {}).live) || null;
   const sbStage = (st.stages || {}).sandbox || {};
-  const procs = asObjs(b ? b.Processes : (live || {}).Processes);
+  const procs = asObjs((st.behavior || live || {}).Processes);
   const conns = asObjs(b ? (b.Network || {}).Connections : (live || {}).Connections);
   const files = asObjs(st.static);
   const vt = asObjs(st.vt);

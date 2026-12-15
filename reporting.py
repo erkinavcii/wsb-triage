@@ -198,8 +198,12 @@ def write_report(job: Job) -> None:
                                                             for w in b.get("PendingWindows") or [] if isinstance(w, dict)]),
                     ("Yeni çalıştırılabilir dosyalar", (b.get("Files") or {}).get("NewExecutables")),
                     ("Değiştirilen çalıştırılabilir dosyalar", (b.get("Files") or {}).get("ModifiedExecutables"))]
+        if b.get("Partial"):
+            L += ["- **Eksik izleme:** sandbox izlemesi yarıda kaldı; aşağıda yalnızca o ana kadar kaydedilenler var, son kontroller yapılamadı.", ""]
         for title, items in sections:
             items = items or []
+            if b.get("Partial") and not items:
+                continue                     # not checked: an empty list would read as "nothing found"
             L.append(f"### {title} ({len(items)})")
             L += [f"- `{x}`" for x in items[:60]] + [""]
         tree_lines = _proc_tree_lines([p for p in b.get("Processes") or [] if isinstance(p, dict) and p.get("InTree") is True])

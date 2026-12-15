@@ -1344,8 +1344,16 @@ def _compute_verdict(job: Job) -> None:
             notes.append(f"VirusTotal kontrolü yapılmadı ({stg['vt'].get('msg') or stg['vt']['status']}).")
         if stg["sandbox"]["status"] != "done":
             missing.append("Sandbox")
-            notes.append("Sandbox adımı çalışmadı: dosyanın davranışı (işlemler, ağ, kalıcılık) incelenmedi; "
-                         "bu sonuç sadece statik kontrollere dayanıyor.")
+            if b and b.get("Partial"):
+                notes.append("Sandbox izlemesi yarıda kaldı: o ana kadar kaydedilen işlemler, bağlantılar ve kalıcılık değişiklikleri "
+                             "sonuca eklendi; son kontroller (yem dosyalar, yeni dosyalar, sürücüler, ağ kaydı) yapılamadı. "
+                             "Kesin sonuç için sandbox'ta tekrar çalıştırın.")
+            elif sbx.get("early_end") == "no_monitor":
+                notes.append("Sandbox açıldı ama içindeki izleyici başlamadı: örnek çalıştırılmadı, davranışı incelenmedi; "
+                             "bu sonuç sadece statik kontrollere dayanıyor. Sandbox'ta tekrar çalıştırın.")
+            else:
+                notes.append("Sandbox adımı çalışmadı: dosyanın davranışı (işlemler, ağ, kalıcılık) incelenmedi; "
+                             "bu sonuç sadece statik kontrollere dayanıyor.")
         elif b is not None and not str(b.get("Target") or "").strip() and not url_mode:
             # the sandbox ran, but there was nothing to execute (e.g. only checksum files, or an image that could not be mounted)
             missing.append("Sandbox")
