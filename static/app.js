@@ -225,9 +225,9 @@ async function hardenVm() {
 }
 
 // ---------------------------------------------------------------- new analysis wizard
-const OPT_IDS = ['optNetwork', 'optHttps', 'optFakeNet', 'optShowWindow', 'optKeepOpen', 'optVgpu', 'optSimUser', 'optStdUser', 'optHoneyfiles', 'optUpload', 'optSandbox', 'optNotify', 'optManual'];
+const OPT_IDS = ['optNetwork', 'optHttps', 'optFakeNet', 'optShowWindow', 'optKeepOpen', 'optDeleteImage', 'optVgpu', 'optSimUser', 'optStdUser', 'optHoneyfiles', 'optUpload', 'optSandbox', 'optNotify', 'optManual'];
 const DEFAULTS = {
-  optNetwork: true, optHttps: false, optFakeNet: false, optShowWindow: false, optKeepOpen: false, optVgpu: false,
+  optNetwork: true, optHttps: false, optFakeNet: false, optShowWindow: false, optKeepOpen: false, optDeleteImage: false, optVgpu: false,
   optSimUser: true, optStdUser: false, optHoneyfiles: true, optUpload: true, optSandbox: true, optNotify: true, optManual: false,
   durationInput: '10', memoryInput: '4096',
 };
@@ -242,7 +242,7 @@ const presetTitle = p => T(`preset.${p.id}.title`);
 const presetDesc = p => T(`preset.${p.id}.desc`);
 const presetTags = p => T(`preset.${p.id}.tags`).split('|').filter(Boolean);
 const GROUP_OPTS = {
-  run: [], env: ['optShowWindow', 'optKeepOpen', 'optVgpu'], net: ['optNetwork', 'optHttps', 'optFakeNet'],
+  run: [], env: ['optShowWindow', 'optKeepOpen', 'optDeleteImage', 'optVgpu'], net: ['optNetwork', 'optHttps', 'optFakeNet'],
   user: ['optSimUser', 'optStdUser', 'optHoneyfiles'], intel: ['optUpload', 'optSandbox', 'optNotify'],
 };
 const optShort = id => T('opt.' + id);
@@ -432,6 +432,7 @@ function options() {
     vt_upload: $('optUpload').checked,
     run_sandbox: $('optSandbox').checked,
     keep_sandbox_open: $('optKeepOpen').checked,
+    delete_image_root: $('optDeleteImage').checked,
     show_sandbox_window: $('optShowWindow').checked,
     enable_vgpu: $('optVgpu').checked,
     decrypt_https: $('optHttps').checked,
@@ -1389,6 +1390,7 @@ function openSandboxModal(st, preset = {}) {
   $('sbModalBackend').value = o.sandbox_backend === 'vbox' ? 'vbox' : 'wsb';
   $('sbModalNet').checked = o.network !== false;
   $('sbModalKeepOpen').checked = !!o.keep_sandbox_open;
+  $('sbModalDeleteImage').checked = !!o.delete_image_root;
   $('sbModalShowWindow').checked = !!o.show_sandbox_window;
   $('sbModalVgpu').checked = !!o.enable_vgpu;
   $('sbModalHttps').checked = !!o.decrypt_https;
@@ -1430,6 +1432,7 @@ $('btnSbModalStart').onclick = async () => {
     memory_mb: parseInt($('sbModalMemory').value, 10) || 4096,
     network: $('sbModalNet').checked,
     keep_sandbox_open: $('sbModalKeepOpen').checked,
+    delete_image_root: $('sbModalDeleteImage').checked,
     show_sandbox_window: $('sbModalShowWindow').checked,
     enable_vgpu: $('sbModalVgpu').checked,
     decrypt_https: $('sbModalHttps').checked,

@@ -6,7 +6,7 @@
   <title>SafeBox</title>
   <meta name="safebox-token" content="" />
   <link rel="icon" href="data:," />
-  <link rel="stylesheet" href="/static/styles.css?v=12" />
+  <link rel="stylesheet" href="/static/styles.css?v=13" />
 </head>
 <body>
 
@@ -209,6 +209,7 @@
                     <div class="opt-list">
                       <label class="opt"><input type="checkbox" class="switch" id="optShowWindow" /><span class="opt-text"><span class="opt-title" data-i18n="set.show_win_title">Sandbox penceresini ekranda göster</span><span class="opt-desc" data-i18n="set.show_win_desc">Açıkken pencere öne gelir ve kurulumu kendiniz ilerletebilirsiniz. Kapalıyken arka planda çalışır; paneldeki canlı ekrandan izlersiniz.</span></span></label>
                       <label class="opt"><input type="checkbox" class="switch" id="optKeepOpen" /><span class="opt-text"><span class="opt-title" data-i18n="set.keep_open_title">Süre bitince sandbox'ı kapatma</span><span class="opt-desc" data-i18n="set.keep_open_desc">Kayıt alındıktan sonra sandbox açık kalır, içinde elle inceleme yapabilirsiniz.</span></span></label>
+                      <label class="opt"><input type="checkbox" class="switch" id="optDeleteImage" /><span class="opt-text"><span class="opt-title" data-i18n="set.del_image_title">Açılan disk görüntüsünü sonra sil</span><span class="opt-desc" data-i18n="set.del_image_desc">Klasörde yalnızca .iso / .img varsa görüntü ana bilgisayarda açılır ve birkaç GB tutabilir. Sandbox kapanınca silinir; tekrar çalıştırırsanız yeniden açılır. Sandbox açık bırakılıyorsa silinmez.</span></span></label>
                       <label class="opt"><input type="checkbox" class="switch" id="optVgpu" /><span class="opt-text"><span class="opt-title"><span data-i18n="set.vgpu_title">Ekran kartı ver (GPU)</span> <span class="chip tone-high" data-i18n="set.vgpu_chip">Yalıtımı zayıflatır</span></span><span class="opt-desc" data-i18n="set.vgpu_desc">Photoshop gibi ekran kartı isteyen programlar için. Ana bilgisayarın ekran kartı sürücüsü sandbox'a açılır; tanımadığınız dosyalarda kapalı tutun.</span></span></label>
                     </div>
                   </div>
@@ -419,6 +420,7 @@
         <div class="opt-list">
           <label class="opt"><input type="checkbox" class="switch" id="sbModalShowWindow" /><span class="opt-text"><span class="opt-title" data-i18n="sbm.show_title">Pencereyi ekranda göster</span><span class="opt-desc" data-i18n="sbm.show_desc">Kapalıyken arkada çalışır, panelden izlenir.</span></span></label>
           <label class="opt"><input type="checkbox" class="switch" id="sbModalKeepOpen" /><span class="opt-text"><span class="opt-title" data-i18n="sbm.keep_title">Süre bitince açık bırak</span><span class="opt-desc" data-i18n="sbm.keep_desc">Elle inceleme için.</span></span></label>
+          <label class="opt"><input type="checkbox" class="switch" id="sbModalDeleteImage" /><span class="opt-text"><span class="opt-title" data-i18n="sbm.del_image_title">Açılan disk görüntüsünü sonra sil</span><span class="opt-desc" data-i18n="sbm.del_image_desc">Yalnızca .iso / .img olan klasörlerde. Açık bırakılırsa silinmez.</span></span></label>
           <label class="opt"><input type="checkbox" class="switch" id="sbModalVgpu" /><span class="opt-text"><span class="opt-title"><span data-i18n="set.vgpu_title">Ekran kartı ver (GPU)</span> <span class="chip tone-high" data-i18n="set.vgpu_chip">Yalıtımı zayıflatır</span></span><span class="opt-desc" data-i18n="sbm.vgpu_desc">Yalnızca ekran kartı isteyen güvendiğiniz programlar için.</span></span></label>
           <label class="opt"><input type="checkbox" class="switch" id="sbModalSimUser" checked /><span class="opt-text"><span class="opt-title" data-i18n="set.sim_user_title">Sahte kullanıcı hareketi</span><span class="opt-desc" data-i18n="sbm.sim_desc">Kurulum düğmelerine otomatik tıklar.</span></span></label>
           <label class="opt"><input type="checkbox" class="switch" id="sbModalStdUser" /><span class="opt-text"><span class="opt-title" data-i18n="sbm.std_title">Standart kullanıcı yetkisi</span><span class="opt-desc" data-i18n="sbm.std_desc">Yönetici yerine standart kullanıcı.</span></span></label>
@@ -467,7 +469,7 @@
     </div>
   </div>
 
-  <script src="/static/i18n.js?v=12" defer></script>
-  <script src="/static/app.js?v=12" defer></script>
+  <script src="/static/i18n.js?v=13" defer></script>
+  <script src="/static/app.js?v=13" defer></script>
 </body>
 </html>
