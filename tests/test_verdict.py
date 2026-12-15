@@ -1450,6 +1450,21 @@ def test_decoy_read_by_a_remote_controlled_browser_stays_red(tmp_path, flags, re
         assert any("elle açılan bir program" in n for n in v["notes"]) is (not red), pid
 
 
+def test_decoy_read_by_a_browser_child_recorded_without_path_and_command_line(tmp_path):
+    """Live run: the monitor records Edge's child processes with an empty path and command line. They follow the browser that
+    started them: a note under a normal Edge, red under one with a debugging port."""
+    alert = rf"ACCESSED (infostealer read by msedge.exe pid=710): {_DESKTOP}\Desktop\wallet_keys.txt"
+    for name, flags, red in (("plain", "", False), ("debug", " --remote-debugging-port=9222", True)):
+        v = _honey_job(tmp_path, name, [alert], [
+            _proc(700, 3000, "msedge.exe", _EDGE, "explorer.exe", CommandLine=f'"{_EDGE}"{flags}'),
+            _proc(710, 700, "msedge.exe", "", "msedge.exe")])
+        assert any("Yem dosyalara" in r for r in v["red"]) is red, name
+    # a pathless process under a different program is not taken for that program
+    v = _honey_job(tmp_path, "other_parent", [alert.replace("msedge.exe", "stealer.exe")], [
+        _proc(700, 3000, "msedge.exe", _EDGE, "explorer.exe"), _proc(710, 700, "stealer.exe", "", "msedge.exe")])
+    assert any("Yem dosyalara" in r for r in v["red"])
+
+
 def test_decoy_read_stays_red_when_the_command_line_is_unknown(tmp_path):
     alert = rf"ACCESSED (infostealer read by msedge.exe pid=700): {_DESKTOP}\Desktop\wallet_keys.txt"
     v = _honey_job(tmp_path, "no_cmd", [alert], [_proc(700, 3000, "msedge.exe", _EDGE, "explorer", CommandLine=None)])

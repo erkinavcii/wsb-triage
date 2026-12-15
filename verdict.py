@@ -379,8 +379,8 @@ def _user_opened_honey_reads(b: Optional[Dict[str, Any]]) -> List[str]:
     the reader's pid matches exactly one process record, of the same name; it is marked as outside the sample's tree;
     its program was already installed (Program Files / Windows) and is not a new or changed executable; it is not a
     script host or a program starter; its parents, all outside the tree, lead back to explorer.exe (the desktop,
-    taskbar or Start menu); and every command line on that path is known and has no remote-control or headless browser
-    switch. Anything else stays red."""
+    taskbar or Start menu); no command line on that path has a remote-control or headless browser switch, and the one
+    explorer.exe started is known. Anything else stays red."""
     b = b or {}
     alerts = [str(a) for a in b.get("HoneyfileAlerts") or []]
     if not alerts:
@@ -398,17 +398,31 @@ def _user_opened_honey_reads(b: Optional[Dict[str, Any]]) -> List[str]:
         name = str(p.get("Name") or "") or str(p.get("Path") or "").replace("/", "\\").rsplit("\\", 1)[-1]
         return name.lower()
 
+    def program_record(rec: Dict[str, Any]) -> Dict[str, Any]:
+        """Edge's child processes are recorded without a path or command line (seen live): the copy of the same program
+        that started them has both."""
+        cur = rec
+        for _ in range(16):
+            if cur.get("Path") or cur.get("CommandLine"):
+                break
+            ppid = cur.get("Ppid")
+            parents = by_pid.get(ppid) if isinstance(ppid, int) and not isinstance(ppid, bool) else None
+            if not parents or len(parents) != 1 or leaf(parents[0]) != leaf(cur):
+                break
+            cur = parents[0]
+        return cur
+
     def started_from_desktop(rec: Dict[str, Any]) -> bool:
         cur = rec
         for _ in range(16):
             if cur.get("InTree") is not False or cur.get("FromDownload") is True:
                 return False
-            cmd = str(cur.get("CommandLine") or "")
-            if not cmd.strip() or _AUTOMATED_BROWSER_RX.search(cmd):
+            cmd = str(cur.get("CommandLine") or "").strip()
+            if _AUTOMATED_BROWSER_RX.search(cmd):
                 return False
             parent_name = str(cur.get("ParentName") or "").lower()
             if parent_name.removesuffix(".exe") == "explorer":
-                return True
+                return bool(cmd)             # only child processes may lack one (see program_record)
             ppid = cur.get("Ppid")
             parents = by_pid.get(ppid) if isinstance(ppid, int) and not isinstance(ppid, bool) else None
             if not parents or len(parents) != 1:
@@ -426,7 +440,7 @@ def _user_opened_honey_reads(b: Optional[Dict[str, Any]]) -> List[str]:
         if len(recs) != 1:
             continue                         # unknown process, or the pid was reused: cannot tell who read it
         rec = recs[0]
-        path = str(rec.get("Path") or "")
+        path = str(program_record(rec).get("Path") or "")
         if leaf(rec) != name or name in _NEVER_USER_READERS:
             continue
         if not _PREINSTALLED_DIR_RX.match(path) or path.lower() in changed_exec:
