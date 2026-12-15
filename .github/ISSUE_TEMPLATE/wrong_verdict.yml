@@ -1,0 +1,47 @@
+name: Wrong verdict
+description: A harmless file was flagged (false positive), or a malicious one was not (false negative)
+body:
+  - type: markdown
+    attributes:
+      value: |
+        **Never attach the sample or post a download link to it.** The SHA-256 is enough.
+  - type: dropdown
+    id: kind
+    attributes:
+      label: Which way was it wrong?
+      options:
+        - Harmless file flagged (false positive)
+        - Malicious file not flagged (false negative)
+    validations:
+      required: true
+  - type: input
+    id: sha256
+    attributes:
+      label: SHA-256 of the file
+      description: For a private file, write "private" and describe it instead.
+    validations:
+      required: true
+  - type: input
+    id: what
+    attributes:
+      label: What is the file?
+      placeholder: Program name and version, or malware family if known
+    validations:
+      required: true
+  - type: textarea
+    id: findings
+    attributes:
+      label: Verdict and the findings you think are wrong
+      description: Copy the score and the red or yellow lines from the Summary tab. Remove anything private first.
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: SafeBox version or commit
+    validations:
+      required: true
+  - type: textarea
+    id: settings
+    attributes:
+      label: Profile and changed settings
