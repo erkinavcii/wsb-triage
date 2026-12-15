@@ -12,14 +12,24 @@ All notable changes to **SafeBox / wsb-triage** are documented in this file.
   inside stays in the analysis record so the re-run picker still shows it; a re-run extracts the image again. Nothing
   is deleted while the sandbox is kept open or could not be closed, and only the analysis's own `image_root/<name>`
   folder is removed.
+- GitHub issue forms for bugs and wrong verdicts.
+
+### Changed
+
+- **Uploading to VirusTotal is now off by default** (panel and API option `vt_upload`). With an API key only hashes
+  are looked up; unknown programs are uploaded only when you turn the switch on for that analysis or press upload on
+  a single file. Scripts that relied on the old default must send `"vt_upload": true`.
 
 ### Fixed
 
+- English reports and the English panel no longer leave these in Turkish: the sample tag (`[sample]`), the origin tags
+  in front of file names (`[dropped]`, `[downloaded]`, `[PowerShell script]`), the signature field and file sizes.
 - **False alarm in file analysis:** a decoy file read by a program the user opened by hand inside the sandbox (for
   example Edge reading Chrome's `Local State`) is now a note instead of a red finding, as link analysis already did
   for Edge. The reader must be outside the sample's process tree, started from the desktop (explorer.exe), installed
-  under Program Files or Windows, not a new or changed executable and not a script host. Changes to a decoy and any
-  other reader stay red.
+  under Program Files or Windows, not a new or changed executable, not a script host, and not a browser started with
+  remote-control or headless switches (`--remote-debugging-port`, `--load-extension`, `--headless` and similar).
+  Changes to a decoy and any other reader stay red.
 
 ## [v1.1.0] - 2026-12-14
 
