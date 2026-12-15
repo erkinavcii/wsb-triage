@@ -1351,3 +1351,87 @@ def test_script_engine_memory_hit_of_a_crack_rule_is_not_crack(tmp_path):
                                             "severity": "medium", "description": "patch"}]
     pipeline.compute_verdict(job)
     assert not job.state["verdict"]["crack"] and any("betik motorunun" in n for n in job.state["verdict"]["notes"])
+
+
+# ---------------------------------------------------------------- decoy read by a program the user opened by hand
+_DESKTOP = r"C:\Users\WDAGUtilityAccount"
+_EDGE = r"C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe"
+
+
+def _honey_job(tmp_path, name, alerts, procs, files=None, network=None):
+    j = bare_job(tmp_path / name)
+    j.state["status"] = "done"
+    for st in ("vt", "sandbox"):
+        j.state["stages"][st]["status"] = "done"
+    if network:
+        j.state["network"] = network
+    j.state["behavior"] = pipeline.sanitize_sandbox_json({
+        "Target": "Set-up.exe", "HoneyfileAlerts": alerts, "Processes": procs, "Files": files or {}})
+    pipeline.compute_verdict(j)
+    return j.state["verdict"]
+
+
+def _proc(pid, ppid, name, path, parent, in_tree=False, **extra):
+    return {"FirstSeen": "10:00:00", "Pid": pid, "Ppid": ppid, "ParentName": parent, "Name": name, "Path": path,
+            "CommandLine": path, "InTree": in_tree, "Suspicious": False, "FromDownload": False, **extra}
+
+
+def test_decoy_read_by_a_program_the_user_opened_is_a_note_not_red(tmp_path):
+    """Photoshop analysis: the user opened Edge from the sandbox desktop and Edge read Chrome's Local State and the
+    wallet_keys.txt decoy. Edge (and its child process) is outside the installer's tree and started by explorer."""
+    alerts = [rf"ACCESSED (infostealer read by msedge.exe pid=700): {_DESKTOP}\AppData\Local\Google\Chrome\User Data\Local State",
+              rf"ACCESSED (infostealer read by msedge.exe pid=710): {_DESKTOP}\Desktop\wallet_keys.txt"]
+    procs = [_proc(500, 400, "Set-up.exe", r"C:\Users\WDAGUtilityAccount\Desktop\input\Set-up.exe", "powershell", True),
+             _proc(700, 3000, "msedge.exe", _EDGE, "explorer"),
+             _proc(710, 700, "msedge.exe", _EDGE, "msedge.exe")]
+    # the installer also talked to an unknown address: with a decoy read by the sample that is a theft chain
+    net = {"dns": [{"name": "unknown-host.example", "class": pipeline.CLASS_UNKNOWN, "from_sample": True}]}
+    v = _honey_job(tmp_path, "user_edge", alerts, procs, network=net)
+    assert not any("Yem dosyalara" in r for r in v["red"])
+    note = next(n for n in v["notes"] if "elle açılan bir program yem dosya okudu" in n)
+    assert "wallet_keys.txt" in note and "Local State" in note
+    assert not any(c.get("id") == "credential_theft" for c in v.get("composite") or [])
+    # control: the same decoy read by the installer itself does make the chain
+    sample_alert = [rf"ACCESSED (infostealer read by Set-up.exe pid=500): {_DESKTOP}\Desktop\wallet_keys.txt"]
+    v2 = _honey_job(tmp_path, "sample_reads", sample_alert, procs, network=net)
+    assert any(c.get("id") == "credential_theft" for c in v2.get("composite") or [])
+
+
+@pytest.mark.parametrize("case, alert_reader, procs, files", [
+    # the sample's own process
+    ("in_tree", "Set-up.exe pid=500",
+     [_proc(500, 400, "Set-up.exe", r"C:\Program Files\Adobe\Set-up.exe", "explorer", True)], None),
+    # a program the sample started (its parent is in the tree), even an installed browser
+    ("child_of_sample", "msedge.exe pid=700",
+     [_proc(500, 400, "Set-up.exe", r"C:\x\Set-up.exe", "explorer", True), _proc(700, 500, "msedge.exe", _EDGE, "Set-up.exe", True)], None),
+    # a script host started from the desktop
+    ("script_host", "powershell.exe pid=700",
+     [_proc(700, 3000, "powershell.exe", r"C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe", "explorer")], None),
+    # outside the tree but not started from the desktop (e.g. through WMI or a scheduled task)
+    ("not_from_desktop", "msedge.exe pid=700",
+     [_proc(700, 900, "msedge.exe", _EDGE, "WmiPrvSE")], None),
+    # a program the sample wrote to disk
+    ("new_executable", "stealer.exe pid=700",
+     [_proc(700, 3000, "stealer.exe", r"C:\Program Files\Stealer\stealer.exe", "explorer")],
+     {"NewExecutables": [r"C:\Program Files\Stealer\stealer.exe"]}),
+    # a program outside Program Files / Windows
+    ("user_folder", "stealer.exe pid=700",
+     [_proc(700, 3000, "stealer.exe", rf"{_DESKTOP}\AppData\Local\Temp\stealer.exe", "explorer")], None),
+    # no process record for the pid, or the record has another name (pid reused)
+    ("unknown_pid", "msedge.exe pid=700", [], None),
+    ("other_name", "stealer.exe pid=700", [_proc(700, 3000, "msedge.exe", _EDGE, "explorer")], None),
+    # two records with the same pid: cannot tell which one read it
+    ("pid_reused", "msedge.exe pid=700",
+     [_proc(700, 3000, "msedge.exe", _EDGE, "explorer"), _proc(700, 500, "msedge.exe", _EDGE, "Set-up.exe", True)], None),
+])
+def test_decoy_read_stays_red_unless_clearly_a_user_opened_program(tmp_path, case, alert_reader, procs, files):
+    alert = rf"ACCESSED (infostealer read by {alert_reader}): {_DESKTOP}\Desktop\wallet_keys.txt"
+    v = _honey_job(tmp_path, case, [alert], procs, files)
+    assert any("Yem dosyalara" in r and "wallet_keys.txt" in r for r in v["red"]), case
+    assert not any("elle açılan bir program" in n for n in v["notes"]), case
+
+
+def test_decoy_changed_by_a_user_opened_program_stays_red(tmp_path):
+    alert = rf"MODIFIED (infostealer read by msedge.exe pid=700): {_DESKTOP}\Desktop\wallet_keys.txt"
+    v = _honey_job(tmp_path, "modified", [alert], [_proc(700, 3000, "msedge.exe", _EDGE, "explorer")])
+    assert any("Yem dosyalara" in r for r in v["red"])

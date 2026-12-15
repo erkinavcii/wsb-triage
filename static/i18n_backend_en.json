@@ -3036,6 +3036,10 @@
   {
    "tr": "Açılan disk görüntüsü silinemedi: {0}",
    "en": "The extracted disc image could not be deleted: {0}"
+  },
+  {
+   "tr": "Sandbox içinde elle açılan bir program yem dosya okudu (örnek dosyanın başlattığı işlemlerden değil, masaüstünden açılmış): {0}",
+   "en": "A program opened by hand inside the sandbox read a decoy file (started from the desktop, not by the sample's processes): {0}"
   }
  ],
  "internal": [

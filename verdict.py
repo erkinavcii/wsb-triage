@@ -345,6 +345,86 @@ _ATTACK_MAP: List[Tuple[str, str, str, str]] = [
 ]
 
 
+# Honeyfile reads by a program the user opened by hand inside the sandbox (seen live while analysing a Photoshop
+# installer: the user opened Edge from the desktop, and Edge read Chrome's "Local State" decoy). The monitor tags each
+# read with the reader's pid; such a reader is outside the sample's process tree and was started from the desktop.
+_HONEY_READER_RX = re.compile(r"\bread by ([^\s()]+) pid=(\d+)\)", re.I)
+# Programs that run scripts or start other programs: a read by one of these always stays red, wherever it came from
+# (a sample can start them outside its own tree, through WMI, a scheduled task or the shell).
+_NEVER_USER_READERS = {
+    "powershell.exe", "pwsh.exe", "cmd.exe", "wscript.exe", "cscript.exe", "mshta.exe", "rundll32.exe", "regsvr32.exe",
+    "msiexec.exe", "wmic.exe", "certutil.exe", "bitsadmin.exe", "schtasks.exe", "python.exe", "pythonw.exe", "node.exe",
+    "java.exe", "javaw.exe", "explorer.exe", "dllhost.exe", "svchost.exe", "conhost.exe", "taskhostw.exe",
+    "wmiprvse.exe", "runtimebroker.exe", "sihost.exe", "installutil.exe", "msbuild.exe", "regasm.exe", "regsvcs.exe",
+    "forfiles.exe", "pcalua.exe", "hh.exe", "cmstp.exe", "odbcconf.exe", "esentutl.exe", "unknown",
+}
+# Programs that were already on the sandbox's disk, not files the sample brought or wrote
+_PREINSTALLED_DIR_RX = re.compile(r"^[a-z]:\\(program files( \(x86\))?|windows)\\", re.I)
+
+
+def _proc_pid(p: Dict[str, Any]) -> Optional[int]:
+    v = p.get("Pid")
+    return v if isinstance(v, int) and not isinstance(v, bool) and v > 0 else None
+
+
+def _user_opened_honey_reads(b: Optional[Dict[str, Any]]) -> List[str]:
+    """Honeyfile alerts whose reader the user opened by hand inside the sandbox, not the sample. All of these must hold:
+    the reader's pid matches exactly one process record, of the same name; it is marked as outside the sample's tree;
+    its program was already installed (Program Files / Windows) and is not a new or changed executable; it is not a
+    script host or a program starter; and its parents, all outside the tree, lead back to explorer.exe (the desktop,
+    taskbar or Start menu). Anything else stays red."""
+    b = b or {}
+    alerts = [str(a) for a in b.get("HoneyfileAlerts") or []]
+    if not alerts:
+        return []
+    procs = [p for p in b.get("Processes") or [] if isinstance(p, dict)]
+    by_pid: Dict[int, List[Dict[str, Any]]] = {}
+    for p in procs:
+        pid = _proc_pid(p)
+        if pid is not None:
+            by_pid.setdefault(pid, []).append(p)
+    fb = b.get("Files") or {}
+    changed_exec = {str(x).lower() for x in (fb.get("NewExecutables") or []) + (fb.get("ModifiedExecutables") or [])}
+
+    def leaf(p: Dict[str, Any]) -> str:
+        name = str(p.get("Name") or "") or str(p.get("Path") or "").replace("/", "\\").rsplit("\\", 1)[-1]
+        return name.lower()
+
+    def started_from_desktop(rec: Dict[str, Any]) -> bool:
+        cur = rec
+        for _ in range(16):
+            if cur.get("InTree") is not False or cur.get("FromDownload") is True:
+                return False
+            parent_name = str(cur.get("ParentName") or "").lower()
+            if parent_name.removesuffix(".exe") == "explorer":
+                return True
+            ppid = cur.get("Ppid")
+            parents = by_pid.get(ppid) if isinstance(ppid, int) and not isinstance(ppid, bool) else None
+            if not parents or len(parents) != 1:
+                return False
+            cur = parents[0]
+        return False
+
+    out: List[str] = []
+    for a in alerts:
+        m = _HONEY_READER_RX.search(a)
+        if not m or "DELETED" in a or "MODIFIED" in a or "(Modified)" in a:
+            continue
+        name, pid = m.group(1).lower(), int(m.group(2))
+        recs = by_pid.get(pid) or []
+        if len(recs) != 1:
+            continue                         # unknown process, or the pid was reused: cannot tell who read it
+        rec = recs[0]
+        path = str(rec.get("Path") or "")
+        if leaf(rec) != name or name in _NEVER_USER_READERS:
+            continue
+        if not _PREINSTALLED_DIR_RX.match(path) or path.lower() in changed_exec:
+            continue
+        if started_from_desktop(rec):
+            out.append(a)
+    return out
+
+
 _KNOWN_BAD_RX = re.compile(r"^(MalwareBazaar|ThreatFox):|zararlı yazılım ailesi|^CIRCL Hashlookup: .* zararlı|"
                            r"^Bellek dökümünde YARA|^Zararlı ailesi tespit edildi")
 
@@ -623,8 +703,10 @@ def _composite_rules(s: Dict[str, Any], b: Optional[Dict[str, Any]], url_mode: b
     names = [d for d in (net.get("dns") or []) + (net.get("sni") or []) if isinstance(d, dict)]
     names += [{"name": h.get("host"), "class": h.get("class")} for h in net.get("http") or [] if isinstance(h, dict)]
     fakenet_domains, _ = _extract_fakenet_targets(b.get("FakeNetRequests") or []) if b.get("FakeNetRequests") else ([], [])
+    by_user_honey = set(_user_opened_honey_reads(b))
     honey = [str(a) for a in b.get("HoneyfileAlerts") or []
-             if not (url_mode and re.search(r" by (msedge|msedgewebview2)\.exe\b", str(a), re.I))]
+             if not (url_mode and re.search(r" by (msedge|msedgewebview2)\.exe\b", str(a), re.I))
+             and str(a) not in by_user_honey]
 
     # 1. credential theft: access to credentials + data going out
     cred_beh: List[str] = []
@@ -1009,6 +1091,14 @@ def _compute_verdict(job: Job) -> None:
                     notes.append(f"Tarayıcının kendisi yem dosya okudu (Edge diğer tarayıcıları tanımak için okur; web sayfaları "
                                  f"diske erişemez): {'; '.join(by_browser[:3])}")
                 confirmed_honey = [a for a in confirmed_honey if a not in by_browser]
+            # A program the user opened by hand (outside the sample's process tree, started from the desktop) read a
+            # decoy: a note, not red. The rules for who counts as such a program are in _user_opened_honey_reads.
+            user_reads = set(_user_opened_honey_reads(b))
+            by_user = [a for a in confirmed_honey if a in user_reads]
+            if by_user:
+                notes.append("Sandbox içinde elle açılan bir program yem dosya okudu (örnek dosyanın başlattığı "
+                             f"işlemlerden değil, masaüstünden açılmış): {'; '.join(by_user[:3])}")
+                confirmed_honey = [a for a in confirmed_honey if a not in by_user]
             if confirmed_honey:
                 red.append(f"Yem dosyalara (honeyfile) erişildi/değiştirildi: {'; '.join(confirmed_honey[:4])}")
             if unverified_honey:
