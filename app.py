@@ -199,6 +199,7 @@ class JobRequest(BaseModel):
     max_vt: Optional[int] = 12
     run_sandbox: Optional[bool] = True
     keep_sandbox_open: Optional[bool] = False
+    delete_image_root: Optional[bool] = False
     show_sandbox_window: Optional[bool] = False
     enable_vgpu: Optional[bool] = False
     decrypt_https: Optional[bool] = False
@@ -225,6 +226,7 @@ class SandboxStartRequest(BaseModel):
     memory_mb: Optional[int] = None
     network: Optional[bool] = None
     keep_sandbox_open: Optional[bool] = None
+    delete_image_root: Optional[bool] = None
     show_sandbox_window: Optional[bool] = None
     enable_vgpu: Optional[bool] = None
     decrypt_https: Optional[bool] = None

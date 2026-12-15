@@ -98,6 +98,8 @@ DEFAULT_OPTIONS = {
     "max_vt": 12,
     "run_sandbox": True,
     "keep_sandbox_open": False,
+    # Delete the disc image extracted on the host (image_root) once the sandbox is closed; a re-run extracts it again
+    "delete_image_root": False,
     "show_sandbox_window": False,
     "enable_vgpu": False,
     "decrypt_https": False,
@@ -861,7 +863,7 @@ def cleanup_jobs(days: int) -> List[str]:
 
 _SANDBOX_OVERRIDE_KEYS = {
     "target", "target_args", "dll_export", "duration_min", "memory_mb",
-    "network", "keep_sandbox_open", "show_sandbox_window", "enable_vgpu", "decrypt_https", "simulate_user", "run_as_standard_user",
+    "network", "keep_sandbox_open", "delete_image_root", "show_sandbox_window", "enable_vgpu", "decrypt_https", "simulate_user", "run_as_standard_user",
     "seed_honeyfiles", "fake_net", "run_download", "manual_install", "sandbox_backend", "vbox_vm", "vbox_snapshot", "vbox_user",
 }
 
@@ -881,6 +883,12 @@ def list_runnable_targets(job: Job) -> List[str]:
         if img_root and img_root.is_dir():
             inp = img_root
             cands = [p for p in inp.rglob("*") if p.is_file() and p.suffix.lower() in RUNNABLE_EXT]
+        elif img_root:
+            # The extracted image was deleted after the last run (delete_image_root): show the list kept from then. A
+            # re-run extracts the image again, so these paths are valid again when the sandbox starts.
+            kept = (job.state.get("sandbox") or {}).get("image_targets")
+            if isinstance(kept, list):
+                return [str(t) for t in kept if isinstance(t, str)][:100]
 
     def sort_key(p: Path):
         ext = p.suffix.lower()
@@ -2484,6 +2492,73 @@ def _prepare_image_input(job: Job) -> Tuple[Path, str]:
     return dest, note
 
 
+IMAGE_DELETE_TRIES = 6           # Windows Sandbox can hold the mapped folder for a few seconds after it closes
+IMAGE_DELETE_WAIT_SEC = 5
+
+
+def _is_link_or_junction(p: Path) -> bool:
+    try:
+        return p.is_symlink() or bool(getattr(os.path, "isjunction", lambda _x: False)(p))
+    except OSError:
+        return True
+
+
+def _tree_size(root: Path) -> int:
+    total = 0
+    for dirpath, _dirs, files in os.walk(root):          # os.walk does not follow links
+        for f in files:
+            try:
+                total += os.lstat(os.path.join(dirpath, f)).st_size
+            except OSError:
+                pass
+    return total
+
+
+def remove_image_root(job: Job) -> bool:
+    """Deletes the disc image this job extracted for the sandbox (case_dir/image_root/<name>), after keeping its list of
+    runnable files in the analysis record so the re-run picker still shows them. Only that folder is touched: it must
+    sit directly under this case's own image_root folder, and neither may be a link or junction. Returns True when the
+    folder is gone (or was never there)."""
+    dest = _image_root_for(job)
+    if dest is None or not dest.exists():
+        return True
+    base = job.case_dir / "image_root"
+    try:
+        case_dir = job.case_dir.resolve(strict=True)
+        base_r = base.resolve(strict=True)
+        dest_r = dest.resolve(strict=True)
+    except OSError:
+        job.log("Açılan disk görüntüsü silinmedi: klasör yolu doğrulanamadı.")
+        return False
+    if _is_link_or_junction(base) or _is_link_or_junction(dest) or base_r.parent != case_dir or dest_r.parent != base_r:
+        job.log(f"Açılan disk görüntüsü silinmedi: {dest} bu analizin kendi klasöründe değil.")
+        return False
+    sbx = job.state.setdefault("sandbox", {})
+    sbx["image_targets"] = list_runnable_targets(job)
+    size = _tree_size(dest_r)
+    for attempt in range(IMAGE_DELETE_TRIES):
+        shutil.rmtree(dest_r, ignore_errors=True)
+        if not dest_r.exists():
+            break
+        if attempt + 1 < IMAGE_DELETE_TRIES:
+            time.sleep(IMAGE_DELETE_WAIT_SEC)
+    if dest_r.exists():
+        left = _tree_size(dest_r)
+        job.log(f"Açılan disk görüntüsü tamamen silinemedi ({_human_size(left)} kaldı, dosyalar hâlâ kullanımda olabilir): {dest_r}")
+        return False
+    try:
+        base_r.rmdir()                                     # only when empty
+    except OSError:
+        pass
+    sbx["image_deleted"] = True
+    job.log(f"Açılan disk görüntüsü silindi ({_human_size(size)} boşaldı). Tekrar çalıştırırsanız görüntü yeniden açılır.")
+    return True
+
+
+def _human_size(n: int) -> str:
+    return f"{n / 1024 ** 3:.1f} GB" if n >= 1024 ** 3 else f"{n / 1024 ** 2:.1f} MB"
+
+
 def sandbox_config(job: Job, duration: int, https_ok: bool) -> Dict[str, Any]:
     """config.json the monitor inside the sandbox reads."""
     url_mode = job.state.get("mode") == "url"
@@ -2526,6 +2601,7 @@ def stage_sandbox(job: Job) -> None:
         job.log("Sıra geldi, sandbox hazırlanıyor.")
     env_started = False      # an environment (sandbox / VM) was launched ...
     env_stopped = False      # ... and has been closed again
+    image_extracted = False  # the input was a disc image that was extracted on the host for this run
     try:
         out = job.output_dir
         if any(out.iterdir()):
@@ -2550,7 +2626,9 @@ def stage_sandbox(job: Job) -> None:
                 break
         duration = int(job.opt("duration_min")) * 60
         sandbox_input, image_note = _prepare_image_input(job)
+        image_extracted = sandbox_input != job.input_dir
         job.state["sandbox"]["image_note"] = image_note
+        job.state["sandbox"].pop("image_deleted", None)
         _write_json(tools / "config.json", sandbox_config(job, duration, https_ok))
 
         net = "açık (trafik kaydediliyor)" if job.opt("network") else "kapalı"
@@ -2673,8 +2751,19 @@ def stage_sandbox(job: Job) -> None:
                     sbm.vbox_stop_and_restore(vbox_vm, used_vbox_snap)
                 else:
                     sbm.stop_sandbox(wsb_sid)
+                env_stopped = True
             except Exception as stop_err:
                 job.log(f"Ortam kapatılamadı: {stop_err}")
+        if image_extracted and job.opt("delete_image_root"):
+            if job.opt("keep_sandbox_open"):
+                job.log("Sandbox açık bırakıldığı için açılan disk görüntüsü silinmedi (sandbox hâlâ kullanıyor).")
+            elif env_started and not env_stopped:
+                job.log("Ortam kapatılamadığı için açılan disk görüntüsü silinmedi.")
+            else:
+                try:
+                    remove_image_root(job)
+                except Exception as del_err:  # noqa: BLE001 - cleanup must not turn a finished analysis into an error
+                    job.log(f"Açılan disk görüntüsü silinemedi: {del_err}")
         SANDBOX_LOCK.release()
 
 

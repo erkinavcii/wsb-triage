@@ -3008,6 +3008,34 @@
   {
    "tr": "bellek",
    "en": "memory"
+  },
+  {
+   "tr": "Açılan disk görüntüsü silindi ({0} boşaldı). Tekrar çalıştırırsanız görüntü yeniden açılır.",
+   "en": "The extracted disc image was deleted ({0} freed). It is extracted again if you re-run."
+  },
+  {
+   "tr": "Açılan disk görüntüsü silinmedi: {0} bu analizin kendi klasöründe değil.",
+   "en": "The extracted disc image was not deleted: {0} is not in this analysis's own folder."
+  },
+  {
+   "tr": "Açılan disk görüntüsü tamamen silinemedi ({0} kaldı, dosyalar hâlâ kullanımda olabilir): {1}",
+   "en": "The extracted disc image could not be deleted completely ({0} left, files may still be in use): {1}"
+  },
+  {
+   "tr": "Açılan disk görüntüsü silinmedi: klasör yolu doğrulanamadı.",
+   "en": "The extracted disc image was not deleted: its folder path could not be verified."
+  },
+  {
+   "tr": "Sandbox açık bırakıldığı için açılan disk görüntüsü silinmedi (sandbox hâlâ kullanıyor).",
+   "en": "The extracted disc image was not deleted because the sandbox was kept open (the sandbox still uses it)."
+  },
+  {
+   "tr": "Ortam kapatılamadığı için açılan disk görüntüsü silinmedi.",
+   "en": "The extracted disc image was not deleted because the environment could not be closed."
+  },
+  {
+   "tr": "Açılan disk görüntüsü silinemedi: {0}",
+   "en": "The extracted disc image could not be deleted: {0}"
   }
  ],
  "internal": [
