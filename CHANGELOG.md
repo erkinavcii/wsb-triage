@@ -2,7 +2,7 @@
 
 All notable changes to **SafeBox / wsb-triage** are documented in this file.
 
-## [Unreleased]
+## [v1.2.0] - 2026-12-15
 
 ### Added
 
@@ -37,8 +37,7 @@ All notable changes to **SafeBox / wsb-triage** are documented in this file.
   under Program Files or Windows, not a new or changed executable, not a script host, and not a browser started with
   remote-control or headless switches (`--remote-debugging-port`, `--load-extension`, `--headless` and similar).
   Browser child processes, which are recorded without a path or command line, are judged by the browser that started
-  them.
-  Changes to a decoy and any other reader stay red.
+  them. Changes to a decoy and any other reader stay red.
 
 ## [v1.1.0] - 2026-12-14
 
