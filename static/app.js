@@ -228,7 +228,7 @@ async function hardenVm() {
 const OPT_IDS = ['optNetwork', 'optHttps', 'optFakeNet', 'optShowWindow', 'optKeepOpen', 'optDeleteImage', 'optVgpu', 'optSimUser', 'optStdUser', 'optHoneyfiles', 'optUpload', 'optSandbox', 'optNotify', 'optManual'];
 const DEFAULTS = {
   optNetwork: true, optHttps: false, optFakeNet: false, optShowWindow: false, optKeepOpen: false, optDeleteImage: false, optVgpu: false,
-  optSimUser: true, optStdUser: false, optHoneyfiles: true, optUpload: true, optSandbox: true, optNotify: true, optManual: false,
+  optSimUser: true, optStdUser: false, optHoneyfiles: true, optUpload: false, optSandbox: true, optNotify: true, optManual: false,
   durationInput: '10', memoryInput: '4096',
 };
 const PRESETS = [

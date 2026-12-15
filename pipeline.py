@@ -94,7 +94,8 @@ DEFAULT_OPTIONS = {
     "dll_export": "",
     "duration_min": 10,
     "network": True,
-    "vt_upload": True,
+    # Off: only hashes are looked up. Unknown programs are uploaded to VirusTotal only when the user turns this on.
+    "vt_upload": False,
     "max_vt": 12,
     "run_sandbox": True,
     "keep_sandbox_open": False,

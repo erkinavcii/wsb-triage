@@ -195,7 +195,7 @@ class JobRequest(BaseModel):
     dll_export: Optional[str] = ""
     duration_min: Optional[int] = 10
     network: Optional[bool] = True
-    vt_upload: Optional[bool] = True
+    vt_upload: Optional[bool] = False     # unknown programs leave this PC only when the user asks for it
     max_vt: Optional[int] = 12
     run_sandbox: Optional[bool] = True
     keep_sandbox_open: Optional[bool] = False

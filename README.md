@@ -6,7 +6,7 @@
 
 [Türkçe dökümantasyon için buraya bakın (README.tr.md)](README.tr.md)
 
-Public sandboxes are great, but they keep what you upload, and you cannot send them a company file, a customer's installer or anything private. SafeBox runs the same kind of analysis on your own PC: it opens the file or link inside a disposable **Windows Sandbox**, watches what it does, and gives you a **1–10 verdict with the reasons**, a report and IOCs. Online lookups (VirusTotal, MalwareBazaar, Hybrid Analysis and others) are optional; without an API key nothing about the file leaves your PC, and with VirusTotal on you choose whether unknown programs are uploaded or only their hashes are looked up.
+Public sandboxes are great, but they keep what you upload, and you cannot send them a company file, a customer's installer or anything private. SafeBox runs the same kind of analysis on your own PC: it opens the file or link inside a disposable **Windows Sandbox**, watches what it does, and gives you a **1–10 verdict with the reasons**, a report and IOCs. Online lookups (VirusTotal, MalwareBazaar, Hybrid Analysis and others) are optional; without an API key nothing about the file leaves your PC, and with a key only hashes are looked up. Uploading programs VirusTotal has never seen is a separate switch that is **off by default**.
 
 | | Public online sandboxes | SafeBox |
 |---|---|---|
@@ -174,7 +174,7 @@ pytest
 ## Security Model & Guidelines
 
 - **Untrusted Sandbox Output:** Files generated inside `cases/<case_id>/output/` during execution are treated as untrusted. Non-standard files are quarantined (`.quarantine` with `ZoneId=3`).
-- **Privacy First:** Automatic watcher analyses never upload unknown binaries to VirusTotal; only SHA-256 hash lookups are performed.
+- **Privacy First:** Files are never uploaded unless you turn it on for that analysis or press upload on a single file; by default only SHA-256 hash lookups are performed. Automatic watcher analyses never upload.
 - **Safety Disclaimer:** SafeBox assists in identifying malicious patterns and behaviors. A clean verdict significantly reduces risk but does not guarantee an executable is completely benign.
 
 ---

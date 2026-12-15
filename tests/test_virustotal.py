@@ -291,3 +291,23 @@ def test_suspicious_pdf_is_flagged_statically_but_never_uploaded_to_vt(tmp_path,
     assert "gizlilik" in _statuses(job)["[orijinal] gizli_sozlesme.pdf"]
     assert job.state["verdict"]["level"] == "red"
 
+
+def test_upload_is_off_unless_the_user_turns_it_on():
+    """The README promises that nothing is uploaded without the user choosing it: pipeline, API and panel agree."""
+    import app as app_module
+    from pathlib import Path
+    assert pipeline.DEFAULT_OPTIONS["vt_upload"] is False
+    assert app_module.JobRequest(path="x").vt_upload is False
+    static = Path(pipeline.__file__).parent / "static"
+    assert "optUpload: false" in (static / "app.js").read_text(encoding="utf-8")
+    assert 'id="optUpload" />' in (static / "index.html").read_text(encoding="utf-8")
+
+
+@windows_only
+def test_default_analysis_uploads_nothing(tmp_path, fake_vt, run_job, unsigned_exe):
+    d = tmp_path / "pkg"
+    d.mkdir()
+    unsigned_exe(d / "setup.exe")
+    job = run_job(d)
+    assert fake_vt.uploads == []
+    assert "yükleme kapalı" in _statuses(job)["setup.exe"]
