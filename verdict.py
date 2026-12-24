@@ -450,7 +450,7 @@ def _user_opened_honey_reads(b: Optional[Dict[str, Any]]) -> List[str]:
     return out
 
 
-_KNOWN_BAD_RX = re.compile(r"^(MalwareBazaar|ThreatFox):|zararlı yazılım ailesi|^CIRCL Hashlookup: .* zararlı|"
+_KNOWN_BAD_RX = re.compile(r"^(MalwareBazaar|ThreatFox|Triage):|zararlı yazılım ailesi|^CIRCL Hashlookup: .* zararlı|"
                            r"^Bellek dökümünde YARA|^Zararlı ailesi tespit edildi")
 
 
@@ -979,6 +979,13 @@ def _compute_verdict(job: Job) -> None:
                 red.append(f"Hybrid Analysis: '{e['rel']}' zararlı olarak sınıflandırılmış ({ha.get('family') or v_ha}).")
             elif v_ha == "suspicious":
                 notes.append(f"Hybrid Analysis: '{e['rel']}' şüpheli işaretlenmiş ({ha.get('family') or v_ha}).")
+        triage = intel.get("triage") or {}
+        if triage.get("found"):
+            detail = f"{triage.get('score')}/10" + (f", {triage['family']}" if triage.get("family") else "")
+            if triage.get("verdict") == "malicious":
+                red.append(f"Triage: '{e['rel']}' başka bir sandbox analizinde zararlı bulunmuş ({detail}).")
+            elif triage.get("verdict") == "suspicious":
+                notes.append(f"Triage: '{e['rel']}' başka bir sandbox analizinde şüpheli bulunmuş ({detail}).")
         if tf.get("found"):
             red.append(f"ThreatFox: '{e['rel']}' bilinen zararlı IOC'sidir ({tf.get('family') or tf.get('threat_type') or 'kayıtlı'}).")
         if circl.get("found") and circl.get("verdict") == "malicious":

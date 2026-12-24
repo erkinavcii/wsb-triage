@@ -39,7 +39,7 @@ Kod ve testler var, ama gerçek koşulda denenmedi:
 
 [Triage](https://tria.ge/) (Recorded Future Sandbox) eksiklerimizi görmek için ölçüt olarak kullanıldı. İlk dört büyük fark (aile / ayar çıkarma, HTTPS çözme, bellek dökümü taraması, puan + ATT&CK) yapıldı. Kalanlar, önem sırasıyla:
 
-1. **Triage'ı istihbarat kaynağı olarak eklemek.** MalwareBazaar / Hybrid Analysis gibi hash ile API sorgusu (ücretsiz kayıt + API anahtarı, `https://tria.ge/api/v0/`, resmi Python istemcisi `hatching/triage`). Başkası taratmışsa puan, aile ve C2 ayarı yükleme yapmadan rapora gelir. Kolay (mevcut `intel_client.py`'nin bir benzeri), getirisi orta: VirusTotal / MalwareBazaar / Hybrid Analysis zaten var.
+1. ~~**Triage'ı istihbarat kaynağı olarak eklemek.**~~ Yapıldı (2026-12-25): `intel_client.lookup_triage`, yalnız hash ile arar. API belgesindeki yanıt biçimine göre yazıldı ve sahte yanıtlarla test edildi; **gerçek API anahtarıyla denenmedi**.
 2. **JA3 / JA4 (TLS istemci parmak izi).** tshark ile ağ kaydından kolayca çıkar, ama tek başına anlamı yok: bilinen zararlı parmak izleri listesiyle karşılaştırılması gerekir. Ayrıca **HTTPS çözme açıkken dışarı çıkan el sıkışması mitmproxy'nin kendisine ait olur**, örneğin değil; yani yalnızca HTTPS çözme kapalıyken anlamlı. En düşük öncelik.
 3. **Linux, macOS, Android konukları:** kapsam Windows olduğu için eksik sayılmıyor.
 

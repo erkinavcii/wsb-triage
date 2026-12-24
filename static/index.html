@@ -354,6 +354,11 @@
           <div class="row between"><label class="label" for="haApiKeyInput"><span data-i18n="keys.ha_label">Hybrid Analysis API anahtarı</span> <span id="haCurStatus" class="faint"></span></label><label class="check-row"><input type="checkbox" class="check" id="haClearInput" /> <span data-i18n="common.clear">Temizle</span></label></div>
           <input id="haApiKeyInput" class="input" type="password" data-i18n-placeholder="common.optional" placeholder="İsteğe bağlı" />
         </div>
+        <div class="field">
+          <div class="row between"><label class="label" for="triageApiKeyInput"><span data-i18n="keys.triage_label">Triage (tria.ge) API anahtarı</span> <span id="triageCurStatus" class="faint"></span></label><label class="check-row"><input type="checkbox" class="check" id="triageClearInput" /> <span data-i18n="common.clear">Temizle</span></label></div>
+          <input id="triageApiKeyInput" class="input" type="password" data-i18n-placeholder="common.optional" placeholder="İsteğe bağlı" />
+          <p class="muted small" data-i18n="keys.triage_desc">Yalnızca hash sorulur, dosya yüklenmez.</p>
+        </div>
         <div class="opt-list">
           <label class="opt"><input type="checkbox" class="switch" id="mbEnabledInput" /><span class="opt-text"><span class="opt-title" data-i18n="keys.backup_title">Yedek hash sorgusu</span><span class="opt-desc" data-i18n="keys.backup_desc">VirusTotal anahtarı yoksa ya da kota dolduysa MalwareBazaar ve Hybrid Analysis'e hash sorulur.</span></span></label>
           <label class="opt"><input type="checkbox" class="switch" id="chkCirclEnabled" /><span class="opt-text"><span class="opt-title">CIRCL Hashlookup (NSRL)</span><span class="opt-desc" data-i18n="keys.circl_desc">Anahtarsız; dosyanın bilinen temiz yazılım listesinde olup olmadığına bakar.</span></span></label>

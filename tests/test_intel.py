@@ -226,3 +226,95 @@ def test_query_hash_intel_circl_and_threatfox_aggregation(monkeypatch):
     assert res_mal["malicious"] is True
     assert res_mal["known_good"] is False
     assert "ThreatFox: AgentTesla" in res_mal["summary"]
+
+
+# ------------------------------------------------------------------ Triage (tria.ge), hash lookup only
+_SHA = "a" * 64
+
+
+def _triage(monkeypatch, overviews, search=None):
+    """Fakes the two Triage endpoints; returns the list of requested URLs."""
+    calls = []
+
+    def fake_get(url, params=None, headers=None, timeout=None):
+        assert headers["Authorization"] == "Bearer k"
+        calls.append(url)
+        if url.endswith("/search"):
+            assert params == {"query": f"sha256:{_SHA}"}
+            return search or _Resp(200, {"data": [{"id": i, "status": "reported"} for i in overviews]})
+        return overviews[url.split("/")[-2]]
+
+    monkeypatch.setattr(intel_client.requests, "get", fake_get)
+    monkeypatch.setattr(intel_client.requests, "post", lambda *a, **k: pytest.fail("Triage must never receive an upload"))
+    return calls
+
+
+def test_triage_without_a_key_asks_nothing(monkeypatch):
+    monkeypatch.setattr(intel_client.requests, "get", lambda *a, **k: pytest.fail("no request expected"))
+    assert intel_client.lookup_triage(_SHA, api_key="")["status"] == "skipped"
+
+
+def test_triage_reads_score_family_and_c2(monkeypatch):
+    _triage(monkeypatch, {"200916-abc": _Resp(200, {
+        "sample": {"sha256": _SHA}, "analysis": {"score": 10},
+        "targets": [{"sha256": _SHA, "score": 10, "family": ["trickbot"], "tags": ["trojan", "family:trickbot"]}],
+        "extracted": [{"config": {"family": "trickbot", "c2": ["51.89.163.40:443"]}}, {"dumped_file": "x"}]})})
+    r = intel_client.lookup_triage(_SHA, api_key="k")
+    assert (r["verdict"], r["score"], r["family"], r["tags"], r["c2"]) == ("malicious", 10, "trickbot", ["trojan"], ["51.89.163.40:443"])
+    assert r["gui_url"] == "https://tria.ge/200916-abc"
+
+
+def test_triage_archive_score_is_not_the_score_of_a_file_inside(monkeypatch):
+    """The hash was one clean file of a malicious archive."""
+    _triage(monkeypatch, {"1-a": _Resp(200, {
+        "sample": {"sha256": "b" * 64}, "analysis": {"score": 10}, "extracted": [{"config": {"family": "x", "c2": ["1.2.3.4"]}}],
+        "targets": [{"sha256": "c" * 64, "score": 10, "family": ["x"]}, {"sha256": _SHA, "score": 1}]})})
+    r = intel_client.lookup_triage(_SHA, api_key="k")
+    assert (r["found"], r["verdict"], r["score"], r["family"], r["c2"]) == (True, "no_threat", 1, "", [])
+
+
+def test_triage_unrelated_result_counts_as_not_found(monkeypatch):
+    _triage(monkeypatch, {"1-a": _Resp(200, {"sample": {"sha256": "b" * 64}, "analysis": {"score": 10}, "targets": []})})
+    assert intel_client.lookup_triage(_SHA, api_key="k")["status"] == "not_found"
+
+
+@pytest.mark.parametrize("score, family, verdict", [
+    (10, [], "malicious"), (8, ["lumma"], "malicious"), (8, [], "suspicious"), (6, [], "suspicious"), (5, [], "no_threat"),
+    ("10", [], "no_threat"), (99, [], "no_threat")])
+def test_triage_score_levels(monkeypatch, score, family, verdict):
+    _triage(monkeypatch, {"1-a": _Resp(200, {"sample": {}, "targets": [{"sha256": _SHA, "score": score, "family": family}]})})
+    assert intel_client.lookup_triage(_SHA, api_key="k")["verdict"] == verdict
+
+
+@pytest.mark.parametrize("resp, status", [
+    (_Resp(401), "auth_required"), (_Resp(429), "rate_limit"), (_Resp(500), "error"), (_Resp(200, json_err=True), "error"),
+    (_Resp(200, []), "error"), (_Resp(200, {"data": []}), "not_found")])
+def test_triage_search_errors(monkeypatch, resp, status):
+    _triage(monkeypatch, {}, search=resp)
+    r = intel_client.lookup_triage(_SHA, api_key="k")
+    assert r["status"] == status and r["found"] is False
+
+
+def test_triage_error_while_reading_the_report_is_not_reported_as_unknown(monkeypatch):
+    _triage(monkeypatch, {"1-a": _Resp(429)})
+    assert intel_client.lookup_triage(_SHA, api_key="k")["status"] == "rate_limit"
+
+
+def test_triage_never_builds_a_url_from_a_strange_id(monkeypatch):
+    calls = _triage(monkeypatch, {}, search=_Resp(200, {"data": [{"id": "../../x", "status": "reported"}]}))
+    assert intel_client.lookup_triage(_SHA, api_key="k")["status"] == "not_found"
+    assert len(calls) == 1
+
+
+def test_triage_counts_in_the_combined_answer_and_the_verdict(monkeypatch, tmp_path):
+    from conftest import bare_job
+    import pipeline
+    monkeypatch.setattr(intel_client, "lookup_triage", lambda sha: {
+        "found": True, "verdict": "malicious", "score": 10, "family": "lumma"})
+    res = intel_client.query_hash_intel(_SHA, run_mb=False, run_ha=False, run_triage=True)
+    assert res["malicious"] and res["any_found"] and res["summary"] == "Triage: 10/10 (lumma)"
+    job = bare_job(tmp_path)
+    job.state["vt"] = [{"rel": "x.exe", "result": None, "intel": res}]
+    pipeline._compute_verdict(job)
+    assert job.state["verdict"]["level"] == "red"
+    assert any(r.startswith("Triage: 'x.exe'") for r in job.state["verdict"]["red"])

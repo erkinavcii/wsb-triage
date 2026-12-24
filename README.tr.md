@@ -71,7 +71,7 @@ SafeBox bir ön inceleme aracıdır: temiz sonuç riski azaltır ama garanti de�
 2. **Python 3.10+ & Bağımlılıklar:** `pip install -r requirements.txt`
 3. **7-Zip 25.01+** (RAR/şifreli arşiv ve paket açma için gerekli): https://www.7-zip.org
 4. **Wireshark / tshark** *(önerilir, ağ özeti ve korelasyon için)*: https://www.wireshark.org (Sandbox içi yakalama `pktmon` kullandığı için Npcap kurulumu gerekmez).
-5. **Tehdit İstihbaratı API Anahtarları:** Paneldeki *"API anahtarları"* penceresinden VirusTotal (ve isteğe bağlı olarak MalwareBazaar Auth-Key / Hybrid Analysis anahtarı) girilebilir; anahtarlar yerelde `config.json` veya ortam değişkenlerinde saklanır.
+5. **Tehdit İstihbaratı API Anahtarları:** Paneldeki *"API anahtarları"* penceresinden VirusTotal (ve isteğe bağlı olarak MalwareBazaar Auth-Key / Hybrid Analysis / Triage anahtarı) girilebilir; anahtarlar yerelde `config.json` veya ortam değişkenlerinde saklanır.
 6. *(İsteğe bağlı)* Sysinternals `Procmon64.exe` aracını `sandbox\` klasörüne koyarsanız sandbox içinde `procmon.pml` kaydı da alınır. `rules\` klasörüne kendi `.yar` dosyalarınızı ekleyebilirsiniz.
 7. *(İsteğe bağlı)* Repo dışında, `%LOCALAPPDATA%\SafeBox\` altında duran araçlar (yoksa ilgili adım atlanır ve panel bunu söyler):
    - `extractor-venv\` (`CAPE-parsers` kurulu Python 3.13 ortamı) ve `cape-rules\` (CAPE aile YARA kuralları, GPLv3): zararlı ailesi / C2 ayarı çıkarma için.
@@ -104,7 +104,7 @@ pytest
 | `analyzer.py` | Statik PE, dijital imza, string ve YARA entegrasyonu |
 | `yara_scanner.py` | `yara-python` + yerleşik offline YARA ayrıştırıcı motoru |
 | `vt_client.py` | VirusTotal API istemcisi (kota yönetimi, akışlı büyük dosya yükleme) |
-| `intel_client.py` | MalwareBazaar & Hybrid Analysis salt hash sorgu istemcisi |
+| `intel_client.py` | MalwareBazaar, Hybrid Analysis ve Triage (tria.ge) salt hash sorgu istemcisi |
 | `flare_tools.py` | capa (yetenekler) ve FLOSS (gizlenmiş metinler) çalıştırıcısı; hash sabitleme, süre sınırı, çıktı ayrıştırma |
 | `config_extractor.py` | CAPE-parsers ile zararlı ailesi / C2 ayarı çıkarma (ayrı Python ortamında, ayrı süreç olarak çalışır) |
 | `sandbox_manager.py` | Sertleştirilmiş `.wsb` üretimi, Sandbox yaşam döngüsü, VirtualBox izolasyonu, `HKCU` sağ tık menüsü |

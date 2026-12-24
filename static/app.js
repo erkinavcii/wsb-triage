@@ -1328,6 +1328,7 @@ async function manualIntelQuery(idx) {
     const lines = [];
     if (d.malwarebazaar) { const m = d.malwarebazaar; lines.push(m.found ? line('tone-crit', 'MalwareBazaar', esc(T('files.mb_hit', { fam: m.family || T('files.unlabeled') })), m.gui_url) : line('', 'MalwareBazaar', esc(TB(m.message) || T('files.no_record')))); }
     if (d.hybrid_analysis) { const h = d.hybrid_analysis; lines.push(h.found ? line(h.verdict === 'malicious' ? 'tone-crit' : 'tone-med', 'Hybrid Analysis', esc(T('files.ha_hit', { verdict: h.verdict, score: h.threat_score, fam: h.family ? ', ' + h.family : '' })), h.gui_url) : line('', 'Hybrid Analysis', esc(TB(h.message) || T('files.no_record')))); }
+    if (d.triage) { const g = d.triage; lines.push(g.found ? line(g.verdict === 'malicious' ? 'tone-crit' : g.verdict === 'suspicious' ? 'tone-med' : '', 'Triage', esc(T('files.triage_hit', { score: g.score, fam: g.family ? ', ' + g.family : '' }) + ((g.c2 || []).length ? ' · ' + T('files.triage_c2', { list: g.c2.slice(0, 5).join(', ') }) : '')), g.gui_url) : line('', 'Triage', esc(TB(g.message) || T('files.no_record')))); }
     if (d.threatfox) { const tf = d.threatfox; lines.push(tf.found ? line('tone-crit', 'ThreatFox', esc(T('files.tf_hit', { fam: tf.family || tf.threat_type || T('files.registered') })), tf.gui_url) : line('', 'ThreatFox', esc(TB(tf.message) || T('files.no_record')))); }
     if (d.circl) {
       const c = d.circl;
@@ -1573,6 +1574,7 @@ function renderKeyStatuses() {
   $('vtCurStatus').textContent = caps.vt_api_configured ? T('keys.saved', { masked: caps.vt_api_masked }) : T('keys.unset');
   $('mbCurStatus').textContent = caps.mb_api_configured ? T('keys.saved', { masked: caps.mb_api_masked }) : T('keys.unset');
   $('haCurStatus').textContent = caps.ha_api_configured ? T('keys.saved', { masked: caps.ha_api_masked }) : T('keys.unset');
+  $('triageCurStatus').textContent = caps.triage_api_configured ? T('keys.saved', { masked: caps.triage_api_masked }) : T('keys.unset');
 }
 function openKeysModal() {
   vtModalOpen = true;
@@ -1580,7 +1582,7 @@ function openKeysModal() {
   $('chkCirclEnabled').checked = !!caps.circl_enabled;
   $('chkTfEnabled').checked = !!caps.tf_enabled;
   renderKeyStatuses();
-  ['vtClearInput', 'mbClearInput', 'haClearInput'].forEach(id => { $(id).checked = false; });
+  ['vtClearInput', 'mbClearInput', 'haClearInput', 'triageClearInput'].forEach(id => { $(id).checked = false; });
   showModal('vtModal');
 }
 $('btnVtModal').onclick = openKeysModal;
@@ -1589,16 +1591,18 @@ $('btnVtSave').onclick = async () => {
     vt_api_key: $('vtApiKeyInput').value.trim() || null,
     mb_api_key: $('mbApiKeyInput').value.trim() || null,
     ha_api_key: $('haApiKeyInput').value.trim() || null,
+    triage_api_key: $('triageApiKeyInput').value.trim() || null,
     mb_enabled: $('mbEnabledInput').checked,
     circl_enabled: $('chkCirclEnabled').checked,
     tf_enabled: $('chkTfEnabled').checked,
     clear_vt: $('vtClearInput').checked,
     clear_mb: $('mbClearInput').checked,
     clear_ha: $('haClearInput').checked,
+    clear_triage: $('triageClearInput').checked,
   };
   try {
     await post('/api/intel/config', payload);
-    $('vtApiKeyInput').value = ''; $('mbApiKeyInput').value = ''; $('haApiKeyInput').value = '';
+    $('vtApiKeyInput').value = ''; $('mbApiKeyInput').value = ''; $('haApiKeyInput').value = ''; $('triageApiKeyInput').value = '';
     hideModal('vtModal'); loadSystemStatus();
   } catch (e) { alert(e.message); }
 };

@@ -95,7 +95,15 @@ def test_bad_hash_is_rejected(client):
     assert client.get("/api/vt/query/not-a-hash").status_code == 400
 
 
-def test_upload_needs_a_length_and_respects_the_limit():
+@pytest.fixture
+def roomy_disk(monkeypatch):
+    """Upload checks must not depend on how full the machine running the tests is."""
+    class Usage:
+        total = used = free = 500 * 1024 ** 3
+    monkeypatch.setattr(app_module.shutil, "disk_usage", lambda p: Usage)
+
+
+def test_upload_needs_a_length_and_respects_the_limit(roomy_disk):
     assert app_module._upload_problem(None)[0] == 411
     assert app_module._upload_problem(str(app_module.MAX_UPLOAD_BYTES + 1))[0] == 413
     assert app_module._upload_problem("10") is None
@@ -220,7 +228,7 @@ def test_intel_config_and_query_endpoints(client, tmp_path, monkeypatch):
     assert r_cfg.json()["ha_configured"] is True
 
     assert client.get("/api/intel/query/not-a-sha").status_code == 400
-    monkeypatch.setattr(intel_client, "query_hash_intel", lambda sha: {"sha256": sha, "any_found": False, "malicious": False, "summary": ""})
+    monkeypatch.setattr(intel_client, "query_hash_intel", lambda sha, **kw: {"sha256": sha, "any_found": False, "malicious": False, "summary": ""})
     r_q = client.get("/api/intel/query/" + ("d" * 64))
     assert r_q.status_code == 200
     assert r_q.json()["sha256"] == "d" * 64
@@ -595,7 +603,7 @@ def test_batch_upload_keeps_structure_and_stays_inside(client, monkeypatch, tmp_
     assert not (tmp_path / "Windows").exists()
 
 
-def test_batch_upload_rejects_bad_batch_id(client):
+def test_batch_upload_rejects_bad_batch_id(client, roomy_disk):
     r = client.post("/api/upload", files={"file": ("a.txt", b"x")}, data={"batch": "../../x", "relpath": "a.txt"})
     assert r.status_code == 400
 
