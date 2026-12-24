@@ -2,6 +2,19 @@
 
 All notable changes to **SafeBox / wsb-triage** are documented in this file.
 
+## [Unreleased]
+
+### Added
+
+- **Triage (tria.ge) as a hash lookup source:** with a free Triage API key, unknown files are looked up by SHA-256 and
+  the score, family and C2 addresses of existing public analyses join the result. Nothing is uploaded. A search can
+  also return an archive that merely contains the file, so only the score Triage gave to this exact hash counts.
+  Score 10, or 8 and above with a named family, is a red finding; 6 to 9 without a family is a note.
+
+### Changed
+
+- The upload tests no longer depend on the free disk space of the machine that runs them.
+
 ## [v1.2.0] - 2026-12-15
 
 ### Added

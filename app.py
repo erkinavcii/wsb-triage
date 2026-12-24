@@ -1,5 +1,4 @@
 import html
-import inspect
 import json
 import os
 import re
@@ -162,12 +161,14 @@ class IntelConfigRequest(BaseModel):
     vt_api_key: Optional[str] = None
     mb_api_key: Optional[str] = None
     ha_api_key: Optional[str] = None
+    triage_api_key: Optional[str] = None
     mb_enabled: Optional[bool] = None
     circl_enabled: Optional[bool] = None
     tf_enabled: Optional[bool] = None
     clear_vt: bool = False
     clear_mb: bool = False
     clear_ha: bool = False
+    clear_triage: bool = False
 
 
 class YaraRuleRequest(BaseModel):
@@ -320,6 +321,8 @@ def system_status():
     caps["mb_api_masked"] = _mask_key(icfg["mb_api_key"])
     caps["ha_api_configured"] = bool(icfg["ha_api_key"])
     caps["ha_api_masked"] = _mask_key(icfg["ha_api_key"])
+    caps["triage_api_configured"] = bool(icfg["triage_api_key"])
+    caps["triage_api_masked"] = _mask_key(icfg["triage_api_key"])
     caps["context_menu"] = sandbox_manager.context_menu_status()
     return caps
 
@@ -339,22 +342,9 @@ def save_intel_config(req: IntelConfigRequest):
         vt_client.set_api_key(req.vt_api_key.strip())
     mb_val = "" if req.clear_mb else (req.mb_api_key.strip() if req.mb_api_key and req.mb_api_key.strip() else None)
     ha_val = "" if req.clear_ha else (req.ha_api_key.strip() if req.ha_api_key and req.ha_api_key.strip() else None)
-    sig_params = inspect.signature(intel_client.set_intel_config).parameters
-    kwargs = {"mb_api_key": mb_val, "ha_api_key": ha_val, "mb_enabled": req.mb_enabled}
-    fallback_extra = {}
-    if "circl_enabled" in sig_params:
-        kwargs["circl_enabled"] = req.circl_enabled
-    elif req.circl_enabled is not None:
-        fallback_extra["circl_enabled"] = bool(req.circl_enabled)
-    if "tf_enabled" in sig_params:
-        kwargs["tf_enabled"] = req.tf_enabled
-    elif req.tf_enabled is not None:
-        fallback_extra["tf_enabled"] = bool(req.tf_enabled)
-    icfg = intel_client.set_intel_config(**kwargs)
-    if fallback_extra:
-        raw_cfg = vt_client.load_config()
-        raw_cfg.update(fallback_extra)
-        vt_client.save_config(raw_cfg)
+    triage_val = "" if req.clear_triage else ((req.triage_api_key or "").strip() or None)
+    intel_client.set_intel_config(mb_api_key=mb_val, ha_api_key=ha_val, mb_enabled=req.mb_enabled,
+                                  circl_enabled=req.circl_enabled, tf_enabled=req.tf_enabled, triage_api_key=triage_val)
     icfg = pipeline._get_intel_config()
     return {
         "status": "ok",
@@ -364,6 +354,7 @@ def save_intel_config(req: IntelConfigRequest):
         "tf_enabled": bool(icfg.get("tf_enabled", False)),
         "mb_configured": bool(icfg["mb_api_key"]),
         "ha_configured": bool(icfg["ha_api_key"]),
+        "triage_configured": bool(icfg["triage_api_key"]),
     }
 
 
@@ -372,13 +363,8 @@ def intel_query_hash(sha256: str):
     if not re.fullmatch(r"[0-9a-fA-F]{64}", sha256):
         raise HTTPException(400, "Geçersiz SHA-256")
     icfg = pipeline._get_intel_config()
-    q_params = inspect.signature(intel_client.query_hash_intel).parameters
-    kwargs = {}
-    if "run_circl" in q_params:
-        kwargs["run_circl"] = bool(icfg.get("circl_enabled", False))
-    if "run_tf" in q_params:
-        kwargs["run_tf"] = bool(icfg.get("tf_enabled", False))
-    return intel_client.query_hash_intel(sha256, **kwargs)
+    return intel_client.query_hash_intel(sha256, run_circl=bool(icfg.get("circl_enabled")), run_tf=bool(icfg.get("tf_enabled")),
+                                         run_triage=bool(icfg.get("triage_api_key")))
 
 
 @app.get("/api/vt/query/{sha256}")

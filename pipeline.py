@@ -10,7 +10,6 @@ Each analysis is a "case" folder under cases/:
 """
 import csv
 import hashlib
-import inspect
 import io
 import ipaddress
 import json
@@ -2055,30 +2054,27 @@ def _has_intel_sources() -> bool:
     return bool(icfg.get("circl_enabled") or icfg.get("tf_enabled"))
 
 
-def _call_query_hash_intel(sha256: str, run_mb: bool, run_ha: bool, run_circl: bool, run_tf: bool) -> Dict[str, Any]:
-    sig = inspect.signature(intel_client.query_hash_intel)
-    kwargs: Dict[str, Any] = {"run_mb": run_mb, "run_ha": run_ha}
-    if "run_circl" in sig.parameters:
-        kwargs["run_circl"] = run_circl
-    if "run_tf" in sig.parameters:
-        kwargs["run_tf"] = run_tf
-    return intel_client.query_hash_intel(sha256, **kwargs)
+def _intel_sources(icfg: Dict[str, Any]) -> Dict[str, bool]:
+    """Which extra sources to ask, as arguments of intel_client.query_hash_intel."""
+    return {
+        "run_mb": bool(icfg.get("mb_enabled") or icfg.get("mb_api_key")),
+        "run_ha": bool(icfg.get("ha_api_key")),
+        "run_circl": bool(icfg.get("circl_enabled")),
+        "run_tf": bool(icfg.get("tf_enabled")),
+        "run_triage": bool(icfg.get("triage_api_key")),
+    }
 
 
 def _query_extra_intel_for_entries(job: Job, picks: List[Dict[str, Any]], entries: List[Dict[str, Any]], indices: List[int]) -> int:
-    icfg = _get_intel_config()
-    run_mb = bool(icfg.get("mb_enabled") or icfg.get("mb_api_key"))
-    run_ha = bool(icfg.get("ha_api_key"))
-    run_circl = bool(icfg.get("circl_enabled"))
-    run_tf = bool(icfg.get("tf_enabled"))
-    if not (run_mb or run_ha or run_circl or run_tf) or not indices:
+    sources = _intel_sources(_get_intel_config())
+    if not any(sources.values()) or not indices:
         return 0
     hits = 0
     for idx in indices:
         job.check_cancel()
         r, e = picks[idx], entries[idx]
-        job.stage("vt", "running", f"Ek istihbarat (MB/HA/CIRCL/TF) sorgusu: {r['rel']}")
-        res = _call_query_hash_intel(r["sha256"], run_mb=run_mb, run_ha=run_ha, run_circl=run_circl, run_tf=run_tf)
+        job.stage("vt", "running", f"Ek istihbarat (MB/HA/CIRCL/TF/Triage) sorgusu: {r['rel']}")
+        res = intel_client.query_hash_intel(r["sha256"], **sources)
         e["intel"] = res
         summary = res.get("summary") or ("CIRCL Hashlookup: bilinen temiz (NSRL)" if res.get("known_good") else "")
         if res.get("any_found"):
@@ -2249,11 +2245,7 @@ def _check_dropped_files_vt(job: Job, beh: Dict[str, Any]) -> None:
     msg = f"Sandbox içinde bırakılan {len(new_drops)} yeni çalıştırılabilir dosyanın hash'i sorgulanıyor..."
     job.log(msg)
     job.stage("sandbox", "running", msg)
-    icfg = _get_intel_config() if intel_backup else {}
-    run_mb = bool(icfg.get("mb_enabled") or icfg.get("mb_api_key"))
-    run_ha = bool(icfg.get("ha_api_key"))
-    run_circl = bool(icfg.get("circl_enabled"))
-    run_tf = bool(icfg.get("tf_enabled"))
+    sources = _intel_sources(_get_intel_config() if intel_backup else {})
     quota = False
     for item in new_drops:
         job.check_cancel()
@@ -2291,8 +2283,8 @@ def _check_dropped_files_vt(job: Job, beh: Dict[str, Any]) -> None:
             need_fallback = True
             entry["status"] = "Sorgulanmadı (VirusTotal kotası doldu)" if quota else "VT anahtarı yok"
 
-        if need_fallback and (run_mb or run_ha or run_circl or run_tf):
-            ires = _call_query_hash_intel(sha, run_mb=run_mb, run_ha=run_ha, run_circl=run_circl, run_tf=run_tf)
+        if need_fallback and any(sources.values()):
+            ires = intel_client.query_hash_intel(sha, **sources)
             entry["intel"] = ires
             if ires.get("any_found"):
                 summary = ires.get("summary") or ("CIRCL Hashlookup: bilinen temiz (NSRL)" if ires.get("known_good") else "kayıtlı")

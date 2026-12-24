@@ -76,7 +76,7 @@ A new analysis is a four-step wizard: pick the source (file, folder, archive or 
   - **Process tree** of the sample in the panel and the report.
 - **Multi-Source Threat Intel:**
   - Dropped executables are hashed inside the sandbox and looked up on VirusTotal without uploading them.
-  - Optional **MalwareBazaar & Hybrid Analysis** hash-only enrichment (available automatically as a backup when VirusTotal has no key or hits quota, or per file on demand).
+  - Optional **MalwareBazaar, Hybrid Analysis & Triage (tria.ge)** hash-only enrichment (available automatically as a backup when VirusTotal has no key or hits quota, or per file on demand).
 - **Static PE, Installer Unpacking & YARA Triage:**
   - Recursive archive decompression and safe **installer payload unpacking** (NSIS, MSI, CAB, SFX under size guards) to triage embedded binaries prior to execution.
   - **YARA scanning** (`rules/safebox_builtin.yar`) using `yara-python` (installed via `requirements.txt`); without it, a built-in fallback runs simple rules only and lists the ones it skips.

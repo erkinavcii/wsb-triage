@@ -1,4 +1,4 @@
-"""Additional threat intelligence clients: MalwareBazaar, Hybrid Analysis, CIRCL Hashlookup & ThreatFox (hash lookup only)."""
+"""Additional threat intelligence clients: MalwareBazaar, Hybrid Analysis, Triage, CIRCL Hashlookup & ThreatFox (hash lookup only)."""
 import os
 import re
 from typing import Any, Dict, Optional
@@ -10,6 +10,7 @@ import vt_client
 _SHA256_RE = re.compile(r"^[0-9a-f]{64}$")
 MB_API_URL = "https://mb-api.abuse.ch/api/v1/"
 HA_API_URL = "https://www.hybrid-analysis.com/api/v2"
+TRIAGE_API_URL = "https://tria.ge/api/v0"
 CIRCL_API_URL = "https://hashlookup.circl.lu/lookup/sha256"
 TF_API_URL = "https://threatfox-api.abuse.ch/api/v1/"
 
@@ -18,12 +19,14 @@ def get_intel_config() -> Dict[str, Any]:
     cfg = vt_client.load_config()
     mb_key = (cfg.get("mb_api_key") or os.environ.get("MB_API_KEY") or vt_client._user_env("MB_API_KEY") or "").strip()
     ha_key = (cfg.get("ha_api_key") or os.environ.get("HA_API_KEY") or vt_client._user_env("HA_API_KEY") or "").strip()
+    triage_key = (cfg.get("triage_api_key") or os.environ.get("TRIAGE_API_KEY") or vt_client._user_env("TRIAGE_API_KEY") or "").strip()
     mb_enabled = bool(cfg.get("mb_enabled", False) or mb_key)
     circl_enabled = bool(cfg.get("circl_enabled", False))
     tf_enabled = bool(cfg.get("tf_enabled", False))
     return {
         "mb_api_key": mb_key,
         "ha_api_key": ha_key,
+        "triage_api_key": triage_key,
         "mb_enabled": mb_enabled,
         "circl_enabled": circl_enabled,
         "tf_enabled": tf_enabled,
@@ -36,12 +39,15 @@ def set_intel_config(
     mb_enabled: Optional[bool] = None,
     circl_enabled: Optional[bool] = None,
     tf_enabled: Optional[bool] = None,
+    triage_api_key: Optional[str] = None,
 ) -> Dict[str, Any]:
     cfg = vt_client.load_config()
     if mb_api_key is not None:
         cfg["mb_api_key"] = mb_api_key.strip()
     if ha_api_key is not None:
         cfg["ha_api_key"] = ha_api_key.strip()
+    if triage_api_key is not None:
+        cfg["triage_api_key"] = triage_api_key.strip()
     if mb_enabled is not None:
         cfg["mb_enabled"] = bool(mb_enabled)
     if circl_enabled is not None:
@@ -54,7 +60,7 @@ def set_intel_config(
 
 def has_configured_sources() -> bool:
     c = get_intel_config()
-    return bool(c["mb_enabled"] or c["mb_api_key"] or c["ha_api_key"] or c["circl_enabled"] or c["tf_enabled"])
+    return bool(c["mb_enabled"] or c["mb_api_key"] or c["ha_api_key"] or c["triage_api_key"] or c["circl_enabled"] or c["tf_enabled"])
 
 
 def _clean_sha(sha256: str) -> str:
@@ -161,6 +167,91 @@ def lookup_hybrid_analysis(sha256: str, api_key: Optional[str] = None) -> Dict[s
     }
 
 
+def _triage_int(value: Any) -> int:
+    return value if isinstance(value, int) and not isinstance(value, bool) and 0 <= value <= 10 else 0
+
+
+def _triage_match(overview: Any, sha: str) -> Optional[Dict[str, Any]]:
+    """Score, family and C2 of exactly this file. A search also returns analyses where the hash is only one file of an
+    archive; the archive's own score must not be read as this file's score."""
+    if not isinstance(overview, dict):
+        return None
+    sample = overview.get("sample") if isinstance(overview.get("sample"), dict) else {}
+    targets = [t for t in (overview.get("targets") or []) if isinstance(t, dict)]
+    own = [t for t in targets if str(t.get("sha256") or "").lower() == sha]
+    is_sample = str(sample.get("sha256") or "").lower() == sha
+    if not own and not is_sample:
+        return None
+    score = max((_triage_int(t.get("score")) for t in own), default=0)
+    families = [str(f) for t in own for f in (t.get("family") or []) if f]
+    tags = [str(g) for t in own for g in (t.get("tags") or []) if g and not str(g).startswith("family:")]
+    c2: list = []
+    if is_sample:
+        analysis = overview.get("analysis") if isinstance(overview.get("analysis"), dict) else {}
+        score = max(score, _triage_int(analysis.get("score")))
+        for item in overview.get("extracted") or []:
+            config = item.get("config") if isinstance(item, dict) else None
+            if isinstance(config, dict):
+                if config.get("family"):
+                    families.append(str(config["family"]))
+                c2 += [str(a) for a in (config.get("c2") or []) if a]
+    return {"score": score, "family": ", ".join(dict.fromkeys(families))[:120],
+            "tags": list(dict.fromkeys(tags))[:10], "c2": list(dict.fromkeys(c2))[:20]}
+
+
+def lookup_triage(sha256: str, api_key: Optional[str] = None) -> Dict[str, Any]:
+    """Finds public analyses of the file on Triage (tria.ge) by hash. Nothing is uploaded: free uploads there are public."""
+    sha = _clean_sha(sha256)
+    base = {"source": "Triage", "found": False, "verdict": "", "gui_url": f"https://tria.ge/s?q={sha}"}
+    key = (api_key if api_key is not None else get_intel_config()["triage_api_key"]).strip()
+    if not key:
+        return {**base, "status": "skipped", "message": "Triage API anahtarı girilmemiş."}
+    headers = {"Authorization": f"Bearer {key}", "User-Agent": "SafeBox-Analyzer/1.0", "Accept": "application/json"}
+
+    def get(path: str, params: Optional[Dict[str, str]] = None):
+        """(JSON body, error result)"""
+        try:
+            resp = requests.get(f"{TRIAGE_API_URL}{path}", params=params, headers=headers, timeout=20)
+        except requests.RequestException as ex:
+            return None, {**base, "status": "error", "message": f"Bağlantı hatası: {ex}"}
+        if resp.status_code in (401, 403):
+            return None, {**base, "status": "auth_required", "message": "Triage API anahtarı geçersiz veya yetkisiz."}
+        if resp.status_code == 429:
+            return None, {**base, "status": "rate_limit", "message": "Triage hız sınırına ulaşıldı."}
+        if resp.status_code != 200:
+            return None, {**base, "status": "error", "message": f"HTTP {resp.status_code}"}
+        try:
+            body = resp.json()
+        except Exception:
+            body = None
+        if not isinstance(body, dict):
+            return None, {**base, "status": "error", "message": "Geçersiz JSON yanıtı"}
+        return body, None
+
+    body, error = get("/search", {"query": f"sha256:{sha}"})
+    if error:
+        return error
+    rows = [r for r in (body.get("data") or []) if isinstance(r, dict) and r.get("status") == "reported"]
+    best: Optional[Dict[str, Any]] = None
+    for row in rows[:3]:
+        sample_id = str(row.get("id") or "")
+        if not re.fullmatch(r"[0-9a-z-]{1,40}", sample_id):
+            continue
+        overview, error = get(f"/samples/{sample_id}/overview.json")
+        if error:
+            break   # keep what the earlier analyses said
+        match = _triage_match(overview, sha)
+        if match and (best is None or match["score"] > best["score"]):
+            best = {**match, "gui_url": f"https://tria.ge/{sample_id}"}
+    if best is None:
+        return error or {**base, "status": "not_found", "verdict": "not_found"}
+    # Triage: 10 = known bad, 8-9 = likely malicious, 6-7 = suspicious, below = no harmful behaviour seen.
+    # Unsigned but harmless installers reach 8, so 8-9 counts as malicious only with a named family.
+    malicious = best["score"] == 10 or (best["score"] >= 8 and bool(best["family"]))
+    verdict = "malicious" if malicious else "suspicious" if best["score"] >= 6 else "no_threat"
+    return {**base, **best, "status": "found", "found": True, "verdict": verdict}
+
+
 def lookup_circl_hashlookup(sha256: str) -> Dict[str, Any]:
     sha = _clean_sha(sha256)
     gui_url = f"{CIRCL_API_URL}/{sha}"
@@ -264,12 +355,14 @@ def query_hash_intel(
     run_ha: bool = True,
     run_circl: bool = False,
     run_tf: bool = False,
+    run_triage: bool = False,
 ) -> Dict[str, Any]:
     sha = _clean_sha(sha256)
     mb = lookup_malwarebazaar(sha) if run_mb else None
     ha = lookup_hybrid_analysis(sha) if run_ha else None
     circl = lookup_circl_hashlookup(sha) if run_circl else None
     tf = lookup_threatfox(sha) if run_tf else None
+    triage = lookup_triage(sha) if run_triage else None
     hits = []
     malicious = False
     if mb and mb.get("found"):
@@ -280,6 +373,10 @@ def query_hash_intel(
         if v == "malicious" or (ha.get("threat_score") or 0) >= 70:
             malicious = True
         hits.append(f"Hybrid Analysis: {v or 'kayıtlı'}" + (f" ({ha.get('family')})" if ha.get("family") else ""))
+    if triage and triage.get("found"):
+        if triage.get("verdict") == "malicious":
+            malicious = True
+        hits.append(f"Triage: {triage.get('score')}/10" + (f" ({triage.get('family')})" if triage.get("family") else ""))
     if tf and tf.get("found"):
         malicious = True
         hits.append(f"ThreatFox: {tf.get('family') or 'zararlı IOC'}")
@@ -296,6 +393,7 @@ def query_hash_intel(
         or (ha and ha.get("found"))
         or (circl and circl.get("found"))
         or (tf and tf.get("found"))
+        or (triage and triage.get("found"))
     )
     return {
         "sha256": sha,
@@ -303,6 +401,7 @@ def query_hash_intel(
         "hybrid_analysis": ha,
         "circl": circl,
         "threatfox": tf,
+        "triage": triage,
         "any_found": any_found,
         "malicious": malicious,
         "known_good": known_good,
