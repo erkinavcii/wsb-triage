@@ -6,7 +6,7 @@
   <title>SafeBox</title>
   <meta name="safebox-token" content="" />
   <link rel="icon" href="data:," />
-  <link rel="stylesheet" href="/static/styles.css?v=16" />
+  <link rel="stylesheet" href="/static/styles.css?v=17" />
 </head>
 <body>
 
@@ -219,7 +219,7 @@
                     <div class="opt-list">
                       <label class="opt"><input type="checkbox" class="switch" id="optNetwork" checked /><span class="opt-text"><span class="opt-title" data-i18n="set.net_on_title">İnternet açık</span><span class="opt-desc" data-i18n="set.net_on_desc">Trafik Wireshark biçiminde kaydedilir. Ev ağınız (modem, NAS, diğer bilgisayarlar) ve bu bilgisayar sandbox içinden engellenir; engeli kaldırma girişimi kırmızı bulgu olur.</span></span></label>
                       <label class="opt"><input type="checkbox" class="switch" id="optHttps" /><span class="opt-text"><span class="opt-title"><span data-i18n="set.https_title">HTTPS trafiğini çöz</span> <span class="chip tone-med" data-i18n="set.https_chip">Davranışı değiştirebilir</span></span><span class="opt-desc" data-i18n="set.https_desc">Sandbox içinde mitmproxy çalışır; şifreli trafiğin içeriği (gönderilen veriler, tam adresler) rapora girer. Kendi sertifikasını bekleyen programlar bağlanamayabilir. İnternet açık olmalı.</span></span></label>
-                      <label class="opt"><input type="checkbox" class="switch" id="optFakeNet" /><span class="opt-text"><span class="opt-title" data-i18n="set.fakenet_title">Sahte DNS / HTTP tuzağı (FakeNet)</span><span class="opt-desc" data-i18n="set.fakenet_desc">İnternet kapalıyken sandbox içinde sahte DNS ve HTTP sunucusu çalışır; örneğin bağlanmaya çalıştığı adresler yakalanır.</span></span></label>
+                      <label class="opt"><input type="checkbox" class="switch" id="optFakeNet" /><span class="opt-text"><span class="opt-title" data-i18n="set.fakenet_title">Sahte DNS / HTTP / HTTPS tuzağı (FakeNet)</span><span class="opt-desc" data-i18n="set.fakenet_desc">İnternet kapalıyken sandbox içinde sahte DNS ve HTTP sunucusu çalışır; örneğin bağlanmaya çalıştığı adresler yakalanır.</span></span></label>
                     </div>
                   </div>
 
@@ -419,7 +419,7 @@
         <div class="opt-list">
           <label class="opt"><input type="checkbox" class="switch" id="sbModalNet" checked /><span class="opt-text"><span class="opt-title" data-i18n="set.net_on_title">İnternet açık</span><span class="opt-desc" data-i18n="sbm.net_desc">Trafik kaydedilir; ev ağı engelli.</span></span></label>
           <label class="opt"><input type="checkbox" class="switch" id="sbModalHttps" /><span class="opt-text"><span class="opt-title"><span data-i18n="set.https_title">HTTPS trafiğini çöz</span> <span class="chip tone-med" data-i18n="set.https_chip">Davranışı değiştirebilir</span></span><span class="opt-desc" data-i18n="sbm.https_desc">Sertifika sabitleyen programlar bağlanamayabilir.</span></span></label>
-          <label class="opt"><input type="checkbox" class="switch" id="sbModFakeNet" /><span class="opt-text"><span class="opt-title" data-i18n="set.fakenet_title">Sahte DNS / HTTP tuzağı (FakeNet)</span><span class="opt-desc" data-i18n="sbm.fakenet_desc">İnternet kapalıyken bağlanılmak istenen adresleri yakalar.</span></span></label>
+          <label class="opt"><input type="checkbox" class="switch" id="sbModFakeNet" /><span class="opt-text"><span class="opt-title" data-i18n="set.fakenet_title">Sahte DNS / HTTP / HTTPS tuzağı (FakeNet)</span><span class="opt-desc" data-i18n="sbm.fakenet_desc">İnternet kapalıyken bağlanılmak istenen adresleri yakalar.</span></span></label>
         </div>
         <div class="section-title cat-sys"><span class="dot"></span> <span data-i18n="sbm.sec_env">Ortam ve kullanıcı</span></div>
         <div class="opt-list">
@@ -474,7 +474,7 @@
     </div>
   </div>
 
-  <script src="/static/i18n.js?v=16" defer></script>
-  <script src="/static/app.js?v=16" defer></script>
+  <script src="/static/i18n.js?v=17" defer></script>
+  <script src="/static/app.js?v=17" defer></script>
 </body>
 </html>

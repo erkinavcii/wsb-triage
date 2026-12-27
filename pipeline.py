@@ -3110,7 +3110,7 @@ def stage_sandbox(job: Job) -> None:
                 env_stopped = True
             except Exception as stop_err:
                 job.log(f"Ortam kapatılamadı: {stop_err}")
-        (job.tools_dir / RUN_KEY_NAME).unlink(missing_ok=True)
+        _take_back_run_key(job, job.output_dir, final=True)
         if env_started and not quarantine_done:
             quarantine_output(out)            # an error on the way here must not leave the sample's files ready to run
         if image_extracted and job.opt("delete_image_root"):

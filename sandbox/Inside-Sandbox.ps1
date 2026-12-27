@@ -803,7 +803,7 @@ function Get-HiddenChangeList {
     foreach ($r in 'HKLM:\SOFTWARE\Microsoft\SystemCertificates\ROOT\Certificates', 'HKCU:\SOFTWARE\Microsoft\SystemCertificates\Root\Certificates') {
         foreach ($k in @(Get-SubKeys $r)) {
             $th = $k.Split('\')[-1]
-            if ($th -eq $script:MitmThumb) { continue }
+            if ($th -and $th -in $script:MitmThumb, $script:FakeNetCa) { continue }
             $subj = ''
             foreach ($st in 'LocalMachine', 'CurrentUser') { if (-not $subj) { try { $subj = (Get-Item -LiteralPath "Cert:\$st\Root\$th" -ErrorAction Stop).Subject } catch {} } }
             $out += "ROOTCERT | $th = $subj"
@@ -1973,6 +1973,209 @@ $script:FakeNetState = [hashtable]::Synchronized(@{ Stop = $false; Log = $script
 $script:FakeNetWorkers = @()
 $script:FakeNetOrigDns = @()
 
+# HTTP and HTTPS answers for the no-internet mode. HTTPS needs a certificate for every name the sample asks for: it is
+# made on the spot and signed by a CA that only this sandbox trusts. Programs that check their server's certificate
+# themselves still refuse it; then only the name they asked for is known.
+$FakeNetSource = @"
+using System;
+using System.Collections;
+using System.Collections.Generic;
+using System.IO;
+using System.Net;
+using System.Net.Security;
+using System.Net.Sockets;
+using System.Security.Authentication;
+using System.Security.Cryptography;
+using System.Security.Cryptography.X509Certificates;
+using System.Text;
+using System.Threading;
+
+public static class SafeBoxNet {
+    static volatile bool stop;
+    static IList log;
+    static readonly List<TcpListener> listeners = new List<TcpListener>();
+    static readonly Dictionary<string, X509Certificate2> certs = new Dictionary<string, X509Certificate2>();
+    static readonly object gate = new object();
+    static X509Certificate2 ca;
+    static int active;
+
+    static void Add(string line) {
+        StringBuilder sb = new StringBuilder();
+        foreach (char c in line) { if (sb.Length >= 380) break; sb.Append(c < 32 || c > 126 ? '.' : c); }
+        lock (gate) { if (log.Count < 200) log.Add(sb.ToString()); }
+    }
+
+    public static X509Certificate2 MakeCa(RSA key) {
+        CertificateRequest r = new CertificateRequest("CN=SafeBox FakeNet", key, HashAlgorithmName.SHA256, RSASignaturePadding.Pkcs1);
+        r.CertificateExtensions.Add(new X509BasicConstraintsExtension(true, false, 0, true));
+        r.CertificateExtensions.Add(new X509KeyUsageExtension(X509KeyUsageFlags.KeyCertSign | X509KeyUsageFlags.CrlSign, true));
+        X509Certificate2 c = r.CreateSelfSigned(DateTimeOffset.UtcNow.AddDays(-2), DateTimeOffset.UtcNow.AddDays(30));
+        ca = new X509Certificate2(c.Export(X509ContentType.Pfx), "", X509KeyStorageFlags.Exportable);
+        return ca;
+    }
+
+    static X509Certificate2 CertFor(string name, RSA key) {
+        lock (gate) {
+            X509Certificate2 have;
+            if (certs.TryGetValue(name, out have)) return have;
+            CertificateRequest r = new CertificateRequest("CN=" + (name.Length > 60 ? "site" : name), key, HashAlgorithmName.SHA256, RSASignaturePadding.Pkcs1);
+            SubjectAlternativeNameBuilder san = new SubjectAlternativeNameBuilder();
+            san.AddDnsName(name);
+            r.CertificateExtensions.Add(san.Build());
+            r.CertificateExtensions.Add(new X509BasicConstraintsExtension(false, false, 0, false));
+            OidCollection use = new OidCollection();
+            use.Add(new Oid("1.3.6.1.5.5.7.3.1"));
+            r.CertificateExtensions.Add(new X509EnhancedKeyUsageExtension(use, false));
+            byte[] serial = Guid.NewGuid().ToByteArray();
+            serial[0] = (byte)(serial[0] & 0x7F | 1);
+            X509Certificate2 c = r.Create(ca, DateTimeOffset.UtcNow.AddDays(-1), DateTimeOffset.UtcNow.AddDays(20), serial);
+            // Windows can only use a key it has stored: through a PFX and back
+            have = new X509Certificate2(RSACertificateExtensions.CopyWithPrivateKey(c, key).Export(X509ContentType.Pfx), "", X509KeyStorageFlags.Exportable);
+            if (certs.Count < 200) certs[name] = have;
+            return have;
+        }
+    }
+
+    // Server name in a TLS ClientHello, "" when there is none
+    public static string Sni(byte[] b, int n) {
+        try {
+            if (n < 48 || b[0] != 0x16 || b[5] != 1) return "";
+            int p = 43;
+            p += 1 + b[p];
+            p += 2 + ((b[p] << 8) | b[p + 1]);
+            p += 1 + b[p];
+            int end = Math.Min(n, p + 2 + ((b[p] << 8) | b[p + 1]));
+            p += 2;
+            while (p + 4 <= end) {
+                int type = (b[p] << 8) | b[p + 1], len = (b[p + 2] << 8) | b[p + 3];
+                p += 4;
+                if (type == 0 && p + 5 <= end) {
+                    int l = (b[p + 3] << 8) | b[p + 4];
+                    if (p + 5 + l > n) return "";
+                    string s = Encoding.ASCII.GetString(b, p + 5, l).ToLowerInvariant();
+                    foreach (char c in s) if (!(c >= 'a' && c <= 'z' || c >= '0' && c <= '9' || c == '.' || c == '-' || c == '_')) return "";
+                    return s;
+                }
+                p += len;
+            }
+        } catch (IndexOutOfRangeException) { }
+        return "";
+    }
+
+    static string PeekSni(Socket s) {
+        byte[] b = new byte[8192];
+        for (int i = 0; i < 40; i++) {
+            int n = s.Receive(b, 0, b.Length, SocketFlags.Peek);
+            if (n <= 0) return "";
+            int want = n >= 5 ? 5 + ((b[3] << 8) | b[4]) : b.Length;
+            if (n >= Math.Min(want, b.Length)) return Sni(b, n);
+            Thread.Sleep(50);
+        }
+        return "";
+    }
+
+    static void Serve(Stream st, string kind, string sni) {
+        byte[] buf = new byte[65536];
+        int n = 0, head = -1;
+        while (n < buf.Length && head < 0) {
+            int r = st.Read(buf, n, buf.Length - n);
+            if (r <= 0) break;
+            n += r;
+            for (int i = Math.Max(0, n - r - 3); i + 3 < n; i++) if (buf[i] == 13 && buf[i + 1] == 10 && buf[i + 2] == 13 && buf[i + 3] == 10) { head = i + 4; break; }
+        }
+        if (n == 0) return;
+        string[] lines = Encoding.ASCII.GetString(buf, 0, head > 0 ? head : n).Split('\n');
+        string host = sni, ua = "";
+        long length = 0;
+        foreach (string raw in lines) {
+            int c = raw.IndexOf(':');
+            if (c <= 0) continue;
+            string name = raw.Substring(0, c).Trim().ToLowerInvariant(), val = raw.Substring(c + 1).Trim();
+            if (name == "host") host = val;
+            else if (name == "user-agent") ua = val;
+            else if (name == "content-length") long.TryParse(val, out length);
+            else if (name == "expect" && val.StartsWith("100")) { byte[] go = Encoding.ASCII.GetBytes("HTTP/1.1 100 Continue\r\n\r\n"); st.Write(go, 0, go.Length); }
+        }
+        while (head > 0 && n < buf.Length && n - head < length && n - head < 2048) {
+            int r = st.Read(buf, n, buf.Length - n);
+            if (r <= 0) break;
+            n += r;
+        }
+        string first = lines[0].Trim();
+        if (first.Length > 200) first = first.Substring(0, 200);
+        string line = kind + " " + first + " | Host=" + host + " | UA=" + (ua.Length > 80 ? ua.Substring(0, 80) : ua);
+        if (length > 0) line += " | Body(" + length + ")=" + (head > 0 && n > head ? Encoding.ASCII.GetString(buf, head, Math.Min(n - head, 120)) : "");
+        Add(line);
+        byte[] ok = Encoding.ASCII.GetBytes("HTTP/1.1 200 OK\r\nContent-Type: text/plain\r\nContent-Length: 2\r\nConnection: close\r\n\r\nok");
+        st.Write(ok, 0, ok.Length);
+        st.Flush();
+    }
+
+    static void Handle(TcpClient client, RSA key) {
+        try {
+            client.ReceiveTimeout = 5000;
+            client.SendTimeout = 5000;
+            if (key == null) { Serve(client.GetStream(), "HTTP", ""); return; }
+            string sni = PeekSni(client.Client);
+            try {
+                using (SslStream ssl = new SslStream(client.GetStream(), false)) {
+                    ssl.ReadTimeout = 5000;
+                    ssl.AuthenticateAsServer(CertFor(sni.Length > 0 ? sni : "localhost", key), false, SslProtocols.Tls12, false);
+                    int before = log.Count;
+                    Serve(ssl, "HTTPS", sni);
+                    if (log.Count == before) Add("TLS " + sni + " (no request sent)");
+                }
+            } catch (Exception e) { Add("TLS " + sni + " (certificate not accepted or not HTTPS: " + e.GetType().Name + ")"); }
+        } catch { } finally { try { client.Close(); } catch { } Interlocked.Decrement(ref active); }
+    }
+
+    // Returns the port it listens on, 0 when the port is taken
+    public static int Listen(IList target, int port, RSA key) {
+        log = target;
+        stop = false;
+        TcpListener l = new TcpListener(IPAddress.Loopback, port);
+        try { l.Start(); } catch (SocketException) { return 0; }
+        lock (gate) listeners.Add(l);
+        Thread t = new Thread(delegate () {
+            while (!stop) {
+                TcpClient c;
+                try { c = l.AcceptTcpClient(); } catch { break; }
+                if (Interlocked.Increment(ref active) > 40) { Interlocked.Decrement(ref active); c.Close(); continue; }
+                Thread h = new Thread(delegate () { Handle(c, key); });
+                h.IsBackground = true;
+                h.Start();
+            }
+        });
+        t.IsBackground = true;
+        t.Start();
+        return ((IPEndPoint)l.LocalEndpoint).Port;
+    }
+
+    public static void Stop() {
+        stop = true;
+        lock (gate) { foreach (TcpListener l in listeners) { try { l.Stop(); } catch { } } listeners.Clear(); }
+    }
+}
+"@
+$script:FakeNetCa = ''
+function Start-FakeNetHttps {
+    $refs = if ($PSVersionTable.PSVersion.Major -le 5) { @{ ReferencedAssemblies = @('System', 'System.Core') } } else { @{} }
+    Add-Type -TypeDefinition $FakeNetSource -ErrorAction Stop @refs
+    $http = [SafeBoxNet]::Listen($script:FakeNetLog, 80, $null)
+    $https = 0
+    try {
+        $caCert = [SafeBoxNet]::MakeCa((New-Object System.Security.Cryptography.RSACng 2048))
+        $script:FakeNetCa = $caCert.Thumbprint
+        $store = New-Object System.Security.Cryptography.X509Certificates.X509Store('Root', 'LocalMachine')
+        $store.Open('ReadWrite')
+        $store.Add((New-Object System.Security.Cryptography.X509Certificates.X509Certificate2 (, $caCert.RawData)))
+        $store.Close()
+        $https = [SafeBoxNet]::Listen($script:FakeNetLog, 443, (New-Object System.Security.Cryptography.RSACng 2048))
+    } catch { Log "FakeNet HTTPS not available: $($_.Exception.Message)" }
+    Log "FakeNet web answers: http=$($http -gt 0) https=$($https -gt 0)"
+    return ($http -gt 0)
+}
+
 function Start-FakeNet {
     if (-not $FakeNet -or $TestMode) { return }
     $script:FakeNetState.Stop = $false
@@ -2068,7 +2271,9 @@ function Start-FakeNet {
         } catch {}
     }
 
-    foreach ($sc in @($dnsScript, $httpScript)) {
+    $ownHttp = $false
+    try { $ownHttp = Start-FakeNetHttps } catch { Log "FakeNet HTTPS part failed, plain HTTP only: $($_.Exception.Message)" }
+    foreach ($sc in @($dnsScript) + $(if ($ownHttp) { @() } else { @($httpScript) })) {
         try {
             $rs = [runspacefactory]::CreateRunspace()
             $rs.Open()
@@ -2090,12 +2295,13 @@ function Start-FakeNet {
             Set-DnsClientServerAddress -InterfaceIndex $ad.ifIndex -ServerAddresses @('127.0.0.1') -ErrorAction SilentlyContinue
         } catch {}
     }
-    Log 'FakeNet sinkhole started (127.0.0.1:53 UDP, 127.0.0.1:80 TCP)'
+    Log 'FakeNet sinkhole started (127.0.0.1:53 UDP, 80 and 443 TCP)'
 }
 
 function Stop-FakeNet {
     if (-not $FakeNet -or $TestMode) { return @() }
     $script:FakeNetState.Stop = $true
+    try { [SafeBoxNet]::Stop() } catch {}
     try { if ($script:FakeNetState.Udp) { $script:FakeNetState.Udp.Close() } } catch {}
     try { if ($script:FakeNetState.Tcp) { $script:FakeNetState.Tcp.Stop() } } catch {}
     Start-Sleep -Milliseconds 300

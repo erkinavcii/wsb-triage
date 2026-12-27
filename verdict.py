@@ -77,6 +77,10 @@ _HOST_HDR_RX = re.compile(r"\bHost:\s*([a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\.
 _DOM_TOK_RX = re.compile(r"\b([a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)+)\b", re.I)
 
 
+# "HTTP GET /gate.php HTTP/1.1 | Host=evil.example" as the monitor's FakeNet writes it
+_FAKENET_WEB_RX = re.compile(r"^(?P<kind>HTTPS?) [A-Z]+ (?P<path>/\S*)(?: HTTP/[\d.]+)? \| Host=(?P<host>[A-Za-z0-9_.:-]*)$")
+
+
 def _extract_fakenet_targets(items: List[str]) -> tuple[List[str], List[str]]:
     """Extracts deduplicated domains and URLs from FakeNetRequests log lines."""
     domains: List[str] = []
@@ -92,8 +96,19 @@ def _extract_fakenet_targets(items: List[str]) -> tuple[List[str], List[str]]:
         domains.append(dom)
 
     for raw in items or []:
-        s = str(raw or "").strip()
+        # what the sample sent (body, browser name) is not an address: "Mozilla/5.0" used to end up in the IOC list
+        s = re.split(r"\s\|\s(?:UA|Body\(\d+\))=", str(raw or "").strip(), maxsplit=1)[0]
         if not s:
+            continue
+        web = _FAKENET_WEB_RX.match(s)
+        if web:
+            host = web.group("host").lower().rstrip(".")
+            if host:
+                _add_dom(re.sub(r":\d+$", "", host))
+                u = f"{web.group('kind').lower()}://{host}{web.group('path')}"
+                if u not in seen_u:
+                    seen_u.add(u)
+                    urls.append(u)
             continue
         for u in _URL_RX.findall(s):
             if u not in seen_u:
@@ -106,7 +121,7 @@ def _extract_fakenet_targets(items: List[str]) -> tuple[List[str], List[str]]:
             _add_dom(hm)
         for tok in _DOM_TOK_RX.findall(s):
             tl = tok.lower()
-            if _clean_ip(tl) or tl.endswith(_FAKENET_FILE_EXT_SKIP):
+            if _clean_ip(tl) or tl.endswith(_FAKENET_FILE_EXT_SKIP) or tl.rsplit(".", 1)[-1].isdigit():
                 continue
             _add_dom(tl)
     return domains, urls

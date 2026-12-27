@@ -529,3 +529,77 @@ def test_monitor_and_host_compute_the_same_seal(tmp_path):
 def test_monitor_waits_until_the_key_is_gone_before_the_sample_starts():
     ps = (ROOT / "sandbox" / "Inside-Sandbox.ps1").read_text(encoding="utf-8")
     assert ps.index("$SealKey = $null") < ps.index("\nWait-KeyGone\n") < ps.index("$startedAt = Get-Date\nif ($targetFile")
+
+
+# ---------------------------------------------------------------- FakeNet web answers
+def _fakenet_talk(shell, tmp_path, rsa="(New-Object System.Security.Cryptography.RSACng 2048)"):
+    """Starts the monitor's own SafeBoxNet on free ports, talks to it like a program would, returns its log."""
+    import socket
+    import ssl
+    ps = (ROOT / "sandbox" / "Inside-Sandbox.ps1").read_text(encoding="utf-8")
+    src = ps[ps.index("$FakeNetSource = @\""):ps.index("$script:FakeNetCa = ''")]
+    script = tmp_path / "net.ps1"
+    script.write_text(src + f"""
+$refs = if ($PSVersionTable.PSVersion.Major -le 5) {{ @{{ ReferencedAssemblies = @('System', 'System.Core') }} }} else {{ @{{}} }}
+Add-Type -TypeDefinition $FakeNetSource -ErrorAction Stop @refs
+$log = [System.Collections.ArrayList]::Synchronized((New-Object System.Collections.ArrayList))
+$ca = [SafeBoxNet]::MakeCa({rsa})
+$http = [SafeBoxNet]::Listen($log, 0, $null)
+$https = [SafeBoxNet]::Listen($log, 0, {rsa})
+[Console]::Out.WriteLine("$http $https " + [Convert]::ToBase64String($ca.RawData)); [Console]::Out.Flush()
+[void][Console]::In.ReadLine()
+Start-Sleep -Milliseconds 300
+[SafeBoxNet]::Stop()
+ConvertTo-Json -Compress @($log | ForEach-Object {{ [string]$_ }})
+""", encoding="utf-8")
+    p = subprocess.Popen([shell, "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", str(script)], stdin=subprocess.PIPE,
+                         stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, encoding="utf-8")
+    try:
+        first = p.stdout.readline().split()
+        assert len(first) == 3, p.communicate(timeout=60)
+        http, https = int(first[0]), int(first[1])
+        ctx = ssl.create_default_context(cadata="-----BEGIN CERTIFICATE-----\n" + first[2] + "\n-----END CERTIFICATE-----\n")
+        ctx.verify_flags &= ~getattr(ssl, "VERIFY_X509_STRICT", 0)     # Python 3.13+ asks for more than Windows does
+
+        def ask(sock, *parts):
+            for x in parts:
+                sock.sendall(x)
+            got = b""
+            while chunk := sock.recv(4096):
+                got += chunk
+            return got
+        with socket.create_connection(("127.0.0.1", http), timeout=20) as s:
+            assert ask(s, b"GET /a.txt HTTP/1.1\r\nHost: plain.example\r\nUser-Agent: Mozilla/5.0\r\n\r\n").endswith(b"ok")
+        for name in ("c2.example", "other.example"):               # one certificate per name, checked by the client
+            with socket.create_connection(("127.0.0.1", https), timeout=20) as raw, ctx.wrap_socket(raw, server_hostname=name) as s:
+                assert ask(s, b"POST /gate.php HTTP/1.1\r\nHost: " + name.encode() + b"\r\nContent-Length: 9\r\n\r\n", b"id=pc.one").endswith(b"ok")
+        with socket.create_connection(("127.0.0.1", https), timeout=20) as raw, pytest.raises(ssl.SSLError):
+            ssl.create_default_context().wrap_socket(raw, server_hostname="pinned.example")
+        with socket.create_connection(("127.0.0.1", https), timeout=20) as s:
+            ask(s, b"not tls at all")
+        out, err = p.communicate("\n", timeout=60)
+        return json.loads(out)
+    finally:
+        p.kill()
+
+
+def _check_fakenet_log(log):
+    import verdict
+    assert any(x.startswith("HTTP GET /a.txt HTTP/1.1 | Host=plain.example | UA=Mozilla/5.0") for x in log), log
+    assert any(x.startswith("HTTPS POST /gate.php HTTP/1.1 | Host=c2.example") and "Body(9)=id=pc.one" in x for x in log), log
+    assert any(x.startswith("TLS pinned.example (") for x in log), log
+    domains, urls = verdict._extract_fakenet_targets(log)
+    assert set(domains) == {"plain.example", "c2.example", "other.example", "pinned.example"}
+    assert set(urls) == {"http://plain.example/a.txt", "https://c2.example/gate.php", "https://other.example/gate.php"}
+
+
+@windows_only
+def test_fakenet_answers_https_with_a_certificate_per_name(tmp_path):
+    _check_fakenet_log(_fakenet_talk("powershell", tmp_path))
+
+
+def test_fakenet_targets_leave_out_versions_and_what_was_sent():
+    import verdict
+    lines = ["HTTP GET /x?a=b.c HTTP/1.1 | Host=evil.example:8080 | UA=Mozilla/5.0 (Windows NT 10.0) Chrome/120.0.0.0",
+             "DNS dns.example -> 127.0.0.1 (qtype=1)", "TLS sni.example (no request sent)", "HTTP GET / HTTP/1.1 | Host= | UA=x.y"]
+    assert verdict._extract_fakenet_targets(lines) == (["evil.example", "dns.example", "sni.example"], ["http://evil.example:8080/x?a=b.c"])
