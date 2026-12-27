@@ -787,7 +787,8 @@ $Conns = @{}
 $DnsSeen = @{}
 $script:RootPid = $null
 $MonitorNames = @('pktmon.exe', 'procmon.exe', 'procmon64.exe', 'wmiprvse.exe', 'conhost.exe', 'auditpol.exe', 'mitmdump.exe', 'windows-redirector.exe')
-$SuspiciousCmdRx = '(?i)-enc(odedcommand)?\s|frombase64string|downloadstring|downloadfile|invoke-webrequest|\biwr\b|invoke-expression|\biex\b|start-bitstransfer|add-mppreference|set-mppreference|-windowstyle\s+hidden|-w\s+hidden|vssadmin.*delete|bcdedit|wevtutil\s+cl|certutil.*(-urlcache|-decode)|bitsadmin.*/transfer|mshta\s+http|regsvr32.*/i:http|rundll32.*javascript|schtasks.*/create|reg\s+add.*\\run\b|netsh\s+advfirewall\s+set.*off|cmd.*/c.*del.*\\'
+# PowerShell takes any shortened form of its switches: -e, -ec, -enco..., /enc, -w h, -win 1.
+$SuspiciousCmdRx = '(?i)-enc(odedcommand)?\s|(powershell|pwsh)\b.*\s([-/\u2010-\u2015]e(c|(n(c(o(d(e(d(c(o(m(m(a(n(d)?)?)?)?)?)?)?)?)?)?)?)?))?\s+[''"]?[A-Za-z0-9+/=]{12,}|[-/\u2010-\u2015]w[a-z]{0,10}\s+(h[a-z]*|1)\b)|frombase64string|downloadstring|downloadfile|invoke-webrequest|\biwr\b|invoke-expression|\biex\b|start-bitstransfer|add-mppreference|set-mppreference|[-/]w[a-z]{0,10}\s+hidden\b|vssadmin.*delete|bcdedit|wevtutil\s+cl|certutil.*(-urlcache|-decode)|bitsadmin.*/transfer|mshta\s+http|regsvr32.*/i:http|rundll32.*javascript|schtasks.*/create|reg\s+add.*\\run\b|netsh\s+advfirewall\s+set.*off|cmd.*/c.*del.*\\'
 
 $script:RetiredSeq = 0
 function Add-Proc([int]$ProcId, [int]$ParentId, [string]$Name, [string]$Path, [string]$Cmd, [string]$SeenAt = '') {

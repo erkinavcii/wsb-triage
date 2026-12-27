@@ -3188,6 +3188,34 @@
   {
    "tr": "Statik inceleme en şüpheli dosyalarla sınırlı kaldı: {0} imzasız program dosyası incelenmedi.",
    "en": "Static analysis was limited to the most suspicious files: {0} unsigned program files were not analyzed."
+  },
+  {
+   "tr": "Parçalanmış metin birleştirme",
+   "en": "Text cut into pieces, joined"
+  },
+  {
+   "tr": "Bozuk Program Yapısı",
+   "en": "Damaged program structure"
+  },
+  {
+   "tr": "Windows programı ({0}). Analiz araçlarını yanıltmak için bilerek bozulmuş ya da dosya eksik inmiş olabilir.",
+   "en": "Windows program ({0}). It may have been damaged on purpose to mislead analysis tools, or the file may be incomplete."
+  },
+  {
+   "tr": "bir bölümü okunamadı",
+   "en": "a part of it could not be read"
+  },
+  {
+   "tr": "yapısı bozuk, okunamadı",
+   "en": "its structure is damaged, could not be read"
+  },
+  {
+   "tr": "Program uzantılı dosyada Windows program yapısı yok (çok eski bir DOS programı ya da bozuk dosya).",
+   "en": "The file has a program's extension but no Windows program structure (a very old DOS program or a damaged file)."
+  },
+  {
+   "tr": "{0} (büyük dosyanın orta bölümünde)",
+   "en": "{0} (in the middle of a big file)"
   }
  ],
  "internal": [

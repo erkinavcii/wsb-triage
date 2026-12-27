@@ -9,9 +9,12 @@ import struct
 import subprocess
 import json
 import zipfile
+import zlib
+from collections import Counter
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Dict, List, Any, Optional
+from urllib.parse import urlsplit
 
 import pefile
 
@@ -56,6 +59,10 @@ API_COMBOS = [
     (8, "Hata ayıklayıcıdan gizlenme", [("NtSetInformationThread",), ("CheckRemoteDebuggerPresent", "NtQueryInformationProcess")]),
 ]
 
+# PowerShell accepts every shortened form of -EncodedCommand (-e, -ec, -en, -enco...), with "/" or a long dash as well.
+_ENC_TAIL = "ncodedcommand"
+_ENC_FLAG = r"[-/\u2010-\u2015]e(?:c|" + "".join(f"(?:{c}" for c in _ENC_TAIL) + ")?" * (len(_ENC_TAIL) - 1) + "))?"
+
 SCRIPT_EXTENSIONS = {".bat", ".cmd", ".ps1", ".vbs", ".vbe", ".js", ".jse", ".wsf", ".hta", ".reg"}
 CONFIG_EXTENSIONS = {".pimx", ".iss", ".inf", ".ini"}
 
@@ -91,7 +98,7 @@ STRING_SIGNATURES = [
         "category": "Gizli Komut Çalıştırma / Defender Atlatma",
         "severity": "high", "escalate": (2, "critical"),
         "patterns": [
-            r"powershell[^\r\n]{0,80}\s-e(nc|ncodedcommand)?\s", r"-WindowStyle\s+Hidden", r"FromBase64String",
+            r"(?:powershell|pwsh)[^\r\n]{0,80}\s" + _ENC_FLAG + r"\s", r"[-/]w[a-z]{0,10}\s+hidden\b", r"FromBase64String",
             r"DownloadString\(", r"Invoke-Expression|\bIEX\s*\(", r"Add-MpPreference\s+-Exclusion", r"Set-MpPreference\s+-Disable",
             r"certutil[^\r\n]{0,40}-urlcache", r"bitsadmin[^\r\n]{0,40}/transfer", r"mshta\s+https?:", r"regsvr32[^\r\n]{0,40}/i:https?:",
             r"vssadmin[^\r\n]{0,40}delete\s+shadows", r"wevtutil\s+cl\b"
@@ -143,15 +150,11 @@ def calculate_hashes(file_path: str) -> Dict[str, str]:
 def calculate_entropy(data: bytes) -> float:
     if not data:
         return 0.0
-    occurences = [0] * 256
-    for byte in data:
-        occurences[byte] += 1
     entropy = 0.0
     length = len(data)
-    for count in occurences:
-        if count:
-            p_x = count / length
-            entropy -= p_x * math.log2(p_x)
+    for count in Counter(data).values():
+        p_x = count / length
+        entropy -= p_x * math.log2(p_x)
     return round(entropy, 2)
 
 
@@ -195,11 +198,61 @@ def check_authenticode_signatures(file_paths: List[str]) -> Dict[str, Dict[str, 
     return results
 
 
+TEXT_SCRIPT_EXTENSIONS = SCRIPT_EXTENSIONS | {".psm1", ".psd1", ".html", ".htm", ".xhtml", ".svg", ".py", ".sh", ".vba", ".sct", ".wsc", ".url"}
+
+
+def decode_script_text(data: bytes) -> str:
+    """A script as text, whatever it was saved as; long dashes become "-" (PowerShell treats them the same)."""
+    data = data[:8 * 1024 * 1024]
+    if data[:2] in (b"\xff\xfe", b"\xfe\xff"):
+        text = data.decode("utf-16", "replace")
+    elif data[:200].count(0) > 20:
+        text = data.decode("utf-16le", "replace")
+    else:
+        try:
+            text = data.decode("utf-8-sig")
+        except UnicodeDecodeError:
+            text = data.decode("cp1254", "replace")
+    return re.sub("[\u2010-\u2015\u2212]", "-", re.sub("[\u200b-\u200f\u2060\ufeff]", "", text))
+
+
 def extract_printable_strings(data: bytes, min_len: int = 5) -> str:
     # Extract ASCII and UTF-16LE strings
     ascii_strings = [m.group(0).decode("ascii", errors="ignore") for m in re.finditer(rb"[\x20-\x7e]{" + str(min_len).encode() + rb",}", data)]
     utf16_strings = [m.group(0).decode("utf-16le", errors="ignore") for m in re.finditer(rb"(?:[\x20-\x7e]\x00){" + str(min_len).encode() + rb",}", data)]
     return "\n".join(ascii_strings + utf16_strings)
+
+
+# Certificate authorities, schema addresses and Microsoft / Adobe: in almost every program, so not worth listing.
+_BORING_URL_HOSTS = (
+    "digicert.com", "digicert.cn", "verisign.com", "symantec.com", "symcb.com", "symcd.com", "thawte.com", "geotrust.com",
+    "sectigo.com", "comodoca.com", "comodo.com", "usertrust.com", "globalsign.com", "globalsign.net", "entrust.net",
+    "godaddy.com", "starfieldtech.com", "certum.pl", "ssl.com", "letsencrypt.org", "lencr.org", "quovadisglobal.com",
+    "microsoft.com", "adobe.com", "w3.org", "xml.org", "xmlsoap.org", "openxmlformats.org", "purl.org",
+)
+_URL_TEXT_RX = re.compile(r"https?://[a-zA-Z0-9\-\._~:/\?#\[\]@!\$&'\(\)\*\+,;=%]{4,200}", re.I)
+
+
+def extract_interesting_urls(text: str, limit: int = 30) -> List[str]:
+    """Web addresses in a text, in the order they appear. The boring ones are recognized by their host: comparing the
+    whole address would hide http://evil.example/microsoft.com and microsoft.com.evil.example."""
+    out: List[str] = []
+    seen: set = set()
+    for m in _URL_TEXT_RX.finditer(text):
+        u = m.group(0).rstrip(".,;)'")
+        if u in seen:
+            continue
+        seen.add(u)
+        try:
+            host = (urlsplit(u).hostname or "").lower().rstrip(".")
+        except ValueError:
+            host = ""
+        if "." not in host or any(host == d or host.endswith("." + d) for d in _BORING_URL_HOSTS):
+            continue
+        out.append(u)
+        if len(out) >= limit:
+            break
+    return out
 
 
 _IP_PREFIX_SKIP_RX = re.compile(r"(?:version|fileversion|productversion|assemblyversion|assembly|oid|build|\bv)\s*[:=\"']?\s*$", re.I)
@@ -244,7 +297,7 @@ def extract_interesting_ips(extracted_text: str) -> List[str]:
 
 
 _PS_B64_RX = re.compile(
-    r"(?i)(?:-e(?:nc(?:odedcommand)?)?\s+|FromBase64String\(\s*['\"])([A-Za-z0-9+/=]{20,})(?:['\"]\s*\))?"
+    r"(?i)(?:" + _ENC_FLAG + r"\s+['\"]?|FromBase64String\(\s*['\"])([A-Za-z0-9+/=]{20,})(?:['\"]\s*\))?"
 )
 
 
@@ -258,42 +311,93 @@ def _looks_printable(s: str) -> bool:
 _CARET_DEOBF_KEEP_RX = re.compile(
     r"(?i)(powershell|https?://|certutil|bitsadmin|mshta|invoke-webrequest|cmd\s*/c|sc\s+(?:stop|delete)|schtasks)"
 )
+_HIDDEN_WORDS_RX = re.compile(
+    r"(?i)(powershell|https?://|certutil|bitsadmin|mshta|invoke-(?:webrequest|expression|restmethod)|\biex\b|download(?:string|file|data)|"
+    r"frombase64string|wscript\.shell|shell\.application|activexobject|xmlhttp|adodb\.stream|urldownloadtofile|reflection\.assembly|"
+    r"virtualalloc|add-mppreference|set-mppreference|amsiutils|regsvr32|rundll32|schtasks|cmd(?:\.exe)?\s*/c)")
+_MAX_SNIPPETS = 15
+_MAX_JOIN_TEXT = 2 * 1024 * 1024
+
+
+def _decode_base64_text(b64: str) -> str:
+    """The text inside a Base64 block: UTF-16 (PowerShell) or UTF-8, unpacked first when it is GZip / Deflate data.
+    "" when it is not text (an encrypted or binary payload)."""
+    try:
+        raw = base64.b64decode(b64 + "=" * ((-len(b64)) % 4), validate=False)
+    except ValueError:
+        return ""
+    for wbits in ((31,) if raw[:2] == b"\x1f\x8b" else (-15, 15) if len(raw) > 40 else ()):
+        try:
+            raw = zlib.decompressobj(wbits).decompress(raw, 1024 * 1024) or raw
+            break
+        except zlib.error:
+            continue
+    tries = ["utf-8"]
+    # PowerShell -EncodedCommand is UTF-16LE (alternating null bytes for ASCII)
+    if len(raw) >= 4 and raw[1::2].count(0) >= max(2, len(raw) // 4):
+        tries.insert(0, "utf-16le")
+    for enc in tries:
+        cand = raw.decode(enc, errors="ignore").strip("\x00\r\n ")
+        if _looks_printable(cand):
+            return cand
+    return ""
+
+
+def _char(code: str) -> str:
+    try:
+        n = int(code, 0)
+        return chr(n) if n in (9, 10, 13) or 32 <= n < 0x3000 else ""
+    except ValueError:
+        return ""
+
+
+def _join_split_strings(text: str) -> str:
+    """Undoes the usual ways of cutting a word into pieces: back-ticks and ('Down'+'load') in PowerShell, "a" & "b" and
+    Chr(..) in VBScript, fromCharCode(..) and \\x41 in JavaScript, "{1}{0}" -f 'b','a'."""
+    out = re.sub(r"(?i)`(?=[a-z])", "", text)
+    out = re.sub(r"(?i)\[char\]\s*\(?\s*(0x[0-9a-f]+|\d+)\s*\)?", lambda m: "'" + _char(m.group(1)) + "'", out)
+    out = re.sub(r"(?i)\bchrw?\$?\s*\(\s*(&h[0-9a-f]+|\d+)\s*\)",
+                 lambda m: '"' + _char(re.sub("(?i)&h", "0x", m.group(1))) + '"', out)
+    out = re.sub(r"(?i)String\.fromCharCode\(\s*([0-9a-fx,\s]{1,20000})\)",
+                 lambda m: '"' + "".join(_char(c.strip()) for c in m.group(1).split(",")) + '"', out)
+    out = re.sub(r"\\x([0-9a-fA-F]{2})", lambda m: _char("0x" + m.group(1)), out)
+    out = re.sub(r"\\u00([0-9a-fA-F]{2})", lambda m: _char("0x" + m.group(1)), out)
+
+    def fill(m: "re.Match") -> str:
+        args = re.findall(r"""'([^']*)'|"([^"]*)\"""", m.group(2))
+        vals = [a or b for a, b in args]
+        return "'" + re.sub(r"\{(\d+)\}", lambda n: vals[int(n.group(1))] if int(n.group(1)) < len(vals) else "", m.group(1)) + "'"
+    out = re.sub(r"""["']((?:\{\d+\}|[^"'{}\r\n]){2,400})["']\s*-f\s*((?:\s*,?\s*(?:'[^']*'|"[^"]*"))+)""", fill, out)
+    for _ in range(2):
+        out = re.sub(r"""(['"])\s*[+&]\s*(['"])""", lambda m: "" if m.group(1) == m.group(2) else m.group(0), out)
+    return out
 
 
 def deobfuscate_script(text: str, allow_caret: bool = True) -> List[Dict[str, str]]:
-    """Best-effort decoding of Base64 PowerShell payloads and caret-obfuscated batch lines."""
+    """Best-effort decoding of Base64 PowerShell payloads, caret-obfuscated batch lines and words cut into pieces.
+    What comes out is decoded again (a script inside a script), up to three layers."""
     snippets: List[Dict[str, str]] = []
     seen: set = set()
-    for m in _PS_B64_RX.finditer(text):
-        b64 = m.group(1)
-        pad = (-len(b64)) % 4
-        try:
-            raw = base64.b64decode(b64 + ("=" * pad), validate=False)
-        except Exception:
-            continue
-        if not raw:
-            continue
-        decoded = ""
-        # PowerShell -EncodedCommand is UTF-16LE (alternating null bytes for ASCII)
-        if len(raw) >= 4 and raw[1::2].count(0) >= max(2, len(raw) // 4):
-            try:
-                cand = raw.decode("utf-16le", errors="ignore").strip("\x00\r\n ")
-                if _looks_printable(cand):
-                    decoded = cand
-            except Exception:
-                pass
-        if not decoded:
-            try:
-                cand = raw.decode("utf-8", errors="ignore").strip("\x00\r\n ")
-                if _looks_printable(cand):
-                    decoded = cand
-            except Exception:
-                pass
-        if decoded and decoded not in seen:
+
+    def add(kind: str, decoded: str) -> None:
+        if decoded and decoded not in seen and len(snippets) < _MAX_SNIPPETS:
             seen.add(decoded)
-            snippets.append({"kind": "Base64 / PowerShell", "decoded": decoded[:4000]})
-            if len(snippets) >= 10:
-                break
+            snippets.append({"kind": kind, "decoded": decoded[:4000]})
+
+    layer = [text]
+    for _depth in range(3):
+        deeper: List[str] = []
+        for t in layer:
+            for m in _PS_B64_RX.finditer(t):
+                decoded = _decode_base64_text(m.group(1))
+                if decoded and decoded not in seen:
+                    add("Base64 / PowerShell", decoded)
+                    deeper.append(decoded)
+                    if len(deeper) >= 10:
+                        break
+        layer = deeper
+        if not layer:
+            break
 
     if allow_caret:
         for line in text.splitlines():
@@ -303,12 +407,17 @@ def deobfuscate_script(text: str, allow_caret: bool = True) -> List[Dict[str, st
                 continue
             norm = re.sub(r"\^([A-Za-z0-9_.:/\\-])", r"\1", line)
             if norm != line and _CARET_DEOBF_KEEP_RX.search(norm):
-                key = norm[:1000]
-                if key not in seen:
-                    seen.add(key)
-                    snippets.append({"kind": "Batch caret temizliği", "decoded": norm[:4000]})
-                    if len(snippets) >= 15:
-                        break
+                add("Batch caret temizliği", norm)
+        # Words that appear only once the pieces are put together were hidden on purpose.
+        for t in [text[:_MAX_JOIN_TEXT]] + [s["decoded"] for s in snippets]:
+            joined = _join_split_strings(t)
+            if joined == t:
+                continue
+            before = {w.lower() for w in _HIDDEN_WORDS_RX.findall(t)}
+            for line in joined.splitlines():
+                new = {w.lower() for w in _HIDDEN_WORDS_RX.findall(line)} - before
+                if new:
+                    add("Parçalanmış metin birleştirme", line.strip())
     return snippets
 
 
@@ -775,9 +884,25 @@ def analyze_pe_file(file_path: str, raw_data: bytes, file_size: Optional[int] = 
                     pe_info["anomaly_points"] += 8
 
         pe.close()
-    except Exception:
-        pass
+    except Exception as e:  # noqa: BLE001 - pefile raises many kinds of errors on damaged files
+        pe_info["parse_error"] = str(e)[:200] or type(e).__name__
     return pe_info
+
+
+def inspect_broken_program(ext: str, data: bytes, pe_info: Dict[str, Any]) -> List[Dict[str, Any]]:
+    """A file that starts like a Windows program but cannot be read as one, or only in part. Without this it would look
+    like a harmless data file: no signature check, no import check, no points."""
+    if data[:2] != b"MZ" or not pe_info.get("parse_error"):
+        return []
+    off = struct.unpack_from("<I", data, 0x3C)[0] if len(data) >= 0x40 else 0
+    if data[off:off + 4] == b"PE\0\0":
+        what = "bir bölümü okunamadı" if pe_info["is_pe"] else "yapısı bozuk, okunamadı"
+        return [{"category": "Bozuk Program Yapısı", "severity": "medium", "points": 20,
+                 "description": f"Windows programı ({what}). Analiz araçlarını yanıltmak için bilerek bozulmuş ya da dosya eksik inmiş olabilir."}]
+    if ext in {".exe", ".dll", ".scr", ".sys", ".cpl", ".pif"}:
+        return [{"category": "Bozuk Program Yapısı", "severity": "medium", "points": 10,
+                 "description": "Program uzantılı dosyada Windows program yapısı yok (çok eski bir DOS programı ya da bozuk dosya)."}]
+    return []
 
 
 _SPOOF_VENDORS_RX = re.compile(
@@ -820,6 +945,28 @@ def match_string_signatures(text: str) -> List[Dict[str, Any]]:
     return string_findings
 
 
+_MIDDLE_CHUNK = 16 * 1024 * 1024
+_MIDDLE_MAX = 512 * 1024 * 1024
+
+
+def _scan_middle(path: Path, start: int, end: int) -> List[Dict[str, Any]]:
+    """YARA over the part of a big file between its head and tail. A hit there counts as a weak sign (a note): programs
+    of this size carry whole browser engines, which hold many of the same texts."""
+    out: List[Dict[str, Any]] = []
+    try:
+        with open(path, "rb") as f:
+            pos = start
+            while pos < min(end, start + _MIDDLE_MAX):
+                f.seek(max(0, pos - 4096))                # a little overlap, for a text on the border
+                for hit in yara_scanner.scan_bytes(f.read(_MIDDLE_CHUNK + 4096), path.name):
+                    out.append({**hit, "severity": "medium", "score": min(10, int(hit.get("score") or 10)),
+                                "description": f"{hit.get('description')} (büyük dosyanın orta bölümünde)"})
+                pos += _MIDDLE_CHUNK
+    except OSError:
+        pass
+    return out
+
+
 def analyze_single_file(file_path: str, sig_info: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
     path_obj = Path(file_path)
     file_size = path_obj.stat().st_size
@@ -853,6 +1000,9 @@ def analyze_single_file(file_path: str, sig_info: Optional[Dict[str, Any]] = Non
         extracted_text += "\n" + extract_printable_strings(tail_data)
 
     ext = path_obj.suffix.lower()
+    if ext in TEXT_SCRIPT_EXTENSIONS and not pe_info["is_pe"]:
+        if not sample_data.isascii():     # printable-string extraction cuts the text at every other letter
+            extracted_text = decode_script_text(sample_data) + "\n" + extracted_text
     lnk_info = parse_lnk(sample_data) if (ext == ".lnk" or sample_data[:4] == b"\x4c\x00\x00\x00") else None
     if lnk_info:
         lnk_parts = [lnk_info.get(k, "") for k in ("local_base_path", "relative_path", "working_dir", "arguments", "description")]
@@ -891,6 +1041,7 @@ def analyze_single_file(file_path: str, sig_info: Optional[Dict[str, Any]] = Non
         + inspect_pdf_file(sample_data)
         + inspect_msi_file(ext, sample_data)
         + inspect_installer_config(path_obj, ext, extracted_text)
+        + inspect_broken_program(ext, sample_data, pe_info)
     )
     if lnk_info:
         cmd_blob = " ".join(lnk_info.get(k, "") for k in ("local_base_path", "relative_path", "arguments"))
@@ -905,10 +1056,7 @@ def analyze_single_file(file_path: str, sig_info: Optional[Dict[str, Any]] = Non
     string_findings = match_string_signatures(extracted_text)
 
     # Extract URLs and IPv4 addresses of interest
-    urls = list(set(re.findall(r"https?://[a-zA-Z0-9\-\._~:/\?#\[\]@!\$&'\(\)\*\+,;=%]{8,120}", extracted_text)))
-    # Filter out standard certificate authority URLs
-    benign_domains = ("digicert.com", "verisign.com", "symantec.com", "microsoft.com", "sectigo.com", "comodoca.com", "globalsign.com", "adobe.com", "w3.org", "xml.org", "schemas.microsoft.com", "ocsp.", "crl.")
-    interesting_urls = [u for u in urls if not any(bd in u.lower() for bd in benign_domains)][:15]
+    interesting_urls = extract_interesting_urls(extracted_text)
     interesting_ips = extract_interesting_ips(extracted_text)
 
     # Risk Scoring (0 - 100)
@@ -975,6 +1123,8 @@ def analyze_single_file(file_path: str, sig_info: Optional[Dict[str, Any]] = Non
     yara_raw = yara_scanner.scan_bytes(sample_data, path_obj.name)
     if tail_data:
         yara_raw.extend(yara_scanner.scan_bytes(tail_data, path_obj.name))
+    if file_size > len(sample_data) + len(tail_data):
+        yara_raw.extend(_scan_middle(path_obj, len(sample_data), file_size - len(tail_data)))
     if deobfuscated_snippets:
         dec_bytes = "\n".join(s["decoded"] for s in deobfuscated_snippets).encode("utf-8", errors="ignore")
         yara_raw.extend(yara_scanner.scan_bytes(dec_bytes, path_obj.name))

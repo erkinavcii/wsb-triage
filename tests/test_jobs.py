@@ -9,7 +9,7 @@ from pathlib import Path
 import pytest
 
 import pipeline
-from conftest import bare_job, wait_job
+from conftest import REAL_ARRANGE_WINDOW, bare_job, wait_job
 
 
 def test_sandbox_cannot_start_twice(tmp_path, monkeypatch):
@@ -304,7 +304,7 @@ def test_show_window_waits_for_desktop_and_reopens_lost_viewer(tmp_path, monkeyp
                         lambda front=True, reconnect=True: arranged.append((front, reconnect)) or {"message": "ok"})
     monkeypatch.setattr(pipeline.sbm, "find_windows_of", lambda names: [])        # viewer gone
     monkeypatch.setattr(pipeline.sbm, "sandbox_state", lambda: True)               # sandbox still running
-    pipeline._arrange_sandbox_window_when_ready(job, True)
+    REAL_ARRANGE_WINDOW(job, True)
     time.sleep(0.5)
     assert arranged == []                                   # desktop not up yet: the connecting window is left alone
     (job.output_dir / "status.txt").write_text("Izleniyor", encoding="utf-8")

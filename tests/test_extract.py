@@ -473,8 +473,8 @@ def test_locked_inner_archive_that_cannot_be_opened_is_a_note(tmp_path, run_job,
 
 def test_password_words_are_told_from_ordinary_text(tmp_path):
     job = bare_job(tmp_path)
-    (tmp_path / "a.txt").write_text("Password protected archive. The password is hunter2.\npass 1234 | PW: \"x y\"\npassword required")
-    (tmp_path / "b.nfo").write_text("Parola → gizli_99")
+    (tmp_path / "a.txt").write_text("Password protected archive. The password is hunter2.\npass 1234 | PW: \"x y\"\npassword required", encoding="utf-8")
+    (tmp_path / "b.nfo").write_text("Parola → gizli_99", encoding="utf-8")
     got = pipeline._password_candidates(job, tmp_path)
     assert got[0] == "infected" and {"hunter2", "1234", "gizli_99"} <= set(got)
     assert not {"protected", "required"} & set(got)

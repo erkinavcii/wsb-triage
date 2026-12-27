@@ -2,6 +2,7 @@
 the analysis, fill the memory or make the host read or change another file."""
 import json
 import os
+import time
 
 import pytest
 
@@ -80,7 +81,11 @@ def test_an_error_in_the_verdict_does_not_leave_the_analysis_running(tmp_path, m
         raise ValueError("boom")
     monkeypatch.setattr(pipeline, "compute_verdict", broken)
     job = run_job(sample)
-    saved = json.loads((job.case_dir / "state.json").read_text(encoding="utf-8"))
+    for _ in range(50):                      # the last save comes right after the status changes
+        saved = json.loads((job.case_dir / "state.json").read_text(encoding="utf-8"))
+        if saved["status"] != "running" and any("boom" in line["msg"] for line in saved["log"]):
+            break
+        time.sleep(0.1)
     assert saved["status"] == "error"
     assert any("boom" in line["msg"] for line in saved["log"])
 

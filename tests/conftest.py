@@ -19,6 +19,9 @@ SYSTEM32 = Path(os.environ.get("WINDIR", r"C:\Windows")) / "System32"
 windows_only = pytest.mark.skipif(not WINDOWS, reason="needs Windows (Authenticode, PowerShell, System32 binaries)")
 
 
+REAL_ARRANGE_WINDOW = pipeline._arrange_sandbox_window_when_ready
+
+
 @pytest.fixture(autouse=True)
 def isolated(tmp_path, monkeypatch):
     """Own cases/ folder, no antivirus pause, no VT key, no network."""
@@ -34,6 +37,8 @@ def isolated(tmp_path, monkeypatch):
     monkeypatch.setattr(vt_client.requests, "get", no_network)
     monkeypatch.setattr(vt_client.requests, "post", no_network)
     monkeypatch.setattr(pipeline, "_NOTIFY_ALLOW", False)
+    # The window watcher is a background thread that would outlive its test (and spin on another test's fake clock).
+    monkeypatch.setattr(pipeline, "_arrange_sandbox_window_when_ready", lambda *a, **k: None)
     # the CAPE family/config extractor is an optional local install: tests never depend on it
     monkeypatch.setattr(pipeline, "config_extractor_available", lambda: False)
     # capa / FLOSS likewise (and they take minutes per file)
