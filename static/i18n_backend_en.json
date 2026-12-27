@@ -3480,6 +3480,106 @@
   {
    "tr": "Yardım dosyaları (.chm) açılınca betik çalıştırabilir; bilinmeyen kaynaktan geldiyse açmayın.",
    "en": "Help files (.chm) can run scripts when opened; do not open one from an unknown source."
+  },
+  {
+   "tr": "Güvenilen kök sertifika eklendi; bununla sahte siteler ve sahte imzalar geçerli görünebilir",
+   "en": "A trusted root certificate was added; fake sites and fake signatures can look valid with it"
+  },
+  {
+   "tr": "Windows'un az bilinen bir başlatma noktasına kayıt eklendi",
+   "en": "An entry was added to a little-known Windows autostart location"
+  },
+  {
+   "tr": "Yönetici onayını (UAC) atlatmakta kullanılan kayıt yazıldı",
+   "en": "A registry entry used to bypass the administrator prompt (UAC) was written"
+  },
+  {
+   "tr": "Windows korumaları gevşetildi",
+   "en": "Windows protections were weakened"
+  },
+  {
+   "tr": "Uzak masaüstü (RDP) bağlantısı açıldı",
+   "en": "Remote Desktop (RDP) connections were turned on"
+  },
+  {
+   "tr": "Ağ trafiğini başka adrese yönlendiren kural eklendi (portproxy)",
+   "en": "A rule forwarding network traffic to another address was added (portproxy)"
+  },
+  {
+   "tr": "Yeni Windows kullanıcı hesabı oluşturuldu ya da etkinleştirildi",
+   "en": "A new Windows user account was created or enabled"
+  },
+  {
+   "tr": "Tarayıcıya kaldırılamayan uzantı zorla yüklendi",
+   "en": "A browser extension that cannot be removed was force-installed"
+  },
+  {
+   "tr": "İnternet trafiği dışarıdaki bir vekil sunucuya (proxy) yönlendirildi",
+   "en": "Internet traffic was redirected to an outside proxy server"
+  },
+  {
+   "tr": "İnternet ayarlarına bilgisayarın kendi içindeki bir vekil sunucu (proxy) yazıldı",
+   "en": "A proxy server on the machine itself was written to the internet settings"
+  },
+  {
+   "tr": "Bir dosya türünü açan program kullanıcı için değiştirildi",
+   "en": "The program that opens a file type was changed for the user"
+  },
+  {
+   "tr": "Ekran koruyucu değiştirildi; ekran koruyucular da programdır",
+   "en": "The screen saver was changed; screen savers are programs too"
+  },
+  {
+   "tr": "Yazıcı bağlantı noktası sürücüsü eklendi (PDF yazıcıları da ekler)",
+   "en": "A printer port driver was added (PDF printers add one too)"
+  },
+  {
+   "tr": "Windows güvenlik ayarı değişti",
+   "en": "A Windows security setting changed"
+  },
+  {
+   "tr": "Kapalı bir Windows kullanıcı hesabı eklendi",
+   "en": "A disabled Windows user account was added"
+  },
+  {
+   "tr": "Program Files içine kurulan imzalı program kendi servisini ekledi: {0}",
+   "en": "A signed program installed under Program Files added its own service: {0}"
+  },
+  {
+   "tr": "İmzalı program Başlangıç klasörüne kısayol ekledi: {0}",
+   "en": "A signed program added a shortcut to the Startup folder: {0}"
+  },
+  {
+   "tr": "Yalnızca bilgisayarın kendi içinden erişilen port açıldı: {0}",
+   "en": "A port reachable only from the machine itself was opened: {0}"
+  },
+  {
+   "tr": "Bu dosya bir uzaktan erişim programı ({0}): kuran kişi bilgisayarı uzaktan yönetebilir.",
+   "en": "This file is a remote access program ({0}): whoever set it up can control the computer remotely."
+  },
+  {
+   "tr": "Örnek bir uzaktan erişim programı kurdu ya da çalıştırdı: {0} ({1}). Bu programlar yasaldır, ama başka bir dosyanın içinden sessizce kurulmaları bilgisayarı uzaktan ele geçirmek için kullanılır.",
+   "en": "The sample installed or ran a remote access program: {0} ({1}). These programs are legal, but installing them silently from inside another file is a way to take over a computer remotely."
+  },
+  {
+   "tr": "çalıştı",
+   "en": "ran"
+  },
+  {
+   "tr": "dosya",
+   "en": "file"
+  },
+  {
+   "tr": "servis",
+   "en": "service"
+  },
+  {
+   "tr": "Diğer sistem değişiklikleri (az bilinen başlatma noktaları, sertifikalar, kullanıcılar, güvenlik ayarları)",
+   "en": "Other system changes (little-known autostart locations, certificates, users, security settings)"
+  },
+  {
+   "tr": "Otomatik başlayan yeni programların imzası",
+   "en": "Signatures of new autostart programs"
   }
  ],
  "internal": [
@@ -3523,6 +3623,12 @@
   "HTML İçinde Saklı",
   "Kısayol Komutu|Gömülü Çalıştırılabilir",
   "Uzak Dosyayı Açan|Uzak Paylaşıma",
-  "iç arşiv şifreli"
+  "iç arşiv şifreli",
+  "kök sertifika",
+  "az bilinen bir başlatma noktası",
+  "Uzak masaüstü \\(RDP\\)",
+  "kullanıcı hesabı oluşturuldu",
+  "kaldırılamayan uzantı",
+  "uzaktan erişim programı"
  ]
 }

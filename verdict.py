@@ -10,6 +10,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Any, Dict, List, Optional, Tuple
 from urllib.parse import urlparse
 
+import behavior_checks
 import flare_tools
 from addresses import CLASS_ABUSED, CLASS_CLOUD, CLASS_UNKNOWN, _NOISE_DOMAIN_CLASSES, _clean_ip, _config_c2, domain_class
 from jsonfiles import read_untrusted_json
@@ -314,6 +315,15 @@ _ATTACK_MAP: List[Tuple[str, str, str, str]] = [
     (r"yeni servis|servis ele geçirme|yeni sürücü", "T1543.003", "Create or Modify System Process: Windows Service", "Persistence"),
     (r"zamanlanmış görev", "T1053.005", "Scheduled Task/Job: Scheduled Task", "Persistence"),
     (r"otomatik başlatma kaydı|Başlangıç klasörüne", "T1547.001", "Boot or Logon Autostart: Registry Run Keys / Startup Folder", "Persistence"),
+    (r"kök sertifika", "T1553.004", "Subvert Trust Controls: Install Root Certificate", "Defense Evasion"),
+    (r"az bilinen bir başlatma noktası", "T1547", "Boot or Logon Autostart Execution", "Persistence"),
+    (r"\(UAC\) atlatmakta", "T1548.002", "Abuse Elevation Control: Bypass User Account Control", "Privilege Escalation"),
+    (r"Windows korumaları gevşetildi", "T1562.001", "Impair Defenses: Disable or Modify Tools", "Defense Evasion"),
+    (r"Uzak masaüstü \(RDP\)", "T1021.001", "Remote Services: Remote Desktop Protocol", "Lateral Movement"),
+    (r"\(portproxy\)", "T1090.001", "Proxy: Internal Proxy", "Command and Control"),
+    (r"kullanıcı hesabı oluşturuldu", "T1136.001", "Create Account: Local Account", "Persistence"),
+    (r"kaldırılamayan uzantı", "T1176", "Browser Extensions", "Persistence"),
+    (r"uzaktan erişim programı", "T1219", "Remote Access Software", "Command and Control"),
     (r"Active Setup", "T1547.014", "Boot or Logon Autostart: Active Setup", "Persistence"),
     (r"WMI olay aboneliği|Persistence_WMI", "T1546.003", "Event Triggered Execution: WMI Event Subscription", "Persistence"),
     (r"AppInit_DLLs", "T1546.010", "Event Triggered Execution: AppInit DLLs", "Persistence"),
@@ -798,7 +808,7 @@ def _composite_rules(s: Dict[str, Any], b: Optional[Dict[str, Any]], url_mode: b
 
     # 3. autostart pointing at a program the sample dropped (or at anything in Temp / Users\Public)
     P = b.get("Persistence") or {}
-    autos = [str(x) for k in ("RunKeys", "Tasks", "Services") for x in P.get(k) or []
+    autos = [str(x) for k in ("RunKeys", "Tasks", "Services", "Hidden") for x in P.get(k) or []
              if not _is_wsb_noise_task(str(x)) and not _is_wsb_noise_service(str(x)) and not (url_mode and _edge_noise(str(x)))]
     persisted = []
     for a in autos:
@@ -1164,14 +1174,18 @@ def _compute_verdict(job: Job) -> None:
             if unverified_honey:
                 notes.append(f"Yem dosya erişim izi (işlem doğrulanamadı, arka plan taraması olabilir): {'; '.join(unverified_honey[:3])}")
         real_services = [s for s in (P.get("Services") or []) if not _is_wsb_noise_service(s) and not (url_mode and _edge_noise(s))]
-        if real_services:
-            red.append(f"{len(real_services)} yeni servis kuruldu.")
+        def _take(found: behavior_checks.Findings) -> None:
+            red.extend(found[0])
+            notes.extend(found[1])
+
+        _take(behavior_checks.service_findings(b, real_services))
         https_on = bool((b.get("Https") or {}).get("Requested"))
         real_drivers = [d for d in P.get("Drivers") or [] if not (https_on and _MITM_DRIVER_RX.match(str(d)))]
         if real_drivers:
             red.append(f"{len(real_drivers)} yeni sürücü kuruldu: {'; '.join(str(d) for d in real_drivers[:3])}")
-        if P.get("Startup"):
-            red.append(f"Başlangıç klasörüne {len(P['Startup'])} dosya eklendi.")
+        _take(behavior_checks.startup_findings(b, P.get("Startup") or []))
+        _take(behavior_checks.hidden_change_findings(b))
+        _take(behavior_checks.remote_tools(b, [st.get("rel") for st in s.get("static") or []] + [b.get("Target"), Path(str(s.get("sample") or "")).name]))
         if P.get("WmiSubscriptions"):
             red.append(f"WMI olay aboneliği kalıcılığı eklendi ({len(P['WmiSubscriptions'])} kayıt).")
         if P.get("AppInitDlls"):
@@ -1211,8 +1225,7 @@ def _compute_verdict(job: Job) -> None:
         new_listen = [x for x in (b.get("Network") or {}).get("NewListening") or []
                       if not (((b.get("Https") or {}).get("Requested"))
                               and re.search(r"\|\s*(mitmdump|windows-redirector)\s*$", str(x), re.I))]
-        if new_listen:
-            red.append(f"Yeni dinleyici (listening) TCP portu açıldı: {'; '.join(new_listen[:4])}")
+        _take(behavior_checks.listener_findings(new_listen))
         sus = [p for p in b.get("Processes") or [] if p.get("Suspicious")]
         if sus:
             red.append(f"{len(sus)} işlem şüpheli komut satırıyla çalıştı (gizli/şifreli PowerShell, indirme, Defender müdahalesi...).")

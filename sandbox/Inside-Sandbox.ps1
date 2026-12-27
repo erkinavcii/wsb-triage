@@ -563,6 +563,9 @@ $RunKeyPaths = @(
     'HKLM:\SOFTWARE\WOW6432Node\Microsoft\Windows\CurrentVersion\RunOnce',
     'HKCU:\SOFTWARE\Microsoft\Windows\CurrentVersion\Run',
     'HKCU:\SOFTWARE\Microsoft\Windows\CurrentVersion\RunOnce',
+    'HKCU:\SOFTWARE\WOW6432Node\Microsoft\Windows\CurrentVersion\Run',
+    'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\RunOnceEx',
+    'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\RunServices',
     'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Policies\Explorer\Run',
     'HKCU:\SOFTWARE\Microsoft\Windows\CurrentVersion\Policies\Explorer\Run',
     'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Winlogon',
@@ -710,6 +713,110 @@ function Get-ActiveSetupList {
     return @($out)
 }
 
+# Places a program can start from (or loosen Windows through) that the lists above do not cover. One line per entry:
+# "KIND | place = value". The host decides per kind what it means (verdict.py, _HIDDEN_CHANGES).
+function Get-RegValues([string]$Path, [string[]]$Names) {
+    if (-not (Test-Path -LiteralPath $Path)) { return }
+    $pr = Get-ItemProperty -LiteralPath $Path -ErrorAction SilentlyContinue
+    if (-not $pr) { return }
+    foreach ($x in $pr.PSObject.Properties) {
+        if ($x.Name -in 'PSPath', 'PSParentPath', 'PSChildName', 'PSDrive', 'PSProvider') { continue }
+        if ($Names -and $Names -notcontains $x.Name) { continue }
+        $v = $x.Value
+        if ($v -is [array]) { $v = ($v | ForEach-Object { [string]$_ }) -join ',' }
+        if ([string]$v -eq '') { continue }
+        "$($Path.Replace(':', '')) :: $($x.Name) = $v"
+    }
+}
+function Get-SubKeys([string]$Path) {
+    if (Test-Path -LiteralPath $Path) { @(Get-ChildItem -LiteralPath $Path -ErrorAction SilentlyContinue | ForEach-Object { "$Path\$($_.PSChildName)" }) }
+}
+$script:MitmThumb = ''
+function Get-HiddenChangeList {
+    $out = @()
+    $nt = 'SOFTWARE\Microsoft\Windows NT\CurrentVersion'
+    foreach ($h in 'HKLM:', 'HKCU:') {
+        $out += @(Get-RegValues "$h\$nt\Windows" @('Load', 'Run', 'IconServiceLib') | ForEach-Object { "AUTORUN | $_" })
+        $out += @(Get-RegValues "$h\SOFTWARE\Microsoft\Command Processor" @('AutoRun') | ForEach-Object { "AUTORUN | $_" })
+        foreach ($b in 'Google\Chrome', 'Microsoft\Edge', 'BraveSoftware\Brave') {
+            $out += @(Get-RegValues "$h\SOFTWARE\Policies\$b\ExtensionInstallForcelist" | ForEach-Object { "EXTENSION | $_" })
+        }
+    }
+    $out += @(Get-RegValues "HKCU:\$nt\Winlogon" @('Shell', 'Userinit', 'Taskman') | ForEach-Object { "AUTORUN | $_" })
+    $out += @(Get-RegValues 'HKCU:\Control Panel\Desktop' @('SCRNSAVE.EXE') | ForEach-Object { "AUTORUN | $_" })
+    $out += @(Get-RegValues 'HKLM:\SYSTEM\CurrentControlSet\Control\Session Manager\AppCertDlls' | ForEach-Object { "AUTORUN | $_" })
+    $out += @(Get-RegValues 'HKLM:\SOFTWARE\Microsoft\NetSh' | ForEach-Object { "AUTORUN | $_" })
+    foreach ($k in 'Lsa', 'Lsa\OSConfig') {
+        $out += @(Get-RegValues "HKLM:\SYSTEM\CurrentControlSet\Control\$k" @('Authentication Packages', 'Security Packages', 'Notification Packages') | ForEach-Object { "AUTORUN | $_" })
+    }
+    foreach ($k in @(Get-SubKeys "HKLM:\$nt\SilentProcessExit")) { $out += @(Get-RegValues $k @('MonitorProcess') | ForEach-Object { "AUTORUN | $_" }) }
+    foreach ($k in @(Get-SubKeys "HKLM:\$nt\Image File Execution Options")) { $out += @(Get-RegValues $k @('VerifierDlls') | ForEach-Object { "AUTORUN | $_" }) }
+    foreach ($k in @(Get-SubKeys 'HKLM:\SOFTWARE\WOW6432Node\Microsoft\Windows NT\CurrentVersion\Image File Execution Options')) {
+        $out += @(Get-RegValues $k @('Debugger', 'VerifierDlls') | ForEach-Object { "AUTORUN | $_" })
+    }
+    foreach ($k in @(Get-SubKeys 'HKLM:\SYSTEM\CurrentControlSet\Services\W32Time\TimeProviders')) { $out += @(Get-RegValues $k @('DllName') | ForEach-Object { "AUTORUN | $_" }) }
+    foreach ($k in @(Get-SubKeys 'HKLM:\SYSTEM\CurrentControlSet\Control\Print\Monitors')) { $out += @(Get-RegValues $k @('Driver') | ForEach-Object { "PRINT | $_" }) }
+    foreach ($c in 'ms-settings', 'mscfile', 'exefile', 'batfile', 'cmdfile', 'comfile', 'txtfile', 'htmlfile', 'Folder', 'Directory', 'AppX82a6gwre4fdg3bt635tn5ctqjf8msdd2') {
+        $out += @(Get-RegValues "HKCU:\SOFTWARE\Classes\$c\shell\open\command" | ForEach-Object { "HIJACK | $_" })
+    }
+    $out += @(Get-RegValues 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Policies\System' @('EnableLUA', 'ConsentPromptBehaviorAdmin', 'PromptOnSecureDesktop', 'LocalAccountTokenFilterPolicy') | ForEach-Object { "SECURITY | $_" })
+    $out += @(Get-RegValues 'HKLM:\SOFTWARE\Policies\Microsoft\Windows Defender' | ForEach-Object { "SECURITY | $_" })
+    $out += @(Get-RegValues 'HKLM:\SOFTWARE\Policies\Microsoft\Windows Defender\Real-Time Protection' | ForEach-Object { "SECURITY | $_" })
+    $out += @(Get-RegValues 'HKLM:\SYSTEM\CurrentControlSet\Control\Lsa' @('RunAsPPL', 'DisableRestrictedAdmin') | ForEach-Object { "SECURITY | $_" })
+    $out += @(Get-RegValues 'HKLM:\SYSTEM\CurrentControlSet\Control\SecurityProviders\WDigest' @('UseLogonCredential') | ForEach-Object { "SECURITY | $_" })
+    $out += @(Get-RegValues 'HKLM:\SYSTEM\CurrentControlSet\Control\Terminal Server' @('fDenyTSConnections') | ForEach-Object { "REMOTE | $_" })
+    foreach ($k in 'v4tov4', 'v4tov6', 'v6tov4') { $out += @(Get-RegValues "HKLM:\SYSTEM\CurrentControlSet\Services\PortProxy\$k\tcp" | ForEach-Object { "REMOTE | $_" }) }
+    $out += @(Get-RegValues 'HKCU:\SOFTWARE\Microsoft\Windows\CurrentVersion\Internet Settings' @('ProxyEnable', 'ProxyServer', 'AutoConfigURL') | ForEach-Object { "PROXY | $_" })
+    try { $out += @(Get-CimInstance Win32_UserAccount -Filter 'LocalAccount=True' -ErrorAction Stop | ForEach-Object { "USER | $($_.Name) (disabled=$($_.Disabled))" }) } catch {}
+    # Certificates added by hand only: Windows keeps the ones it fetches itself in another key (AuthRoot).
+    foreach ($r in 'HKLM:\SOFTWARE\Microsoft\SystemCertificates\ROOT\Certificates', 'HKCU:\SOFTWARE\Microsoft\SystemCertificates\Root\Certificates') {
+        foreach ($k in @(Get-SubKeys $r)) {
+            $th = $k.Split('\')[-1]
+            if ($th -eq $script:MitmThumb) { continue }
+            $subj = ''
+            foreach ($st in 'LocalMachine', 'CurrentUser') { if (-not $subj) { try { $subj = (Get-Item -LiteralPath "Cert:\$st\Root\$th" -ErrorAction Stop).Subject } catch {} } }
+            $out += "ROOTCERT | $th = $subj"
+        }
+    }
+    return @($out)
+}
+
+# The files behind new services, drivers and startup entries, with their signature, so the host can tell a signed
+# program's own service from something unknown.
+function Get-AutostartFile([string]$Name, [string]$Command) {
+    $c = [Environment]::ExpandEnvironmentVariables(([string]$Command).Trim()) -replace '^\\\?\?\\', '' -replace '^\\\\[?.]\\', '' -replace '(?i)^\\SystemRoot\\', "$env:windir\"
+    if ($c -match '(?i)^system32\\') { $c = Join-Path $env:windir $c }
+    if ($c -match '^"([^"]+)"') { $f = $matches[1] }
+    elseif ($c -match '(?i)^(.+?\.(?:exe|sys|dll|com|scr|bat|cmd|ps1|vbs|js))(?=\s|$)') { $f = $matches[1] }
+    else { $f = ($c -split '\s+')[0] }
+    if ($Name -and (Split-Path -Leaf $f) -eq 'svchost.exe') {
+        $d = (Get-ItemProperty -LiteralPath "HKLM:\SYSTEM\CurrentControlSet\Services\$Name\Parameters" -Name ServiceDll -ErrorAction SilentlyContinue).ServiceDll
+        if ($d) { $f = [Environment]::ExpandEnvironmentVariables([string]$d) }
+    }
+    return $f
+}
+function Get-AutostartSigners($Services, $Drivers, $Startup) {
+    $out = @()
+    $todo = @()
+    foreach ($l in @($Services)) { $x = ([string]$l).Split('|'); if ($x.Count -ge 3) { $todo += , @('service', $x[0].Trim(), ($x[2..($x.Count - 1)] -join '|')) } }
+    foreach ($l in @($Drivers)) { $x = ([string]$l).Split('|'); if ($x.Count -ge 2) { $todo += , @('driver', $x[0].Trim(), ($x[1..($x.Count - 1)] -join '|')) } }
+    foreach ($l in @($Startup)) { $todo += , @('startup', (Split-Path -Leaf ([string]$l)), [string]$l) }
+    foreach ($t in ($todo | Select-Object -First 40)) {
+        $f = Get-AutostartFile $(if ($t[0] -eq 'service') { $t[1] } else { '' }) $t[2]
+        if ($t[0] -eq 'startup') { $f = $t[2]; if ($f -like '*.lnk') { try { $f = (New-Object -ComObject WScript.Shell).CreateShortcut($f).TargetPath } catch {} } }
+        $st = 'Missing'; $who = ''
+        try {
+            if ($f -and (Test-Path -LiteralPath $f)) {
+                $sig = Get-AuthenticodeSignature -LiteralPath $f -ErrorAction Stop
+                $st = [string]$sig.Status
+                if ($sig.SignerCertificate) { $who = [string]$sig.SignerCertificate.Subject }
+            }
+        } catch { $st = 'Unknown' }
+        $out += [ordered]@{ Kind = $t[0]; Name = $t[1]; Path = [string]$f; SigStatus = $st; Signer = $who }
+    }
+    return @($out)
+}
+
 function Get-UdpList {
     try {
         @(Get-NetUDPEndpoint -ErrorAction Stop | ForEach-Object {
@@ -727,14 +834,30 @@ if ($TestMode) {
         @{ P = "$env:windir\Temp"; R = $true }, @{ P = $env:PUBLIC; R = $true }, @{ P = "$env:windir\System32\drivers"; R = $true },
         @{ P = "$env:windir\System32"; R = $false }, @{ P = "$env:windir\SysWOW64"; R = $false }, @{ P = $env:windir; R = $false },
         @{ P = 'C:\'; R = $false }, @{ P = "$env:USERPROFILE"; R = $false },
-        @{ P = "$env:USERPROFILE\Desktop"; R = $true }, @{ P = "$env:USERPROFILE\Documents"; R = $true }
+        @{ P = "$env:USERPROFILE\Desktop"; R = $true }, @{ P = "$env:USERPROFILE\Documents"; R = $true },
+        @{ P = "$env:USERPROFILE\Downloads"; R = $true }, @{ P = "$env:USERPROFILE\Pictures"; R = $true },
+        @{ P = "$env:USERPROFILE\Music"; R = $true }, @{ P = "$env:USERPROFILE\Videos"; R = $true },
+        @{ P = $env:ProgramFiles; R = $true }, @{ P = ${env:ProgramFiles(x86)}; R = $true },
+        @{ P = "$env:windir\Tasks"; R = $true }, @{ P = "$env:windir\tracing"; R = $true }, @{ P = "$env:windir\debug"; R = $true },
+        @{ P = "$env:windir\System32\spool\drivers"; R = $true }, @{ P = "$env:windir\Fonts"; R = $false }
     )
 }
-$ExecExt = @('.exe', '.dll', '.sys', '.scr', '.com', '.ps1', '.bat', '.cmd', '.vbs', '.vbe', '.js', '.jse', '.wsf', '.hta', '.lnk', '.jar', '.msi', '.cpl', '.ocx')
+# Folders directly under C:\ that belong to Windows; any other one is searched too (samples like C:\<random>\).
+$KnownRootDirs = @('windows', 'program files', 'program files (x86)', 'programdata', 'users', '$recycle.bin', 'system volume information', 'recovery', 'perflogs', 'documents and settings', '$windows.~bt', '$winreagent')
+# Updates themselves while the sandbox runs (Edge, Store apps, Defender platform): changes there are not the sample's.
+$SelfUpdateRx = '(?i)^[a-z]:\\(Program Files( \(x86\))?\\(Microsoft\\(Edge|EdgeUpdate|EdgeWebView|EdgeCore)|WindowsApps|Windows Defender[^\\]*)|ProgramData\\Microsoft\\(Windows Defender[^\\]*|EdgeUpdate))\\'
+$ExecExt = @('.exe', '.dll', '.sys', '.scr', '.com', '.ps1', '.bat', '.cmd', '.vbs', '.vbe', '.js', '.jse', '.wsf', '.wsh', '.hta', '.lnk', '.jar', '.msi', '.cpl', '.ocx',
+              '.pif', '.psm1', '.xll', '.url', '.chm', '.py', '.pyw', '.appx', '.msix', '.iso', '.img', '.vhd', '.vhdx')
 
 function Get-FileIndex {
     $idx = @{}
-    foreach ($d in $FileScan) {
+    $places = @($FileScan)
+    if (-not $TestMode) {
+        $places += @(Get-ChildItem -LiteralPath 'C:\' -Directory -Force -ErrorAction SilentlyContinue |
+            Where-Object { $KnownRootDirs -notcontains $_.Name.ToLower() -and $_.FullName -notin $WorkPath, $BasePath -and -not ($_.Attributes -band [IO.FileAttributes]::ReparsePoint) } |
+            ForEach-Object { @{ P = $_.FullName; R = $true } })
+    }
+    foreach ($d in $places) {
         if (-not $d.P -or -not (Test-Path -LiteralPath $d.P)) { continue }
         $items = if ($d.R) { Get-ChildItem -LiteralPath $d.P -File -Force -Recurse -ErrorAction SilentlyContinue }
                  else { Get-ChildItem -LiteralPath $d.P -File -Force -ErrorAction SilentlyContinue }
@@ -743,6 +866,7 @@ function Get-FileIndex {
             if ($f.FullName.StartsWith($BasePath, [StringComparison]::OrdinalIgnoreCase)) { continue }
             if ($InputDir -and $f.FullName.StartsWith($InputDir, [StringComparison]::OrdinalIgnoreCase)) { continue }
             if ($OutputDir -and $f.FullName.StartsWith($OutputDir, [StringComparison]::OrdinalIgnoreCase)) { continue }
+            if (Test-Rx $f.FullName $SelfUpdateRx) { continue }
             $idx[$f.FullName] = "$($f.Length)|$($f.LastWriteTimeUtc.Ticks)"
         }
     }
@@ -763,6 +887,7 @@ function Get-Snapshot {
     $s.BitsJobs = Get-BitsJobList
     $s.PsProfiles = Get-PsProfileList
     $s.ActiveSetup = Get-ActiveSetupList
+    $s.Hidden = Get-HiddenChangeList
     $s.Firewall = @(Get-NetFirewallRule -ErrorAction SilentlyContinue | ForEach-Object { "$($_.Name)|$($_.DisplayName)|$($_.Direction)|$($_.Action)|$($_.Enabled)" })
     $s.Listening = @(Get-NetTCPConnection -State Listen -ErrorAction SilentlyContinue | ForEach-Object {
         $n = (Get-Process -Id $_.OwningProcess -ErrorAction SilentlyContinue).ProcessName; "$($_.LocalAddress):$($_.LocalPort) | $n" } | Select-Object -Unique)
@@ -1323,6 +1448,39 @@ public static class SafeBoxMem {
     // XOR-encoded with key so the host's antivirus does not flag or delete the dump before it is scanned.
     // Mapped data files and the code of Windows' own DLLs are skipped (the program's own image is always kept,
     // even when it runs from System32). Returns the number of bytes written.
+    // The same XOR as the dumps, for whole files: a loop in PowerShell needs minutes for a 100 MB file.
+    public static long XorFile(string source, string target, byte[] key) {
+        long done = 0;
+        byte[] buf = new byte[1048576];
+        using (System.IO.FileStream a = new System.IO.FileStream(source, System.IO.FileMode.Open, System.IO.FileAccess.Read, System.IO.FileShare.ReadWrite | System.IO.FileShare.Delete))
+        using (System.IO.FileStream b = new System.IO.FileStream(target, System.IO.FileMode.Create, System.IO.FileAccess.Write)) {
+            int n;
+            while ((n = a.Read(buf, 0, buf.Length)) > 0) {
+                for (int i = 0; i < n; i++) buf[i] = (byte)(buf[i] ^ key[(int)((done + i) % key.Length)]);
+                b.Write(buf, 0, n);
+                done += n;
+            }
+        }
+        return done;
+    }
+
+    public static double Entropy(string path, int maxBytes) {
+        byte[] buf = new byte[maxBytes];
+        int n = 0;
+        using (System.IO.FileStream a = new System.IO.FileStream(path, System.IO.FileMode.Open, System.IO.FileAccess.Read, System.IO.FileShare.ReadWrite | System.IO.FileShare.Delete)) {
+            int r;
+            while (n < maxBytes && (r = a.Read(buf, n, maxBytes - n)) > 0) n += r;
+        }
+        if (n == 0) return 0.0;
+        int[] counts = new int[256];
+        for (int i = 0; i < n; i++) counts[buf[i]]++;
+        double e = 0.0;
+        for (int i = 0; i < 256; i++) {
+            if (counts[i] > 0) { double p = counts[i] / (double)n; e -= p * Math.Log(p, 2); }
+        }
+        return Math.Round(e, 2);
+    }
+
     public static long DumpProcess(int pid, string path, long maxBytes, byte[] key) {
         IntPtr hProc = OpenProcess(0x0410, false, pid);
         if (hProc == IntPtr.Zero) return 0;
@@ -1611,9 +1769,7 @@ function Save-Downloads {
             if ($safe.Length -gt 120) { $safe = $safe.Substring($safe.Length - 120) }
             $safe = $safe.TrimStart('.', ' ')
             if (-not $safe) { $safe = 'download' }
-            $bytes = [IO.File]::ReadAllBytes($f.FullName)
-            for ($k = 0; $k -lt $bytes.Length; $k++) { $bytes[$k] = $bytes[$k] -bxor $MemDumpKey[$k % $MemDumpKey.Length] }
-            [IO.File]::WriteAllBytes((Join-Path $dir ('{0:D2}_{1}.xdl' -f $i, $safe)), $bytes)
+            [void][SafeBoxMem]::XorFile($f.FullName, (Join-Path $dir ('{0:D2}_{1}.xdl' -f $i, $safe)), $MemDumpKey)
             $sha = (Get-FileHash -LiteralPath $f.FullName -Algorithm SHA256).Hash.ToLower()
             $out += "$($f.Name) | $($f.Length) | $sha"
             $total += $f.Length
@@ -1693,9 +1849,7 @@ function Save-DroppedFiles($Items) {
             $safe = ([IO.Path]::GetFileName($src) -replace '[^A-Za-z0-9_. ()\[\]-]', '_').TrimStart('.', ' ')
             if ($safe.Length -gt 120) { $safe = $safe.Substring($safe.Length - 120) }
             if (-not $safe) { $safe = 'dropped' }
-            $bytes = [IO.File]::ReadAllBytes($src)
-            for ($k = 0; $k -lt $bytes.Length; $k++) { $bytes[$k] = $bytes[$k] -bxor $MemDumpKey[$k % $MemDumpKey.Length] }
-            [IO.File]::WriteAllBytes((Join-Path $dir ('{0:D2}_{1}.xdl' -f $i, $safe)), $bytes)
+            [void][SafeBoxMem]::XorFile($src, (Join-Path $dir ('{0:D2}_{1}.xdl' -f $i, $safe)), $MemDumpKey)
             $out += "$src | $($c.Size) | $($c.SHA256)"
             $total += [long]$c.Size
             $i++
@@ -1947,7 +2101,7 @@ function Start-HttpsDecrypt {
     if (-not (Test-Path -LiteralPath $ca)) {
         $script:Https.Status = 'CA certificate was not created'
     } else {
-        try { Import-Certificate -FilePath $ca -CertStoreLocation 'Cert:\LocalMachine\Root' -ErrorAction Stop | Out-Null; $script:Https.CaTrusted = $true } catch {}
+        try { $script:MitmThumb = [string](Import-Certificate -FilePath $ca -CertStoreLocation 'Cert:\LocalMachine\Root' -ErrorAction Stop).Thumbprint; $script:Https.CaTrusted = $true } catch {}
         # Python (requests/certifi), Node/Electron and programs with their own OpenSSL ignore the Windows store and
         # read these variables instead. Set for this process (the sample inherits it) and machine-wide (setx
         # broadcasts the change, so programs started from the desktop get it too).
@@ -2161,28 +2315,12 @@ $honeyAlerts = Check-Honeyfiles $startedAt
 $newFiles = @($after.Files.Keys | Where-Object { -not $before.Files.ContainsKey($_) })
 $modFiles = @($after.Files.Keys | Where-Object { $before.Files.ContainsKey($_) -and $before.Files[$_] -ne $after.Files[$_] })
 $isExec = { param($p) $ExecExt -contains ([IO.Path]::GetExtension($p)).ToLower() }
-$newExec = @($newFiles | Where-Object { & $isExec $_ } | Sort-Object)
+# Program Files last: a big installation must not push the files in user folders out of the capped lists below.
+$newExec = @($newFiles | Where-Object { & $isExec $_ } | Sort-Object @{ E = { [int](Test-Rx $_ '(?i)^[a-z]:\\Program Files') } }, @{ E = { $_ } })
 $modExec = @($modFiles | Where-Object { & $isExec $_ } | Sort-Object)
 
 function Get-QuickEntropy([string]$FilePath) {
-    try {
-        $fs = [IO.File]::OpenRead($FilePath)
-        try {
-            $buf = New-Object byte[] 262144
-            $n = $fs.Read($buf, 0, $buf.Length)
-            if ($n -le 0) { return 0.0 }
-            $counts = New-Object int[] 256
-            for ($i = 0; $i -lt $n; $i++) { $counts[$buf[$i]]++ }
-            $ent = 0.0
-            for ($b = 0; $b -lt 256; $b++) {
-                if ($counts[$b] -gt 0) {
-                    $px = $counts[$b] / [double]$n
-                    $ent -= $px * [Math]::Log($px, 2)
-                }
-            }
-            return [Math]::Round($ent, 2)
-        } finally { $fs.Dispose() }
-    } catch { return 0.0 }
+    try { return [SafeBoxMem]::Entropy($FilePath, 262144) } catch { return 0.0 }
 }
 
 $droppedHashes = @()
@@ -2270,7 +2408,9 @@ $result = [ordered]@{
         BitsJobs         = @(Compare-Set $before.BitsJobs $after.BitsJobs)
         PsProfiles       = @(Compare-Set $before.PsProfiles $after.PsProfiles)
         ActiveSetup      = @(Compare-Set $before.ActiveSetup $after.ActiveSetup)
+        Hidden           = @(Compare-Set $before.Hidden $after.Hidden)
     }
+    AutostartFiles  = @(Get-AutostartSigners (Split-ServiceDiff $before.Services $after.Services).New (Compare-Set $before.Drivers $after.Drivers) (Compare-Set $before.Startup $after.Startup))
     Defender        = [ordered]@{
         Added           = @(Compare-Set $before.Defender $after.Defender)
         ThreatsDetected = $threats

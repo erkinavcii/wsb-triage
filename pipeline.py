@@ -3264,12 +3264,13 @@ def _timeline_has(out: Path, needles) -> bool:
 _STR_LISTS = [("Persistence", "Services"), ("Persistence", "Drivers"), ("Persistence", "Tasks"), ("Persistence", "RunKeys"),
               ("Persistence", "Startup"), ("Persistence", "WmiSubscriptions"), ("Persistence", "ComHijacks"),
               ("Persistence", "AppInitDlls"), ("Persistence", "BitsJobs"), ("Persistence", "ServicesChanged"), ("Persistence", "PsProfiles"), ("Persistence", "ActiveSetup"),
+              ("Persistence", "Hidden"),
               ("Defender", "Added"), ("Defender", "ThreatsDetected"), ("Hosts", "Added"),
               ("Hosts", "Removed"), ("Firewall", "Added"), ("Files", "NewExecutables"), ("Files", "ModifiedExecutables"),
               ("Network", "NewListening"), ("Network", "UdpEndpoints"), ("HoneyfileAlerts",),
               ("LanBlock", "Details"), ("LanBlock", "Exempt"), ("LanBlock", "Ranges"),
               ("Quick", "Services"), ("Quick", "Tasks"), ("Quick", "RunKeys"), ("Quick", "Startup"), ("Quick", "Defender"), ("Quick", "Hosts")]
-_OBJ_LISTS = [("Processes",), ("Connections",), ("Network", "Connections"), ("Network", "DnsCache"), ("Files", "DroppedHashes")]
+_OBJ_LISTS = [("Processes",), ("AutostartFiles",), ("Connections",), ("Network", "Connections"), ("Network", "DnsCache"), ("Files", "DroppedHashes")]
 _INTS = [("Files", "NewCount"), ("Files", "ModifiedCount"), ("SecondsLeft",), ("ProcessCount",), ("SampleProcessCount",),
          ("SuspiciousCount",), ("ConnectionCount",)]
 _BOOLS = [("LanBlock", "Requested"), ("LanBlock", "Applied"), ("LanBlock", "Tampered"), ("StoppedEarly",), ("Admin",)]

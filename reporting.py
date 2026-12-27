@@ -187,6 +187,11 @@ def write_report(job: Job) -> None:
                     ("Ayarı değişen mevcut servisler", (b.get("Persistence") or {}).get("ServicesChanged")),
                     ("PowerShell profilleri", (b.get("Persistence") or {}).get("PsProfiles")),
                     ("Active Setup kayıtları", (b.get("Persistence") or {}).get("ActiveSetup")),
+                    ("Diğer sistem değişiklikleri (az bilinen başlatma noktaları, sertifikalar, kullanıcılar, güvenlik ayarları)",
+                     (b.get("Persistence") or {}).get("Hidden")),
+                    ("Otomatik başlayan yeni programların imzası",
+                     [f"{x.get('Name')} — {x.get('Path') or '?'} — {x.get('SigStatus')} {x.get('Signer') or ''}".strip()
+                      for x in b.get("AutostartFiles") or [] if isinstance(x, dict)]),
                     ("hosts eklenen satırlar", (b.get("Hosts") or {}).get("Added")),
                     ("hosts silinen satırlar", (b.get("Hosts") or {}).get("Removed")),
                     ("Güvenlik duvarı kuralları", (b.get("Firewall") or {}).get("Added")),
@@ -763,6 +768,7 @@ def compare_jobs(base_job: Job, target_job: Job) -> Dict[str, Any]:
         "com_hijacks": _diff_list(b_per.get("ComHijacks"), t_per.get("ComHijacks")),
         "appinit_dlls": _diff_list(b_per.get("AppInitDlls"), t_per.get("AppInitDlls")),
         "bits_jobs": _diff_list(b_per.get("BitsJobs"), t_per.get("BitsJobs")),
+        "hidden_changes": _diff_list(b_per.get("Hidden"), t_per.get("Hidden")),
         "ps_profiles": _diff_list(b_per.get("PsProfiles"), t_per.get("PsProfiles")),
         "defender": _diff_list((b_beh.get("Defender") or {}).get("Added") or [], (t_beh.get("Defender") or {}).get("Added") or []),
         "hosts": _diff_list((b_beh.get("Hosts") or {}).get("Added"), (t_beh.get("Hosts") or {}).get("Added")),
@@ -796,7 +802,7 @@ def compare_jobs(base_job: Job, target_job: Job) -> Dict[str, Any]:
         yara_hits = sum(len(d["new_yara"]) for d in static_deltas)
         highlights.append(f"{len(static_deltas)} dosyada statik risk artışı" + (f" ve {yara_hits} yeni YARA eşleşmesi" if yara_hits else "") + ".")
     pers_cnt = sum(len(behavior_diff[k]) for k in (
-        "services", "drivers", "tasks", "runkeys", "wmi_subscriptions", "com_hijacks", "appinit_dlls", "bits_jobs", "ps_profiles",
+        "services", "drivers", "tasks", "runkeys", "wmi_subscriptions", "com_hijacks", "appinit_dlls", "bits_jobs", "ps_profiles", "hidden_changes",
         "defender", "firewall", "modified_executables", "new_listening", "honeyfile_alerts", "memory_findings", "fakenet_requests",
     ))
     if pers_cnt:

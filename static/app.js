@@ -971,6 +971,8 @@ function behaviorCategories(st, b, live) {
     const memYara = asObjs(b.MemoryYara).filter(h => !h.in_baseline).map(memLine);
     const memNoise = asObjs(b.MemoryYara).filter(h => h.in_baseline).map(memLine);
     const pm = asArr((st.procmon_summary || {}).SensitiveEvents);
+    const hidden = asArr(P.Hidden), hiddenHot = hidden.some(x => /^(ROOTCERT|AUTORUN|HIJACK|REMOTE|USER|EXTENSION) /.test(String(x)));
+    const signers = asObjs(b.AutostartFiles).map(x => `${x.Name} — ${x.Path || '?'} — ${x.SigStatus}${x.Signer ? ` (${x.Signer})` : ''}`);
     return [
       { title: T('beh.cat_pers'), cat: 'cat-pers', boxes: [
         { key: 'svc', title: T('beh.svc'), items: asArr(P.Services), tone: 'crit' },
@@ -979,6 +981,8 @@ function behaviorCategories(st, b, live) {
         { key: 'task', title: T('beh.tasks'), items: asArr(P.Tasks), tone: 'med' },
         { key: 'run', title: T('beh.runkeys'), items: asArr(P.RunKeys).concat(asArr(P.Startup)), tone: 'med' },
         { key: 'svcchg', title: T('beh.svcchg'), items: asArr(P.ServicesChanged), tone: 'med' },
+        { key: 'hidden', title: T('beh.hidden'), items: hidden, tone: hiddenHot ? 'crit' : 'med' },
+        { key: 'signers', title: T('beh.signers'), items: signers, tone: 'info' },
       ] },
       { title: T('beh.cat_sec'), cat: 'cat-sys', boxes: [
         { key: 'defadd', title: T('beh.def_add'), items: asArr(D.Added), tone: 'crit' },
@@ -1553,7 +1557,7 @@ $('btnRunCompare').onclick = async () => {
       .concat(asObjs(files.added).map(a => `${T('cmp.added')} ${REL(a.rel)} (${a.sig})`));
     const stRows = asObjs(d.static_deltas).map(s => `${REL(s.rel)}: ${T('cmp.score')} ${s.base_score ?? T('cmp.none')} → ${s.target_score}${asArr(s.new_yara).length ? ` · ${T('cmp.new_yara')}: ${asArr(s.new_yara).join(', ')}` : ''}`);
     const bd = d.behavior_diff || {}, nd = d.network_diff || {};
-    const persAll = asArr(bd.services).concat(asArr(bd.tasks), asArr(bd.runkeys), asArr(bd.wmi_subscriptions), asArr(bd.com_hijacks), asArr(bd.appinit_dlls), asArr(bd.bits_jobs), asArr(bd.ps_profiles));
+    const persAll = asArr(bd.services).concat(asArr(bd.tasks), asArr(bd.runkeys), asArr(bd.wmi_subscriptions), asArr(bd.com_hijacks), asArr(bd.appinit_dlls), asArr(bd.bits_jobs), asArr(bd.ps_profiles), asArr(bd.hidden_changes));
     const boxes = [
       ['cmp-files', T('cmp.box_files'), fileRows, 'med'],
       ['cmp-static', T('cmp.box_static'), stRows, 'crit'],
