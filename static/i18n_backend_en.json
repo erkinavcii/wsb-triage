@@ -3592,6 +3592,14 @@
   {
    "tr": "Açılan sayfa bilgisayara dosya indirdi (HTML içinde saklı dosya tekniği): {0}",
    "en": "The opened page saved files to the computer (HTML smuggling): {0}"
+  },
+  {
+   "tr": "Sandbox'tan gelen sonuç dosyasını izleyici yazmamış ya da dosya sonradan değiştirilmiş: örnek kendi sonucunu uydurmuş olabilir. Aşağıdaki davranış listesine güvenmeyin.",
+   "en": "The result file from the sandbox was not written by the monitor or was changed afterwards: the sample may have made up its own result. Do not trust the behaviour list below."
+  },
+  {
+   "tr": "behavior.json izleyicinin yazdığı dosya değil (mührü tutmuyor).",
+   "en": "behavior.json is not the file the monitor wrote (its seal does not match)."
   }
  ],
  "internal": [
@@ -3641,6 +3649,7 @@
   "Uzak masaüstü \\(RDP\\)",
   "kullanıcı hesabı oluşturuldu",
   "kaldırılamayan uzantı",
-  "uzaktan erişim programı"
+  "uzaktan erişim programı",
+  "sonuç dosyasını izleyici yazmamış"
  ]
 }

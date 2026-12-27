@@ -319,6 +319,7 @@ _ATTACK_MAP: List[Tuple[str, str, str, str]] = [
     (r"yeni servis|servis ele geçirme|yeni sürücü", "T1543.003", "Create or Modify System Process: Windows Service", "Persistence"),
     (r"zamanlanmış görev", "T1053.005", "Scheduled Task/Job: Scheduled Task", "Persistence"),
     (r"otomatik başlatma kaydı|Başlangıç klasörüne", "T1547.001", "Boot or Logon Autostart: Registry Run Keys / Startup Folder", "Persistence"),
+    (r"sonuç dosyasını izleyici yazmamış", "T1565.001", "Data Manipulation: Stored Data Manipulation", "Impact"),
     (r"kök sertifika", "T1553.004", "Subvert Trust Controls: Install Root Certificate", "Defense Evasion"),
     (r"az bilinen bir başlatma noktası", "T1547", "Boot or Logon Autostart Execution", "Persistence"),
     (r"\(UAC\) atlatmakta", "T1548.002", "Abuse Elevation Control: Bypass User Account Control", "Privilege Escalation"),
@@ -1149,6 +1150,9 @@ def _compute_verdict(job: Job) -> None:
                    "diskin dolmaması için sandbox erken kapatıldı.")
     elif flood:
         notes.append("Diskte boş yer kalmadığı için sandbox erken kapatıldı; davranış kaydı eksik. Yer açıp tekrar çalıştırın.")
+    if sbx.get("result_seal") == "bad":
+        red.append("Sandbox'tan gelen sonuç dosyasını izleyici yazmamış ya da dosya sonradan değiştirilmiş: örnek kendi sonucunu "
+                   "uydurmuş olabilir. Aşağıdaki davranış listesine güvenmeyin.")
     if sbx.get("quarantined"):
         red.append(f"Sandbox içinden analiz klasörüne beklenmeyen {len(sbx['quarantined'])} dosya yazıldı (karantinaya alındı): "
                    + ", ".join(sbx["quarantined"][:5]))

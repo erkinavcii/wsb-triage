@@ -464,3 +464,68 @@ def test_failed_rerun_does_not_show_the_previous_run(tmp_path, monkeypatch):
     assert job.state["behavior"] is None and job.state["network"] is None
     assert any("izleyici başlamadı" in n for n in job.state["verdict"]["notes"])
     assert not job.state["verdict"]["red"]
+
+
+# ---------------------------------------------------------------- result seal
+def _sealed_run(tmp_path, monkeypatch, tamper):
+    """The host side with a stand-in monitor that seals its result the way Write-SealedJson does."""
+    import hashlib
+    import hmac
+    import pipeline
+
+    def monitor(job, out, duration, alive):
+        key_file = job.tools_dir / "run.key"
+        key = key_file.read_text(encoding="ascii")
+        (out / "key.read").write_text("ok", encoding="ascii")
+        pipeline._take_back_run_key(job, out)
+        assert not key_file.exists()                                   # gone before the sample starts
+        data = json.dumps({"Target": "setup.exe", "Processes": []}).encode()
+        (out / "behavior.json").write_bytes(data)
+        (out / "behavior.sig").write_text(hmac.new(key.encode(), data, hashlib.sha256).hexdigest(), encoding="ascii")
+        tamper(out)
+    job = _run_stage(tmp_path, monkeypatch, monitor)
+    assert "run.key" not in {p.name for p in job.tools_dir.iterdir()}
+    state = (job.case_dir / "state.json")
+    assert not state.exists() or job._run_key not in state.read_text(encoding="utf-8")
+    return job.state["sandbox"]["result_seal"], "\n".join(job.state["verdict"]["red"]), job.state["sandbox"]["quarantined"]
+
+
+def test_result_written_by_the_sample_is_noticed(tmp_path, monkeypatch):
+    def forge(out):
+        (out / "behavior.json").write_text(json.dumps({"Target": "setup.exe", "Processes": [], "x": 1}), encoding="utf-8")
+
+    def drop_seal(out):
+        (out / "behavior.sig").unlink()
+
+    for name, tamper, want in (("ok", lambda out: None, "ok"), ("forged", forge, "bad"), ("no-seal", drop_seal, "bad"),
+                               ("odd", lambda out: (out / "behavior.sig").write_text("şş", encoding="utf-8"), "bad"),
+                               ("failed", lambda out: (out / "behavior.sig").write_text("error", encoding="utf-8"), "unknown"),
+                               ("key-not-read", lambda out: (out / "key.read").unlink(), "unknown")):
+        seal, red, quarantined = _sealed_run(tmp_path / name, monkeypatch, tamper)
+        assert seal == want, name
+        assert ("izleyici yazmamış" in red) == (want == "bad"), name
+        assert not quarantined, name
+
+
+def _seal_with_powershell(shell, tmp_path):
+    """Runs the monitor's own Write-SealedJson and returns (json bytes, seal)."""
+    ps = (ROOT / "sandbox" / "Inside-Sandbox.ps1").read_text(encoding="utf-8")
+    fn = ps[ps.index("function Write-SealedJson"):ps.index("function Wait-KeyGone")]
+    script = tmp_path / "seal.ps1"
+    script.write_text(f"$OutputDir = '{tmp_path}'\n$SealKey = [Text.Encoding]::ASCII.GetBytes('{'ab' * 32}')\nfunction Log($m) {{ $m }}\n{fn}\n"
+                      "Write-SealedJson 'behavior.json' ([ordered]@{ Target = [string][char]0x15F; List = @(1, 2) }) 6\n", encoding="utf-8")
+    subprocess.run([shell, "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", str(script)], check=True, capture_output=True, timeout=120)
+    return (tmp_path / "behavior.json").read_bytes(), (tmp_path / "behavior.sig").read_text(encoding="utf-8")
+
+
+@windows_only
+def test_monitor_and_host_compute_the_same_seal(tmp_path):
+    import hashlib
+    import hmac
+    data, sig = _seal_with_powershell("powershell", tmp_path)
+    assert json.loads(data)["Target"] == "ş" and sig == hmac.new(b"ab" * 32, data, hashlib.sha256).hexdigest()
+
+
+def test_monitor_waits_until_the_key_is_gone_before_the_sample_starts():
+    ps = (ROOT / "sandbox" / "Inside-Sandbox.ps1").read_text(encoding="utf-8")
+    assert ps.index("$SealKey = $null") < ps.index("\nWait-KeyGone\n") < ps.index("$startedAt = Get-Date\nif ($targetFile")

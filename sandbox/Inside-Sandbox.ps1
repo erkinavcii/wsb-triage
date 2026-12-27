@@ -106,6 +106,37 @@ function Write-JsonFile([string]$Name, $Obj, [int]$Depth = 6) {
     Move-Item -LiteralPath $tmp -Destination (Join-Path $OutputDir $Name) -Force
 }
 
+# Result seal: the host puts a one-time key next to this script. It is read here, before the sample exists, and the host
+# deletes the file as soon as 'key.read' appears. behavior.json is written together with its HMAC, so a result file the
+# sample wrote or changed does not match and the host says so.
+$KeyFile = Join-Path $ToolsDir 'run.key'
+$SealKey = $null
+try {
+    if (Test-Path -LiteralPath $KeyFile) {
+        $SealKey = [Text.Encoding]::ASCII.GetBytes(([IO.File]::ReadAllText($KeyFile)).Trim())
+        [IO.File]::WriteAllText((Join-Path $OutputDir 'key.read'), 'ok')
+    }
+} catch { Log "Run key not read: $($_.Exception.Message)" }
+function Write-SealedJson([string]$Name, $Obj, [int]$Depth = 6) {
+    $bytes = (New-Object System.Text.UTF8Encoding($false)).GetBytes([string]($Obj | ConvertTo-Json -Depth $Depth))
+    if ($SealKey) {
+        try {
+            $mac = New-Object System.Security.Cryptography.HMACSHA256 (, [byte[]]$SealKey)
+            $sig = ([BitConverter]::ToString($mac.ComputeHash($bytes)) -replace '-', '').ToLower()
+        } catch { $sig = 'error'; Log "Result seal failed: $($_.Exception.Message)" }
+        [IO.File]::WriteAllText((Join-Path $OutputDir 'behavior.sig'), $sig)
+    }
+    $tmp = Join-Path $OutputDir "$Name.tmp"
+    [IO.File]::WriteAllBytes($tmp, $bytes)
+    Move-Item -LiteralPath $tmp -Destination (Join-Path $OutputDir $Name) -Force
+}
+function Wait-KeyGone {
+    if (-not $SealKey) { return }
+    $until = (Get-Date).AddSeconds(30)
+    while ((Test-Path -LiteralPath $KeyFile) -and (Get-Date) -lt $until) { Start-Sleep -Milliseconds 500 }
+    if (Test-Path -LiteralPath $KeyFile) { Log 'Run key is still in the tools folder (the host did not remove it in time)' }
+}
+
 $cfg = Get-Content -LiteralPath (Join-Path $ToolsDir 'config.json') -Raw | ConvertFrom-Json
 $Duration = [int]$cfg.DurationSeconds
 if ($Duration -lt 10) { $Duration = 600 }
@@ -2151,6 +2182,7 @@ Start-HttpsDecrypt
 Start-FakeNet
 Set-Status 'Temiz Windows Gezgini bellegi aliniyor (karsilastirma icin)'
 $baselineDump = @(Dump-Baseline)
+Wait-KeyGone
 $watchStart = (Get-Date).AddSeconds(-2)
 $startedAt = Get-Date
 if ($targetFile -and -not $InEdge) {
@@ -2444,7 +2476,7 @@ $result = [ordered]@{
     }
 }
 
-Write-JsonFile 'behavior.json' $result 6
+Write-SealedJson 'behavior.json' $result 6
 Log ("Done. processes={0} connections={1} newFiles={2} newExec={3} modExec={4} honey={5} services+={6} tasks+={7} runkeys+={8} defender={9}" -f `
     $result.Processes.Count, $result.Network.Connections.Count, $newFiles.Count, $newExec.Count, $modExec.Count, $honeyAlerts.Count,
     $result.Persistence.Services.Count, $result.Persistence.Tasks.Count, $result.Persistence.RunKeys.Count, $result.Defender.Added.Count)

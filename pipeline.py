@@ -10,12 +10,14 @@ Each analysis is a "case" folder under cases/:
 """
 import csv
 import hashlib
+import hmac
 import io
 import ipaddress
 import json
 import math
 import os
 import re
+import secrets
 import shutil
 import struct
 import subprocess
@@ -2607,6 +2609,44 @@ def _arrange_sandbox_window_when_ready(job: Job, front: bool, wait_sec: int = 30
         threading.Thread(target=worker, name=f"wsb-window-{job.id}", daemon=True).start()
 
 
+RUN_KEY_NAME = "run.key"
+
+
+def _new_run_key(job: Job) -> None:
+    """A one-time key for the monitor to seal its result with (Inside-Sandbox.ps1, "Result seal"). Kept in memory only."""
+    job._run_key = secrets.token_hex(32)
+    job.state["sandbox"].pop("result_seal", None)
+    (job.tools_dir / RUN_KEY_NAME).write_text(job._run_key, encoding="ascii")
+
+
+def _take_back_run_key(job: Job, out: Path, final: bool = False) -> None:
+    """Removes the key from the shared folder once the monitor has it: that happens before the sample starts."""
+    if final or (out / "key.read").exists():
+        try:
+            (job.tools_dir / RUN_KEY_NAME).unlink(missing_ok=True)
+        except OSError:
+            pass                                # open in the sandbox this moment: tried again at the next look
+
+
+def _check_result_seal(job: Job, out: Path) -> Optional[str]:
+    """Did the monitor write behavior.json? "ok", "bad" (something else wrote or changed it), "unknown" (the monitor could
+    not seal it) or None (no result, or a run without a key)."""
+    key = getattr(job, "_run_key", None)
+    result = out / "behavior.json"
+    if not key or not is_own_file(result):
+        return None
+    if not is_own_file(out / "key.read"):
+        return "unknown"
+    sig = read_untrusted_text(out / "behavior.sig", 256).strip().lower()
+    if sig == "error":
+        return "unknown"
+    mac = hmac.new(key.encode("ascii"), digestmod=hashlib.sha256)
+    with open(result, "rb") as f:
+        for block in iter(lambda: f.read(1 << 20), b""):
+            mac.update(block)
+    return "ok" if hmac.compare_digest(mac.hexdigest(), sig if sig.isascii() else "") else "bad"
+
+
 def _observe_sandbox_loop(job: Job, out: Path, duration: int, check_alive_fn) -> None:
     started = time.time()
     deadline = started + duration + 15 * 60
@@ -2622,6 +2662,7 @@ def _observe_sandbox_loop(job: Job, out: Path, duration: int, check_alive_fn) ->
     while not done_flag.exists():
         time.sleep(4)
         now = time.time()
+        _take_back_run_key(job, out)
         monitor_seen = monitor_seen or any((out / n).exists() for n in ("status.txt", "timeline.log", "live.json"))
         if not monitor_seen and now - started > MONITOR_START_SEC:
             # Seen live: the sandbox window opened but its logon command never ran. Nothing will come any more.
@@ -2931,6 +2972,7 @@ def stage_sandbox(job: Job) -> None:
         job.state["sandbox"]["image_note"] = image_note
         job.state["sandbox"].pop("image_deleted", None)
         _write_json(tools / "config.json", sandbox_config(job, duration, https_ok))
+        _new_run_key(job)
 
         net = "açık (trafik kaydediliyor)" if job.opt("network") else "kapalı"
         wsb_sid: Optional[str] = None
@@ -3017,6 +3059,10 @@ def stage_sandbox(job: Job) -> None:
             dropped_out = _collect_xdl(job, out, DROPPED_DIR, "dropped")
         except Exception as e:  # noqa: BLE001
             job.log(f"Sandbox'tan dosyalar alınamadı: {e}")
+        _take_back_run_key(job, out, final=True)
+        seal = job.state["sandbox"]["result_seal"] = _check_result_seal(job, out)
+        if seal == "bad":
+            job.log("behavior.json izleyicinin yazdığı dosya değil (mührü tutmuyor).")
         quarantined = quarantine_output(out)
         quarantine_done = True
         job.state["sandbox"]["quarantined"] = quarantined
@@ -3064,6 +3110,7 @@ def stage_sandbox(job: Job) -> None:
                 env_stopped = True
             except Exception as stop_err:
                 job.log(f"Ortam kapatılamadı: {stop_err}")
+        (job.tools_dir / RUN_KEY_NAME).unlink(missing_ok=True)
         if env_started and not quarantine_done:
             quarantine_output(out)            # an error on the way here must not leave the sample's files ready to run
         if image_extracted and job.opt("delete_image_root"):
@@ -3080,8 +3127,8 @@ def stage_sandbox(job: Job) -> None:
 
 
 # Files the monitor itself writes into output/. Anything else was put there by something inside the sandbox.
-OUTPUT_ALLOWLIST = {"live.json", "behavior.json", "status.txt", "timeline.log", "capture.pcapng", "procmon.pml", "procmon_summary.json", "done.flag",
-                    "https_log.jsonl", "scriptblocks.json"}
+OUTPUT_ALLOWLIST = {"live.json", "behavior.json", "behavior.sig", "key.read", "status.txt", "timeline.log", "capture.pcapng", "procmon.pml",
+                    "procmon_summary.json", "done.flag", "https_log.jsonl", "scriptblocks.json"}
 _SCREENSHOT_NAME_RX = re.compile(r"^scr_\d{3}\.png$")
 LIVE_SCREEN_NAME = "live.png"   # overwritten every ~5 s by the monitor; shown in the panel, not in the gallery
 _MAX_SCREENSHOTS = 30
