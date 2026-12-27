@@ -1,6 +1,6 @@
 # Gelecek fikirler
 
-Henüz yapılmamış, üzerinde konuşulmuş geliştirmeler. Son güncelleme: 15 Aralık 2026. Sıradaki iş "Doğrulanmamış olanlar" bölümü: gerçek örneklerle ölçüm ve canlı denemeler.
+Henüz yapılmamış, üzerinde konuşulmuş geliştirmeler. Son güncelleme: 27 Aralık 2026. Sıradaki iş "Doğrulanmamış olanlar" bölümü: 27 Aralık'ta eklenen sandbox parçalarının gerçek Windows Sandbox'ta denenmesi ve gerçek örneklerle ölçüm.
 
 ## Yapılanlar (Kasım – Aralık 2026)
 
@@ -23,11 +23,29 @@ Bu belgedeki eski fikirlerden yapılanlar, ayrıntıları commit mesajlarında:
 | HTTPS çözmede mitmproxy'nin kendi `_MEI` klasöründeki WinDivert DLL'leri "örneğin bıraktığı dosya" diye dışarı alınıp capa / FLOSS'tan geçiriliyordu | `bc1292e` |
 | İzleyicinin geri kalanı da Türkçe dil ayarından etkileniyordu: `-like`, `-match`, `-replace`, `Sort-Object` ve `ToLower()` sistem diline göre çalışıyor (`'PING.EXE'.ToLower()` → `pıng.exe`, `'.MSI'.ToLower()` → `.msı`, `'C:\WINDOWS' -like '*\windows*'` yanlış). İzleyici artık en başta ve FakeNet iş parçacıklarında dilden bağımsız (invariant) kültüre geçiyor. Canlı denemede uçtan uca çalıştı. Not: `@{}` sözlüklerinin metin anahtarları hâlâ dile bağlı, ama anahtarlar `ToLower()` ile yazıldığından sorun olmuyor | `bc1292e` |
 | "Kurulumu kim ilerletecek?" seçimi (sihirbazda ve "Sandbox'ta tekrar çalıştır"da): SafeBox (otomatik tıklama) ya da kullanıcı (pencere öne gelir, tıklama kapalı, "Kurulumu bitirdim" izlemeyi 2 dk sonra bitirir). İzleyici süre sonunda örneğin açık kalan pencerelerini ve düğmelerini kaydediyor; hâlâ seçim bekleyen (Next / Install / Kabul) ya da yalnızca İptal düğmesi olan kurulum penceresi sonucu "Kurulum bitmedi" diye eksik işaretliyor (özette uyarı + "Kurulumu ben ilerleteceğim — tekrar çalıştır" düğmesi). Önceki kontrol yalnızca hiç başlamamış kurulumları görüyordu | `bc1292e` |
+| Crack yaması farkı: yamalı dosya ↔ orijinal, bayt ve fonksiyon düzeyinde; pakette orijinal varsa kendiliğinden, "İki analizi karşılaştır"da ve dosya kartındaki düğmeyle (`patch_diff.py`) | `dc15d62` |
+| Özel çizilmiş kurulum düğmeleri: pencerenin görüntüsü Windows'un kendi OCR'ı ile okunup düğme gibi tek başına duran metne basılıyor | `65da063` |
+| JA3 / JA4 parmak izleri (HTTPS çözme kapalıyken), isteğe bağlı yerel listeyle karşılaştırma | `b3e9cd6` |
+| Triage (tria.ge) hash sorgusu | `449fae0` |
+| Belge ve küçük dosya incelemesi: Office, RTF, OneNote, PDF, HTML / SVG, `.url` ve benzerleri (`doc_inspect.py`) | `c0f4940` |
+| Gizlenmiş PowerShell yazımları, katmanlı çözme, bozuk PE, çok büyük dosyanın ortası | `3c66c77` |
+| İzleyicide az bilinen başlatma noktaları, kök sertifika, kullanıcı, UAC, RDP, proxy, tarayıcı uzantısı; uzaktan erişim araçları kırmızı, imzalı programın kendi servisi not (`behavior_checks.py`) | `03a0b24` |
+| Web sayfası, PDF ve kısayol türleri sandbox'ta açılıyor | `0ce6033` |
+| Sonuç mührü: örneğin yazdığı `behavior.json` fark ediliyor | `dba8bb4` |
+| FakeNet HTTPS isteklerine de cevap veriyor | `21acc3d` |
+| Düşmanca sandbox çıktısı, şifreli iç arşivler, ikinci kez başlatma, açık kalan sandbox, önizleme, rapor satırı sahteciliği | `13506a7`, `8ebb1fc`, `187ade0`, `02db26d` |
 
 ## Doğrulanmamış olanlar (önce bunlar)
 
 Kod ve testler var, ama gerçek koşulda denenmedi:
 
+0. **27 Aralık'ta sandbox tarafına eklenenler gerçek Windows Sandbox'ta hiç çalışmadı.** GitHub'ın Windows makinesinde yalnızca sözdizimi, FakeNet'in HTTPS cevabı, sonuç mührü ve OCR ayrı ayrı denendi. Denenecekler, sırayla:
+   1. Demo paketi: analiz bitiyor mu, "sonuç dosyasını izleyici yazmamış" kırmızısı **çıkmamalı**, "Diğer sistem değişiklikleri" kutusunda Windows'un kendi yaptığı bir şey görünüyor mu (görünürse gürültü listesine eklenmeli).
+   2. 7-Zip gibi temiz ve imzasız, Chrome gibi imzalı ve servis kuran bir kurulum: ikincisi servis yüzünden kırmızı olmamalı.
+   3. İnternet kapalı + FakeNet: `timeline.log` içinde `FakeNet web answers: http=True https=True`.
+   4. Bir `.html` ve bir `.pdf`: Edge'de açılıyor mu.
+   5. Adobe tarzı, düğmesini kendi çizen bir kurulum: `AUTO-CLICK by OCR` satırı var mı; `OCR not available` yazıyorsa sandbox'ta OCR dili yok demektir.
+   6. Program Files taramasının başlangıcı ne kadar uzattığı (ölçülmedi).
 1. **Yeni panelde sürükle-bırak yükleme denenmedi.** Canlı sandbox çalıştırması (demo paketi, canlı ekran, davranış, süreç ağacı) 8 Aralık'ta, panelden bağlantı analizi başlatma 9 Aralık'ta denendi.
 2. **Birleşik kurallar gerçek bir zararlıda hiç tetiklenmedi.** Yedi kural (bilgi çalma zinciri, indirip çalıştırma, bıraktığını otomatik başlatma, .NET aracına enjeksiyon, sandbox'ı fark etme, gizli adrese bağlanma, fidye deseni) yalnızca testteki örnek verilerle doğrulandı. Yanlış alarm denemesi tek bir gerçek analizle (Photoshop.2026) yapıldı; hiçbiri tetiklenmedi. Aşağıdaki "Kıyaslama yöntemi" bunun için.
 3. **CAPE ayar çıkarma gerçek zararlıda denenmedi.** Sentetik bir dosyada ve meşru programlarda (eşleşme yok) denendi.
@@ -40,7 +58,7 @@ Kod ve testler var, ama gerçek koşulda denenmedi:
 [Triage](https://tria.ge/) (Recorded Future Sandbox) eksiklerimizi görmek için ölçüt olarak kullanıldı. İlk dört büyük fark (aile / ayar çıkarma, HTTPS çözme, bellek dökümü taraması, puan + ATT&CK) yapıldı. Kalanlar, önem sırasıyla:
 
 1. ~~**Triage'ı istihbarat kaynağı olarak eklemek.**~~ Yapıldı (2026-12-25): `intel_client.lookup_triage`, yalnız hash ile arar. API belgesindeki yanıt biçimine göre yazıldı ve sahte yanıtlarla test edildi; **gerçek API anahtarıyla denenmedi**.
-2. **JA3 / JA4 (TLS istemci parmak izi).** tshark ile ağ kaydından kolayca çıkar, ama tek başına anlamı yok: bilinen zararlı parmak izleri listesiyle karşılaştırılması gerekir. Ayrıca **HTTPS çözme açıkken dışarı çıkan el sıkışması mitmproxy'nin kendisine ait olur**, örneğin değil; yani yalnızca HTTPS çözme kapalıyken anlamlı. En düşük öncelik.
+2. ~~**JA3 / JA4 (TLS istemci parmak izi).**~~ Yapıldı (2026-12-27): yalnızca HTTPS çözme kapalıyken (açıkken el sıkışması mitmproxy'ye ait), işlem adıyla birlikte. Bilinen listesi depoda yok; `rules/tls_fingerprints.csv` konursa eşleşme not olarak yazılır. Gerçek tshark çıktısıyla denenmedi (JA4 için Wireshark 4.2+).
 3. **Linux, macOS, Android konukları:** kapsam Windows olduğu için eksik sayılmıyor.
 
 ### ⚠️ Triage'ı kullanırken dikkat
@@ -62,12 +80,14 @@ Herkese açık ve Triage'da analizi zaten bulunan **bilinen zararlı örnekleri*
 
 - **Hızlandırma:** İkisi de aynı dosya için ayrı ayrı vivisect çalışma alanı kuruyor. capa'nın `--backend` seçenekleri (Binary Ninja / IDA / Ghidra) daha hızlı ama ek kurulum ister. .NET dosyalarında capa ayrı ve hızlı bir arka uç kullanıyor; .NET için sınır yükseltilebilir (FLOSS .NET'i desteklemiyor zaten). Ölçülmedi.
 
-## Statik analiz: kalan fikir
+## Statik analiz: kalan fikirler
 
-- **Crack yaması farkı:** Yamalanmış dosyayı (ör. bir Adobe DLL'i) orijinaliyle karşılaştırıp hangi baytların ve fonksiyonların değiştiğini göstermek. Crack'in yalnızca lisans kontrolünü mü kapattığını, yoksa koda başka bir şey mi eklediğini en net bu gösterir. Orijinal dosya: aynı sürümün resmi kurulumundan ya da hash ile VirusTotal/CIRCL'den.
+- ~~**Crack yaması farkı**~~ yapıldı (2026-12-27). Kalan: 32 bit programlarda fonksiyon listesi olmadığı için yalnızca adres gösteriliyor; .NET programları yeniden yazıldığı için karşılaştırılamıyor (yöntem yöntem IL karşılaştırması gerekir).
+- **E-posta (`.eml` / `.msg`) ekleri:** eklerin çıkarılıp ayrı ayrı incelenmesi.
 
 ## Küçük iyileştirmeler
 
 - ~~**Yanlış alarm (Photoshop analizlerinden):**~~ Yapıldı (2026-12-15): kullanıcının sandbox içinde elle açtığı bir programın yem dosya okuması artık kırmızı değil not. Okuyan işlem örnek dosyanın işlem ağacının dışında, explorer.exe'den (masaüstü / görev çubuğu / Başlat) açılmış, Program Files ya da Windows altında, yeni yazılmış bir dosya değil, betik çalıştırıcı değil ve komut satırında tarayıcıyı uzaktan yöneten ya da gizleyen bir seçenek (`--remote-debugging-port`, `--load-extension`, `--headless` gibi) yoksa sayılır (`verdict._user_opened_honey_reads`). Yem dosyanın değiştirilmesi ve diğer her okuyucu kırmızı kalır.
 - ~~**Disk kullanımı:**~~ Yapıldı (2026-12-15): "Açılan disk görüntüsünü sonra sil" seçeneği (`delete_image_root`, varsayılan kapalı). Sandbox kapanınca `image_root` silinir, ISO'daki çalıştırılabilir dosya listesi analiz kaydında kalır ("tekrar çalıştır" listesi dolu kalır, tekrar çalıştırınca görüntü yeniden açılır). Sandbox açık bırakıldıysa ya da kapatılamadıysa silinmez; yalnızca analizin kendi `image_root/<ad>` klasörü silinir, bağlantı (link/junction) üzerinden silinmez.
-- **Özel çizilmiş butonlar:** Adobe kurulumu gibi web tabanlı pencerelerde otomatik tıklayıcı butonları göremiyor (Windows'a buton olarak bildirilmiyorlar). Ekran görüntüsünde butonu görsel olarak bulup tıklamak (OCR / görüntü eşleme) ile çözülebilir. Takılan kurulum artık "Kurulum bitmedi" diye işaretleniyor ve "Kurulumu ben ilerleteceğim" ile elle bitirilebiliyor; otomatik tıklama yine de bu düğmeleri göremiyor.
+- **Sandbox'ın tanınması:** kullanıcı adı (`WDAGUtilityAccount`), bilgisayar adı ve boş masaüstü Windows Sandbox'ı ele veriyor; bunlar sandbox içinden güvenilir biçimde değiştirilemiyor. Tanıyan örnekler için VirtualBox seçeneği var.
+- ~~**Özel çizilmiş butonlar:**~~ Yapıldı (2026-12-27, OCR ile; gerçek kurulumda denenmedi). Eski not: Adobe kurulumu gibi web tabanlı pencerelerde otomatik tıklayıcı butonları göremiyor (Windows'a buton olarak bildirilmiyorlar). Ekran görüntüsünde butonu görsel olarak bulup tıklamak (OCR / görüntü eşleme) ile çözülebilir. Takılan kurulum artık "Kurulum bitmedi" diye işaretleniyor ve "Kurulumu ben ilerleteceğim" ile elle bitirilebiliyor; otomatik tıklama yine de bu düğmeleri göremiyor.

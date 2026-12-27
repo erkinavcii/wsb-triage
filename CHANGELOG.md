@@ -4,8 +4,35 @@ All notable changes to **SafeBox / wsb-triage** are documented in this file.
 
 ## [Unreleased]
 
+The parts that run inside the sandbox were tested with mocks, on GitHub's Windows machines and in the cloud, but not yet
+in a real Windows Sandbox. They are marked with (S).
+
 ### Added
 
+- **Patched file against its original:** shows which bytes and functions a crack's patch changed and what each change
+  does (fixed return value, skipped or reversed check, removed call, changed text or key), and whether it only switches
+  off a check or also adds something (code in empty space, a section, a DLL, a moved entry point). Runs by itself when
+  the package holds the original too (`name.dll.bak`, or an intact copy with the same name), in "Compare analyses", and
+  from a button on each program file. The first is a crack finding; a patch that changes the file's structure is red.
+- **Documents and small file types are looked into** (`doc_inspect.py`): Office macros, Excel 4.0 macros, DDE, remote
+  templates and embedded objects, RTF, OneNote, PDF, HTML / SVG smuggling, fake "press Win+R" pages, `.url`,
+  `.library-ms`, `.rdp`, `.iqy`, `.slk`, encoded scripts, `.jar`, `.chm` and shortcut padding.
+- **Pages, PDFs and a few shortcut types open in the sandbox (S)** when the sample has no program: `.html`, `.svg`,
+  `.pdf`, `.mht` in Edge; `.url`, `.chm`, `.cpl`, `.msc` with their Windows program. A page that saves a file or starts a
+  program is red.
+- **More places are watched in the sandbox (S):** Windows Load / Run, HKCU Winlogon, Command Processor AutoRun, LSA
+  packages, SilentProcessExit, AppCertDlls, time providers, print monitors, root certificates, new users, UAC and Defender
+  policies, remote desktop, port forwarding, proxy settings and force-installed browser extensions; new files also in
+  Program Files, Downloads, new folders under `C:\` and writable Windows folders.
+- **Remote access tools** (ScreenConnect, AnyDesk, Atera, NetSupport and others) installed from inside another file are a
+  red finding.
+- **FakeNet answers HTTPS (S)** with a certificate made for each name, so requests show up with the internet off.
+- **Setup buttons drawn by the program itself (S)** are read from the picture with Windows' own OCR and clicked when
+  nothing else can be clicked. At most 15 clicks, never in web pages.
+- **Sealed results (S):** the monitor signs `behavior.json` with a one-time key that is removed before the sample starts;
+  a result the sample wrote or changed is red.
+- **TLS client fingerprints (JA4 / JA3)** with the program behind them, when HTTPS decryption is off. An optional local list
+  (`rules/tls_fingerprints.csv`) adds a note for known ones.
 - **Triage (tria.ge) as a hash lookup source:** with a free Triage API key, unknown files are looked up by SHA-256 and
   the score, family and C2 addresses of existing public analyses join the result. Nothing is uploaded. A search can
   also return an archive that merely contains the file, so only the score Triage gave to this exact hash counts.
@@ -13,7 +40,30 @@ All notable changes to **SafeBox / wsb-triage** are documented in this file.
 
 ### Changed
 
+- **A signed installer is judged more fairly:** a service or startup shortcut whose program is validly signed and
+  installed under Program Files is a note with the signer's name (unless a root certificate was added too), and so is a
+  port open only to the machine itself. Both used to be red.
+- The case list and its search box cover the newest 300 cases instead of 30.
 - The upload tests no longer depend on the free disk space of the machine that runs them.
+
+### Fixed
+
+- **Hostile sandbox output** could stop an analysis or fill the disk: odd JSON, links, thousands of files or a full disk
+  are now handled, and links or junctions in the output folder are never followed.
+- **Inner archives** with a password or that unpack to a huge size are reported as not looked into, instead of being
+  skipped in silence; the outer password and common ones are tried.
+- **Hidden commands were missed:** `powershell -e`, `-en`, `/EncodedCommand` and similar spellings, commands encoded in
+  several layers and strings split with `+`. Addresses that only look like a trusted site (`microsoft.com.evil.example`)
+  are no longer treated as trusted. Damaged program files and the middle part of very large files are looked at too.
+- **Starting the program twice** overwrote the running panel's session token, deleted it on exit and marked the running
+  analysis as interrupted.
+- **A sandbox left open** when the server stopped is closed at the next start, only if this tool's monitor is still
+  writing in it.
+- Files the sample dropped or downloaded could not be previewed.
+- Line breaks and backticks in names or command lines could add lines to `report.md`.
+- "Mozilla/5.0" and "HTTP/1.1" in FakeNet's log put `5.0` and `1.1` into the address list.
+- The VirtualBox guest password no longer appears on a command line.
+- Copying a large dropped or downloaded file out of the sandbox took minutes (S).
 
 ## [v1.2.0] - 2026-12-15
 

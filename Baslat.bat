@@ -11,6 +11,7 @@ curl -s -o nul -m 2 %URL%/api/health && goto already_running
 where python >nul 2>&1 || (
     echo [HATA] Python bulunamadi. https://www.python.org adresinden Python 3.10+ kurun
     echo        ^(kurulumda "Add python.exe to PATH" kutusunu isaretleyin^).
+    echo [ERROR] Python not found. Install Python 3.10+ and tick "Add python.exe to PATH".
     pause
     exit /b 1
 )
@@ -20,13 +21,14 @@ python -c "import fastapi, uvicorn, pefile, requests, multipart" >nul 2>&1 || (
     echo.
     echo     pip install -r requirements.txt
     echo.
+    echo [ERROR] Python packages are missing. Run the command above, then open this file again.
     pause
     exit /b 1
 )
 
 echo ====================================================================
 echo   SafeBox Analiz Merkezi baslatiliyor...  %URL%
-echo   Kapatmak icin bu pencereyi kapatin.
+echo   Kapatmak icin bu pencereyi kapatin. / Close this window to stop.
 echo ====================================================================
 
 rem Open the browser only once the server answers (max ~20 s).
@@ -36,6 +38,7 @@ python app.py
 if errorlevel 1 (
     echo.
     echo [HATA] Sunucu durdu. Yukaridaki mesaja bakin. 8765 portunu baska bir program kullaniyor olabilir.
+    echo [ERROR] The server stopped. See the message above; another program may be using port 8765.
     pause
 )
 exit /b 0
@@ -43,7 +46,7 @@ exit /b 0
 :already_running
 set "TOK="
 if exist "%TOK_FILE%" set /p TOK=<"%TOK_FILE%"
-echo Panel zaten calisiyor, tarayici aciliyor: %URL%
+echo Panel zaten calisiyor, tarayici aciliyor / already running, opening the browser: %URL%
 if defined TOK (
     start "" "%URL%/?token=%TOK%"
 ) else (
