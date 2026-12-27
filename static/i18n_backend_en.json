@@ -3760,6 +3760,78 @@
   {
    "tr": "### TLS istemci parmak izleri (JA4 / JA3)",
    "en": "### TLS client fingerprints (JA4 / JA3)"
+  },
+  {
+   "tr": "Gönderen Kılığı",
+   "en": "Sender Disguise"
+  },
+  {
+   "tr": "Postada gönderen adı olarak {0} yazıyor, ama gerçek adres {1}.",
+   "en": "The e-mail shows {0} as the sender's name, but the real address is {1}."
+  },
+  {
+   "tr": "Gönderen Doğrulanamadı",
+   "en": "Sender Not Verified"
+  },
+  {
+   "tr": "Postayı alan sunucu gönderenin alan adını doğrulayamadı (DMARC başarısız); gönderen adresi sahte olabilir.",
+   "en": "The receiving server could not verify the sender's domain (DMARC failed); the sender address may be forged."
+  },
+  {
+   "tr": "Posta, gönderenin alan adının izin verdiği bir sunucudan gelmemiş (SPF başarısız); gönderen adresi sahte olabilir.",
+   "en": "The e-mail did not come from a server the sender's domain allows (SPF failed); the sender address may be forged."
+  },
+  {
+   "tr": "Yanıt Adresi Farklı",
+   "en": "Different Reply Address"
+  },
+  {
+   "tr": "Yanıtlar gönderenin alan adına ({0}) değil, ücretsiz bir posta adresine ({1}) gidiyor.",
+   "en": "Replies do not go to the sender's domain ({0}) but to a free e-mail address ({1})."
+  },
+  {
+   "tr": "Bağlantı Göründüğü Yere Gitmiyor",
+   "en": "Link Does Not Go Where It Says"
+  },
+  {
+   "tr": "Postadaki bağlantıda {0} yazıyor, ama tıklayınca {1} açılıyor.",
+   "en": "A link in the e-mail shows {0}, but clicking it opens {1}."
+  },
+  {
+   "tr": "E-posta Eki: Disk Görüntüsü",
+   "en": "E-mail Attachment: Disc Image"
+  },
+  {
+   "tr": "Postada disk görüntüsü ekli: {0}. İçinden açılan programlarda Windows'un indirilen dosya uyarısı çıkmayabilir; bu yüzden zararlılarda sık kullanılır.",
+   "en": "The e-mail carries a disc image: {0}. Programs opened from it may not show Windows' warning for downloaded files, which is why malware often uses it."
+  },
+  {
+   "tr": "E-posta Eki: Çalıştırılabilir Dosya",
+   "en": "E-mail Attachment: Runnable File"
+  },
+  {
+   "tr": "Postada açılınca çalışan bir dosya ekli: {0}",
+   "en": "The e-mail carries a file that runs when opened: {0}"
+  },
+  {
+   "tr": "E-posta Eki: Şifreli Arşiv",
+   "en": "E-mail Attachment: Locked Archive"
+  },
+  {
+   "tr": "Postada şifreli bir arşiv ekli ({0}) ve şifresi postanın içinde yazıyor. Zararlılar posta taramasından geçmek için bunu yapar.",
+   "en": "The e-mail carries a locked archive ({0}) and gives its password in the text. Malware does this to get past mail scanners."
+  },
+  {
+   "tr": "İç arşiv sandbox için açılmadı ({0}): {1}",
+   "en": "The inner archive was not opened for the sandbox ({0}): {1}"
+  },
+  {
+   "tr": "Pakette çalıştırılacak dosya yoktu; iç arşiv sandbox için açıldı ({0}): {1} dosya.",
+   "en": "The package had no file to run; its inner archive was opened for the sandbox ({0}): {1} files."
+  },
+  {
+   "tr": "E-posta ekleri çıkarıldı ({0}): {1} dosya.",
+   "en": "E-mail attachments saved ({0}): {1} files."
   }
  ],
  "internal": [
@@ -3793,7 +3865,6 @@
   "SafeBox Analiz Raporu",
   "SONUÇ",
   "(?:pass(?:word|code|wd)?|pw|parola|şifre|sifre)[\\s_=:-]*([^\\s]{2,40})$",
-  "(?:pass(?:word|code|wd)?|pwd?|parola|(?:arşiv\\s+)?şifre(?:si)?|sifre(?:si)?)\\b\\s*((?:is\\b|:|=|-|–|→)*)\\s*[\\\"'`]?([^\\s\\\"'`<>|]{2,40})",
   "dosyası",
   "yok",
   "(?i)win(?:dows)?\\s*(?:key|tuşu)?\\s*\\+\\s*[rx]\\b|ctrl\\s*\\+\\s*v|press\\s+enter|enter'a\\s+bas|run\\s+dialog|çalıştır\\s+pencere",
@@ -3811,6 +3882,8 @@
   "kaldırılamayan uzantı",
   "uzaktan erişim programı",
   "sonuç dosyasını izleyici yazmamış",
-  "Yama yalnızca kontrol kapatmıyor"
+  "Yama yalnızca kontrol kapatmıyor",
+  "(?:pass(?:word|code|wd)?|pwd?|parola(?:sı)?|(?:arşiv\\s+)?şifre(?:si)?|sifre(?:si)?)\\b\\s*((?:is\\b|:|=|-|–|→)*)\\s*[\\\"'`]?([^\\s\\\"'`<>|]{2,40})",
+  "Parola İsteyen Yerel Sayfa|E-posta Eki"
  ]
 }

@@ -381,7 +381,7 @@ _ATTACK_MAP: List[Tuple[str, str, str, str]] = [
     (r"HTML İçinde Saklı|HTML içinde saklı dosya", "T1027.006", "Obfuscated Files or Information: HTML Smuggling", "Defense Evasion"),
     (r"ClickFix", "T1204.004", "User Execution: Malicious Copy and Paste", "Execution"),
     (r"Kısayol Komutu|Gömülü Çalıştırılabilir", "T1204.002", "User Execution: Malicious File", "Execution"),
-    (r"Parola İsteyen Yerel Sayfa", "T1566.001", "Phishing: Spearphishing Attachment", "Initial Access"),
+    (r"Parola İsteyen Yerel Sayfa|E-posta Eki", "T1566.001", "Phishing: Spearphishing Attachment", "Initial Access"),
     (r"Uzak Dosyayı Açan|Uzak Paylaşıma", "T1187", "Forced Authentication", "Credential Access"),
     (r"iç arşiv şifreli", "T1027.013", "Obfuscated Files or Information: Encrypted/Encoded File", "Defense Evasion"),
 ]

@@ -18,6 +18,7 @@ from urllib.parse import urlsplit
 import pefile
 
 import doc_inspect
+import mail_inspect
 import yara_scanner
 
 EXECUTABLE_EXTENSIONS = {
@@ -935,8 +936,13 @@ def analyze_single_file(file_path: str, sig_info: Optional[Dict[str, Any]] = Non
         extracted_text += "\n" + " ".join(p for p in lnk_parts if p)
 
     # What was packed inside a document (macro source, page scripts, class files) goes through the same rules below.
-    doc_findings, doc_text = ([], "") if pe_info["is_pe"] else doc_inspect.inspect(
-        path_obj.name, ext, sample_data, path=str(path_obj) if tail_data else None)
+    if pe_info["is_pe"]:
+        doc_findings, doc_text = [], ""
+    elif mail_inspect.is_mail(ext, sample_data):
+        mail = mail_inspect.read(path_obj)
+        doc_findings, doc_text = mail_inspect.inspect(mail) if mail else ([], "")
+    else:
+        doc_findings, doc_text = doc_inspect.inspect(path_obj.name, ext, sample_data, path=str(path_obj) if tail_data else None)
     if doc_text:
         extracted_text += "\n" + doc_text
 

@@ -62,15 +62,20 @@ def sniff(data: bytes) -> str:
 
 # ---------------------------------------------------------------- compound files (.doc, .xls, .ppt, vbaProject.bin, .msg)
 class Ole:
-    """A read-only view of a compound file: stream name -> bytes. Damaged tables give fewer streams, not an error."""
+    """A read-only view of a compound file: stream name -> bytes, and tree: "storage/storage/stream" -> bytes. Damaged
+    tables give fewer streams, not an error."""
 
     def __init__(self, data: bytes):
         self.data = data
         self.streams: Dict[str, bytes] = {}
+        self.tree: Dict[str, bytes] = {}
+        self._entries: Dict[int, Tuple[str, int, int, int]] = {}       # number -> name, left, right, child
+        self._bodies: Dict[int, bytes] = {}
         try:
             self._read()
         except (struct.error, IndexError, ValueError, OverflowError):
             pass
+        self._walk()
 
     def _sector(self, n: int) -> bytes:
         off = (n + 1) * self.ssize
@@ -82,6 +87,22 @@ class Ole:
             yield start
             seen += 1
             start = table[start]
+
+    def _walk(self) -> None:
+        """Places every stream under the storages it belongs to."""
+        todo: List[Tuple[int, str]] = [(self._entries[0][3], "")] if 0 in self._entries else []
+        seen = set()
+        while todo:
+            n, prefix = todo.pop()
+            if n in seen or n not in self._entries:
+                continue
+            seen.add(n)
+            name, left, right, child = self._entries[n]
+            todo += [(left, prefix), (right, prefix)]
+            if n in self._bodies:
+                self.tree.setdefault(prefix + name, self._bodies[n])
+            else:
+                todo.append((child, f"{prefix}{name}/"))
 
     def _read(self) -> None:
         d = self.data
@@ -116,10 +137,13 @@ class Ole:
         budget = 64 * 1024 * 1024
         for i in range(0, min(len(directory), 128 * 4096), 128):
             e = directory[i:i + 128]
-            if len(e) < 128 or e[66] not in (2, 5):
+            if len(e) < 128 or e[66] not in (1, 2, 5):
                 continue
             n = struct.unpack_from("<H", e, 64)[0]
             name = e[:max(0, min(n, 64) - 2)].decode("utf-16le", "replace")
+            self._entries[i // 128] = (name, *struct.unpack_from("<III", e, 68))
+            if e[66] == 1:
+                continue
             start = struct.unpack_from("<I", e, 116)[0]
             size = struct.unpack_from("<Q", e, 120)[0] & (0xFFFFFFFF if shift == 9 else 0xFFFFFFFFFFFFFFFF)
             if size > len(d) or size > budget:
@@ -135,7 +159,7 @@ class Ole:
             key = name
             while key in self.streams:
                 key += "'"
-            self.streams[key] = body[:size]
+            self.streams[key] = self._bodies[i // 128] = body[:size]
 
 
 def vba_decompress(data: bytes) -> bytes:

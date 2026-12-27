@@ -17,6 +17,11 @@ in a real Windows Sandbox. They are marked with (S).
 - **Documents and small file types are looked into** (`doc_inspect.py`): Office macros, Excel 4.0 macros, DDE, remote
   templates and embedded objects, RTF, OneNote, PDF, HTML / SVG smuggling, fake "press Win+R" pages, `.url`,
   `.library-ms`, `.rdp`, `.iqy`, `.slk`, encoded scripts, `.jar`, `.chm` and shortcut padding.
+- **E-mails (`.eml` and Outlook's `.msg`)** (`mail_inspect.py`): attachments are saved, analyzed and offered to the sandbox.
+  An attached program, disc image or locked archive whose password is in the text is red; a forged sender, a failed SPF /
+  DMARC check and a link that goes somewhere else than it says are notes.
+- **A download that holds only an inner archive** (often locked, with its password in a text file) now gives the sandbox
+  something to run: the archive is opened in the tool's own copy when there is no program next to it.
 - **Pages, PDFs and a few shortcut types open in the sandbox (S)** when the sample has no program: `.html`, `.svg`,
   `.pdf`, `.mht` in Edge; `.url`, `.chm`, `.cpl`, `.msc` with their Windows program. A page that saves a file or starts a
   program is red.

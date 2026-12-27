@@ -36,6 +36,7 @@ from urllib.parse import urlparse
 import analyzer
 import backend_i18n as bi
 import doc_inspect
+import mail_inspect
 import flare_tools
 import intel_client
 import patch_diff
@@ -79,7 +80,7 @@ NO_WINDOW = 0x08000000 if os.name == "nt" else 0      # the flag exists only on 
 
 ARCHIVE_EXT = {".rar", ".zip", ".7z", ".001", ".cab", ".iso", ".gz", ".tgz", ".tar", ".xz", ".bz2"}
 SCRIPT_EXT = {".ps1", ".bat", ".cmd", ".vbs", ".vbe", ".js", ".jse", ".wsf", ".hta", ".lnk", ".jar", ".msi", ".scr", ".com", ".reg", ".pif"}
-DOC_EXT = {".lnk"} | doc_inspect.DOCUMENT_EXT
+DOC_EXT = {".lnk"} | doc_inspect.DOCUMENT_EXT | mail_inspect.MAIL_EXT
 # Not programs, but opening them can start one; the sandbox opens them when the sample has nothing better.
 OPENABLE_EXT = {".html", ".htm", ".xhtml", ".shtml", ".svg", ".pdf", ".mht", ".mhtml", ".url", ".cpl", ".chm", ".msc"}
 RUNNABLE_EXT = SCRIPT_EXT | {".exe", ".dll"} | OPENABLE_EXT
@@ -1476,8 +1477,9 @@ def _extract_7z_selected(job: Job, sz: str, arc: Path, dest_dir: Path, list_path
             tmp_path.unlink(missing_ok=True)
 
 
-def _unpack_small_nested(job: Job, sz: str, arc: Path, dest_dir: Path, pw: str) -> int:
-    """Extracts all files from a small (<= 32 MB) nested archive safely. Returns -1 if unpacked > 128 MB."""
+def _unpack_small_nested(job: Job, sz: str, arc: Path, dest_dir: Path, pw: str, limit: int = NESTED_SMALL_MAX_EXTRACTED_BYTES) -> int:
+    """Extracts all files from a small (<= 32 MB) nested archive safely. Returns -1 if unpacked they are over the limit
+    (128 MB unless given)."""
     if arc.suffix.lower() == ".zip":
         try:
             with zipfile.ZipFile(arc) as zf:
@@ -1495,9 +1497,9 @@ def _unpack_small_nested(job: Job, sz: str, arc: Path, dest_dir: Path, pw: str) 
                 if not items:
                     return 0
                 _check_unpacked_size(job, total_sz, arc)
-                if total_sz > NESTED_SMALL_MAX_EXTRACTED_BYTES:
+                if total_sz > limit:
                     return -1
-                return _extract_zip_members(zf, items, dest_dir, pw, NESTED_SMALL_MAX_EXTRACTED_BYTES)
+                return _extract_zip_members(zf, items, dest_dir, pw, limit)
         except (NotImplementedError, RuntimeError, zipfile.BadZipFile):
             if not sz:
                 return 0
@@ -1517,13 +1519,13 @@ def _unpack_small_nested(job: Job, sz: str, arc: Path, dest_dir: Path, pw: str) 
         return 0
     total_sz = sum(e["size"] for e in entries)
     _check_unpacked_size(job, total_sz, arc)
-    if total_sz > NESTED_SMALL_MAX_EXTRACTED_BYTES:
+    if total_sz > limit:
         return -1
     dest_dir.mkdir(parents=True, exist_ok=True)
     try:
         subprocess.run(
             [sz, "x", "-y", f"-p{pw or 'no-password'}", f"-o{dest_dir}", str(arc)],
-            capture_output=True, text=True, timeout=600, errors="replace", creationflags=NO_WINDOW,
+            capture_output=True, text=True, timeout=max(600, total_sz // (5 * 1024 ** 2)), errors="replace", creationflags=NO_WINDOW,
         )
     except Exception as e:
         job.log(f"Küçük iç arşiv açılamadı ({arc.name}): {e}")
@@ -1589,27 +1591,28 @@ def _unpack_large_nested(
 # "infected" is the convention for malware samples. Fake downloads and cracks carry their real content in a locked
 # archive (so scanners cannot look inside) and give the password next to it: "Pass 1234.txt", "Password: 2025".
 _USUAL_PASSWORDS = ("infected",)
-_PASSWORD_LINE_RX = re.compile(r"(?:pass(?:word|code|wd)?|pwd?|parola|(?:arşiv\s+)?şifre(?:si)?|sifre(?:si)?)\b\s*((?:is\b|:|=|-|–|→)*)\s*[\"'`]?"
-                               r"([^\s\"'`<>|]{2,40})", re.I)
 _PASSWORD_NAME_RX = re.compile(r"(?:pass(?:word|code|wd)?|pw|parola|şifre|sifre)[\s_=:-]*([^\s]{2,40})$", re.I)
 _NOT_PASSWORDS = {"is", "for", "the", "protected", "file", "files", "archive", "rar", "zip", "txt", "dosyası", "yok", "none"}
 _MAX_PASSWORD_TRIES = 8
 
 
 def _password_candidates(job: Job, inp: Path) -> List[str]:
-    """The password the user entered, the usual one, then what small text files of the download name as password."""
+    """The password the user entered, the usual one, then what small text files and e-mails of the download name as password."""
     out: List[str] = [p for p in (job.password or "", *_USUAL_PASSWORDS) if p]
     texts = 0
-    for p in sorted(x for x in inp.rglob("*") if x.suffix.lower() in {".txt", ".nfo", ".url", ".md"}):
+    for p in sorted(x for x in inp.rglob("*") if x.suffix.lower() in {".txt", ".nfo", ".url", ".md"} | mail_inspect.MAIL_EXT):
         if texts >= 20 or not p.is_file():
             continue
         texts += 1
         found = _PASSWORD_NAME_RX.findall(p.stem)
         try:
-            if p.stat().st_size <= 65536:
-                # "password required": without ":" or "is" only something with a digit counts
-                found += [word for sep, word in _PASSWORD_LINE_RX.findall(p.read_bytes().decode("utf-8", "replace"))
-                          if sep or any(c.isdigit() for c in word)]
+            if p.suffix.lower() in mail_inspect.MAIL_EXT:
+                mail = mail_inspect.read(p)
+                text = mail.text[:65536] if mail else ""
+            else:
+                text = p.read_bytes().decode("utf-8", "replace") if p.stat().st_size <= 65536 else ""
+            # "password required": without ":" or "is" only something with a digit counts
+            found += [word for sep, word in mail_inspect.PASSWORD_LINE_RX.findall(text) if sep or any(c.isdigit() for c in word)]
         except OSError:
             pass
         for f in found:
@@ -1680,12 +1683,61 @@ def _not_unpacked(job: Job, arc: Path, inp: Path, why: str) -> None:
 _NEEDS_7ZIP = "{0} arşivini açmak için 7-Zip gerekli (https://www.7-zip.org, 25.01+). Kurup tekrar deneyin."
 
 
-def _unpack_nested_archives(job: Job, inp: Path, max_depth: int = 2) -> int:
+INNER_RUN_MAX_BYTES = 20 * 1024 ** 3
+
+
+def _open_inner_for_sandbox(job: Job, inp: Path) -> set:
+    """Many fake downloads are an archive that holds only another, locked archive and a text file with its password: the
+    sandbox would get nothing to run. When the prepared folder has no program, its inner archives are opened inside it
+    (it is this tool's own copy). Returns the archives that were opened, so they are not unpacked a second time."""
+    opened: set = set()
+    tried: set = set()
+    sz = sbm.seven_zip_path()
+    for _ in range(3):
+        files = [p for p in inp.rglob("*") if p.is_file()]
+        if any(p.suffix.lower() in SANDBOX_RUNNABLE_EXT | DISC_IMAGE_EXT for p in files):
+            break
+        arcs = [p for p in sorted(files) if p.suffix.lower() in ARCHIVE_EXT and not is_later_volume(p.name) and p.resolve() not in tried]
+        if not arcs:
+            break
+        for arc in arcs[:3]:
+            job.check_cancel()
+            tried.add(arc.resolve())
+            if arc.stat().st_size > NESTED_MAX_ARCHIVE_BYTES:
+                continue
+            pw = _inner_password(job, sz, arc, _password_candidates(job, inp))
+            if pw is None:                              # reported by the unpacking that follows
+                continue
+            dest = arc.parent / (re.sub(r"[^\w.-]", "_", arc.name)[:40] + "_content")
+            try:
+                n = _unpack_small_nested(job, sz, arc, dest, pw, INNER_RUN_MAX_BYTES)
+            except PipelineError as e:
+                job.log(f"İç arşiv sandbox için açılmadı ({arc.name}): {e}")
+                n = 0
+            if n > 0:
+                opened.add(arc.resolve())
+                job.log(f"Pakette çalıştırılacak dosya yoktu; iç arşiv sandbox için açıldı ({arc.name}): {n} dosya.")
+            else:
+                shutil.rmtree(dest, ignore_errors=True)
+    return opened
+
+
+def _inner_password(job: Job, sz: str, arc: Path, candidates: List[str]) -> Optional[str]:
+    """"" when the archive needs none, the password that opens it, or None when none of the known ones does."""
+    if _archive_opens(sz, arc, "") is not False:
+        return ""
+    hit = next((c for c in candidates if _archive_opens(sz, arc, c)), None)
+    if hit is not None and hit != (job.password or ""):
+        job.log(f"Şifreli iç arşiv, dosyaların yanında verilen ya da alışılmış bir şifreyle açıldı: {arc.name}")
+    return hit
+
+
+def _unpack_nested_archives(job: Job, inp: Path, max_depth: int = 2, skip: Optional[set] = None) -> int:
     """Scans inp and existing unpacked_dir up to max_depth for nested archives and selectively unpacks them
     into job.unpacked_dir (never writing into inp, which may be a read-only user folder)."""
     sz = sbm.seven_zip_path()
     passwords: Optional[List[str]] = None
-    seen: set = set()
+    seen: set = set(skip or ())
     unpacked_total = 0
     counter = 0
 
@@ -1723,18 +1775,13 @@ def _unpack_nested_archives(job: Job, inp: Path, max_depth: int = 2) -> int:
             safe_name = re.sub(r"[^\w.-]", "_", arc.name)[:40]
             dest = job.unpacked_dir / f"nested_{depth}_{counter}_{safe_name}"
             fsize = arc.stat().st_size
-            pw = ""
-            if _archive_opens(sz, arc, "") is False:
-                if passwords is None:
-                    passwords = _password_candidates(job, inp)
-                hit = next((c for c in passwords if _archive_opens(sz, arc, c)), None)
-                if hit is None:
-                    job.log(f"İç arşiv şifreli, içi incelenemedi: {arc.name}")
-                    _not_unpacked(job, arc, inp, "locked")
-                    continue
-                pw = hit
-                if pw != (job.password or ""):
-                    job.log(f"Şifreli iç arşiv, dosyaların yanında verilen ya da alışılmış bir şifreyle açıldı: {arc.name}")
+            if passwords is None:
+                passwords = _password_candidates(job, inp)
+            pw = _inner_password(job, sz, arc, passwords)
+            if pw is None:
+                job.log(f"İç arşiv şifreli, içi incelenemedi: {arc.name}")
+                _not_unpacked(job, arc, inp, "locked")
+                continue
             try:
                 if fsize <= NESTED_SMALL_ARCHIVE_BYTES:
                     n = _unpack_small_nested(job, sz, arc, dest, pw)
@@ -1755,6 +1802,28 @@ def _unpack_nested_archives(job: Job, inp: Path, max_depth: int = 2) -> int:
                 arc.unlink(missing_ok=True)
                 job.log(f"Geçici büyük iç arşiv temizlendi: {arc.name}")
     return unpacked_total
+
+
+def _unpack_mails(job: Job, inp: Path, own_copy: bool) -> int:
+    """Saves the files attached to e-mails. Into the input when it is this tool's own copy, so the sandbox can open them
+    too; next to the other unpacked files when the input is the user's folder, which is never written to."""
+    total = 0
+    mails = sorted(p for p in inp.rglob("*") if p.suffix.lower() in mail_inspect.MAIL_EXT and p.is_file())
+    for n, p in enumerate(mails[:100], 1):
+        job.check_cancel()
+        mail = mail_inspect.read(p)
+        if mail is None:
+            _not_unpacked(job, p, inp, "too_big")
+            continue
+        safe = re.sub(r"[^\w.-]", "_", p.stem)[:40] or "posta"
+        dest = p.parent / f"{safe}_attachments" if own_copy else job.unpacked_dir / f"mail_{n}_{safe}"
+        if own_copy and dest.exists():
+            dest = p.parent / f"{safe}_{n}_attachments"
+        saved = mail_inspect.save_attachments(mail, dest)
+        if saved:
+            total += saved
+            job.log(f"E-posta ekleri çıkarıldı ({p.name}): {saved} dosya.")
+    return total
 
 
 def stage_extract(job: Job) -> None:
@@ -1835,7 +1904,14 @@ def stage_extract(job: Job) -> None:
     if count == 0:
         raise PipelineError("Hazırlanan klasörde hiç dosya yok (arşiv boş, şifre yanlış veya antivirüs hepsini silmiş olabilir).")
     job.state["not_unpacked"] = []
-    unpacked_count = _unpack_installers(job, inp) + _unpack_nested_archives(job, inp)
+    own_copy = not src.is_dir()
+    attached = _unpack_mails(job, inp, own_copy)
+    opened = _open_inner_for_sandbox(job, inp) if own_copy else set()
+    unpacked_count = _unpack_installers(job, inp) + _unpack_nested_archives(job, inp, skip=opened)
+    if own_copy:
+        count = sum(1 for p in inp.rglob("*") if p.is_file())
+    else:
+        unpacked_count += attached
     msg = f"{count} dosya hazır" + (f" (+ kurulum içi {unpacked_count} dosya çıkarıldı)." if unpacked_count else ".")
     job.stage("extract", "done", msg)
 
