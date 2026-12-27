@@ -606,3 +606,61 @@ def test_fakenet_targets_leave_out_versions_and_what_was_sent():
     lines = ["HTTP GET /x?a=b.c HTTP/1.1 | Host=evil.example:8080 | UA=Mozilla/5.0 (Windows NT 10.0) Chrome/120.0.0.0",
              "DNS dns.example -> 127.0.0.1 (qtype=1)", "TLS sni.example (no request sent)", "HTTP GET / HTTP/1.1 | Host= | UA=x.y"]
     assert verdict._extract_fakenet_targets(lines) == (["evil.example", "dns.example", "sni.example"], ["http://evil.example:8080/x?a=b.c"])
+
+
+# ---------------------------------------------------------------- buttons read from the picture (OCR)
+def _ocr_functions():
+    ps = (ROOT / "sandbox" / "Inside-Sandbox.ps1").read_text(encoding="utf-8")
+    test_rx = ps[ps.index("function Test-Rx("):ps.index("function Add-ClickedAction(")]
+    return "function Log($m) { [Console]::Error.WriteLine($m) }\n" + test_rx + ps[ps.index("$OcrBtnRx = "):ps.index("function Invoke-OcrClick(")]
+
+
+def _run_ps(shell, tmp_path, body):
+    script = tmp_path / "ocr.ps1"
+    script.write_text(_ocr_functions() + body, encoding="utf-8")
+    p = subprocess.run([shell, "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", str(script)], capture_output=True, text=True,
+                       encoding="utf-8", errors="replace", timeout=180)
+    return p.stdout, p.stderr
+
+
+OCR_PICK = """
+function W($t, $x, $w) { [pscustomobject]@{ Text = $t; X = $x; Y = 400; W = $w; H = 14 } }
+$lines = @(
+  , @((W 'Click' 10 30), (W 'Next' 45 28), (W 'to' 78 12), (W 'continue.' 95 60))
+  , @((W '<' 300 8), (W 'Back' 312 30), (W 'Next' 400 28), (W '>' 432 8), (W 'Cancel' 520 40))
+  , @((W 'I' 10 4), (W 'Agree' 18 36))
+  , @((W 'lnstall' 200 50))
+  , @((W 'Installation' 10 80))
+  , @((W 'I' 10 4), (W 'Agree' 18 36), (W 'to' 58 12), (W 'the' 74 18), (W 'terms' 96 30))
+)
+(@(Select-OcrButtons $lines) | ForEach-Object { "$($_.Text)@$([int]$_.X)" } | Sort-Object) -join ','
+"""
+
+
+@windows_only
+def test_ocr_picks_buttons_and_not_sentences(tmp_path):
+    out, err = _run_ps("powershell", tmp_path, OCR_PICK)
+    assert out.strip() == "I Agree@32,lnstall@225,Next@414", (out, err)
+
+
+@windows_only
+def test_ocr_finds_a_drawn_button(tmp_path):
+    """A window picture with a drawn button, read by Windows' own OCR (skipped where Windows has no OCR language)."""
+    out, err = _run_ps("powershell", tmp_path, """
+Add-Type -AssemblyName System.Drawing
+$bmp = New-Object System.Drawing.Bitmap(640, 420)
+$g = [System.Drawing.Graphics]::FromImage($bmp)
+$g.Clear([System.Drawing.Color]::White)
+$font = New-Object System.Drawing.Font('Segoe UI', 11)
+$g.DrawString('Welcome. Click Install to continue with the setup.', $font, [System.Drawing.Brushes]::Black, 40, 60)
+$g.FillRectangle([System.Drawing.Brushes]::RoyalBlue, 440, 340, 140, 40)
+$g.DrawString('Install', $font, [System.Drawing.Brushes]::White, 484, 349)
+$g.DrawString('Cancel', $font, [System.Drawing.Brushes]::Black, 320, 349)
+$g.Dispose()
+if (-not (Get-OcrState).Engine) { 'no-ocr' } else { @(Find-ButtonsByOcr $bmp) | ForEach-Object { "$($_.Text) $([int]$_.X) $([int]$_.Y)" } }
+""")
+    if "no-ocr" in out:
+        pytest.skip("Windows has no OCR language here")
+    rows = [x.split() for x in out.splitlines() if x.strip()]
+    assert len(rows) == 1, (out, err)
+    assert 440 <= int(rows[0][1]) <= 580 and 340 <= int(rows[0][2]) <= 380, (out, err)

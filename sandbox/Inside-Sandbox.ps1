@@ -194,6 +194,126 @@ function Add-ClickedAction([string]$Entry) {
     }
 }
 
+# ---- buttons drawn by the program itself (web style setup windows): UI Automation does not see them, so the text on the
+# window's picture is read with Windows' own OCR and clicked. Used only when a sample window is open and nothing could be
+# clicked for a while.
+$OcrBtnRx = '(?i)^(next|i.?leri|[il1|]nsta[il1|]{2}(\s+now)?|y.?kle|kur|i\s*agree|agree|accept|kabul(\s+et)?|devam(\s+et)?|continue|finish|bitir|tamam|ok)$'
+$script:OcrState = $null
+$script:OcrClicks = 0
+$script:OcrLast = [datetime]::MinValue
+
+# Lines: arrays of words (Text, X, Y, W, H). Returns the words that stand alone like a button's text, lowest first. "Click
+# Next to continue" is a sentence: a word with a close neighbour that is not part of the match is not a button.
+function Select-OcrButtons($Lines) {
+    $out = @()
+    foreach ($line in @($Lines)) {
+        $w = @($line | Where-Object { [string]$_.Text -notmatch '^[<>\u00AB\u00BB\u2039\u203A|]+$' } | Sort-Object { [double]$_.X })
+        for ($i = 0; $i -lt $w.Count; $i++) {
+            foreach ($n in 2, 1) {
+                if ($i + $n -gt $w.Count) { continue }
+                $part = $w[$i..($i + $n - 1)]
+                $text = (($part | ForEach-Object { [string]$_.Text }) -join ' ').Trim(' .,:;<>'.ToCharArray())
+                if (-not (Test-Rx $text $OcrBtnRx)) { continue }
+                $h = [double]$part[0].H
+                $x1 = [double]$part[0].X; $x2 = [double]$part[-1].X + [double]$part[-1].W
+                if ($n -eq 2 -and ([double]$part[1].X - ([double]$part[0].X + [double]$part[0].W)) -gt 1.2 * $h) { continue }
+                if ($i -gt 0 -and ($x1 - ([double]$w[$i - 1].X + [double]$w[$i - 1].W)) -lt 1.5 * $h) { continue }
+                if ($i + $n -lt $w.Count -and ([double]$w[$i + $n].X - $x2) -lt 1.5 * $h) { continue }
+                $out += [pscustomobject]@{ Text = $text; X = ($x1 + $x2) / 2; Y = [double]$part[0].Y + $h / 2 }
+                break
+            }
+        }
+    }
+    return @($out | Sort-Object Y -Descending)
+}
+
+function Get-OcrState {
+    if ($null -ne $script:OcrState) { return $script:OcrState }
+    $script:OcrState = @{ Engine = $null; AsTask = $null }
+    try {
+        Add-Type -AssemblyName System.Runtime.WindowsRuntime -ErrorAction Stop
+        $null = [Windows.Media.Ocr.OcrEngine, Windows.Foundation, ContentType = WindowsRuntime]
+        $null = [Windows.Graphics.Imaging.BitmapDecoder, Windows.Graphics, ContentType = WindowsRuntime]
+        $null = [Windows.Graphics.Imaging.SoftwareBitmap, Windows.Graphics, ContentType = WindowsRuntime]
+        $e = [Windows.Media.Ocr.OcrEngine]::TryCreateFromUserProfileLanguages()
+        if (-not $e) {
+            $l = [Windows.Media.Ocr.OcrEngine]::AvailableRecognizerLanguages | Select-Object -First 1
+            if ($l) { $e = [Windows.Media.Ocr.OcrEngine]::TryCreateFromLanguage($l) }
+        }
+        $script:OcrState.AsTask = @([System.WindowsRuntimeSystemExtensions].GetMethods() | Where-Object {
+                $_.Name -eq 'AsTask' -and $_.GetParameters().Count -eq 1 -and $_.GetParameters()[0].ParameterType.Name -eq 'IAsyncOperation`1' })[0]
+        $script:OcrState.Engine = $e
+    } catch { Log "OCR not available: $($_.Exception.Message)" }
+    if (-not $script:OcrState.Engine) { Log 'OCR not available: no recognizer language' }
+    return $script:OcrState
+}
+function Wait-WinRt($Op, [type]$Type) {
+    $t = $script:OcrState.AsTask.MakeGenericMethod($Type).Invoke($null, @($Op))
+    if (-not $t.Wait(15000)) { throw 'OCR timed out' }
+    return $t.Result
+}
+# Button-like texts on a picture, in the picture's own pixels
+function Find-ButtonsByOcr($Bitmap) {
+    $st = Get-OcrState
+    if (-not $st.Engine) { return @() }
+    $zoom = if (2 * [Math]::Max($Bitmap.Width, $Bitmap.Height) -le [Windows.Media.Ocr.OcrEngine]::MaxImageDimension) { 2 } else { 1 }
+    $big = New-Object System.Drawing.Bitmap($Bitmap, ($Bitmap.Width * $zoom), ($Bitmap.Height * $zoom))
+    $ms = New-Object System.IO.MemoryStream
+    try {
+        $big.Save($ms, [System.Drawing.Imaging.ImageFormat]::Bmp)
+        $ms.Position = 0
+        $ras = [System.IO.WindowsRuntimeStreamExtensions]::AsRandomAccessStream($ms)
+        $dec = Wait-WinRt ([Windows.Graphics.Imaging.BitmapDecoder]::CreateAsync($ras)) ([Windows.Graphics.Imaging.BitmapDecoder])
+        $sb = Wait-WinRt ($dec.GetSoftwareBitmapAsync()) ([Windows.Graphics.Imaging.SoftwareBitmap])
+        $res = Wait-WinRt ($st.Engine.RecognizeAsync($sb)) ([Windows.Media.Ocr.OcrResult])
+    } finally { $big.Dispose(); $ms.Dispose() }
+    $lines = @()
+    foreach ($ln in $res.Lines) {
+        $words = @(foreach ($wd in $ln.Words) {
+                $r = $wd.BoundingRect
+                [pscustomobject]@{ Text = [string]$wd.Text; X = $r.X / $zoom; Y = $r.Y / $zoom; W = $r.Width / $zoom; H = $r.Height / $zoom }
+            })
+        $lines += , $words
+    }
+    return @(Select-OcrButtons $lines)
+}
+
+function Invoke-OcrClick($Windows, $Scope) {
+    if ($script:OcrClicks -ge 15 -or ((Get-Date) - $script:OcrLast).TotalSeconds -lt 40) { return }
+    $script:OcrLast = Get-Date
+    foreach ($w in $Windows) {
+        try {
+            $wpid = [int]$w.Current.ProcessId
+            if (-not $Scope.ContainsKey($wpid) -or $w.Current.IsOffscreen) { continue }
+            $r = $w.Current.BoundingRectangle
+            if ($r.IsEmpty -or $r.Width -lt 200 -or $r.Height -lt 120) { continue }
+            try { $w.SetFocus(); Start-Sleep -Milliseconds 300 } catch {}
+            $bmp = New-Object System.Drawing.Bitmap([int]$r.Width, [int]$r.Height)
+            try {
+                $g = [System.Drawing.Graphics]::FromImage($bmp)
+                try { $g.CopyFromScreen([int]$r.Left, [int]$r.Top, 0, 0, $bmp.Size) } finally { $g.Dispose() }
+                $hits = @(Find-ButtonsByOcr $bmp)
+            } finally { $bmp.Dispose() }
+            foreach ($h in $hits) {
+                $key = "$wpid|ocr|$($h.Text)|$([int]($h.X / 20))|$([int]($h.Y / 20))"
+                if ($script:ClickedBtns.ContainsKey($key) -and ((Get-Date) - $script:ClickedBtns[$key]).TotalSeconds -lt 150) { continue }
+                $script:ClickedBtns[$key] = Get-Date
+                $script:OcrClicks++
+                $script:AutoClicks++
+                [void][SafeBoxInput]::SetCursorPos([int]($r.Left + $h.X), [int]($r.Top + $h.Y))
+                Start-Sleep -Milliseconds 150
+                [SafeBoxInput]::mouse_event(0x02, 0, 0, 0, [UIntPtr]::Zero)
+                [SafeBoxInput]::mouse_event(0x04, 0, 0, 0, [UIntPtr]::Zero)
+                Add-ClickedAction "OCR: $($h.Text) (pid=$wpid)"
+                Log "AUTO-CLICK by OCR '$($h.Text)' (pid=$wpid)"
+                return
+            }
+        } catch {
+            if (-not $script:OcrErrLogged) { $script:OcrErrLogged = $true; Log "OCR click skipped: $($_.Exception.Message)" }
+        }
+    }
+}
+
 function Invoke-FakeUser {
     if (-not $SimulateUser -or $TestMode) { return }
     if (((Get-Date) - $script:SimLast).TotalSeconds -lt 12) { return }
@@ -344,6 +464,8 @@ function Invoke-FakeUser {
             if (-not $script:SimWinErrLogged) { $script:SimWinErrLogged = $true; Log "auto-click: skipped a window: $($_.Exception.Message)" }
           }
         }
+        # Pages opened in Edge are not setup windows: reading and clicking web pages is not wanted.
+        if (-not ($InEdge -and -not $cfg.Url)) { Invoke-OcrClick $wins $clickScope }
     } catch {
         if (-not $script:SimErrLogged) { $script:SimErrLogged = $true; Log "auto-click round failed: $($_.Exception.Message)" }
     }
