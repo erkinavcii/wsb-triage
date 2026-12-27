@@ -342,6 +342,17 @@ _ATTACK_MAP: List[Tuple[str, str, str, str]] = [
     (r"İndirip çalıştırma", "T1105", "Ingress Tool Transfer", "Command and Control"),
     (r"bıraktığı programı otomatik başlatmaya", "T1547.001", "Boot or Logon Autostart: Registry Run Keys / Startup Folder", "Persistence"),
     (r"FLOSS:|gizlediği adrese", "T1027", "Obfuscated Files or Information", "Defense Evasion"),
+    # documents and small files (doc_inspect.py)
+    (r"Office Makro|Excel 4\.0 Makrosu", "T1059.005", "Command and Scripting Interpreter: Visual Basic", "Execution"),
+    (r"Office Harici Şablon", "T1221", "Template Injection", "Defense Evasion"),
+    (r"Belge İçi Komut \(DDE\)", "T1559.002", "Inter-Process Communication: Dynamic Data Exchange", "Execution"),
+    (r"Denklem Düzenleyici", "T1203", "Exploitation for Client Execution", "Execution"),
+    (r"HTML İçinde Saklı", "T1027.006", "Obfuscated Files or Information: HTML Smuggling", "Defense Evasion"),
+    (r"ClickFix", "T1204.004", "User Execution: Malicious Copy and Paste", "Execution"),
+    (r"Kısayol Komutu|Gömülü Çalıştırılabilir", "T1204.002", "User Execution: Malicious File", "Execution"),
+    (r"Parola İsteyen Yerel Sayfa", "T1566.001", "Phishing: Spearphishing Attachment", "Initial Access"),
+    (r"Uzak Dosyayı Açan|Uzak Paylaşıma", "T1187", "Forced Authentication", "Credential Access"),
+    (r"iç arşiv şifreli", "T1027.013", "Obfuscated Files or Information: Encrypted/Encoded File", "Defense Evasion"),
 ]
 
 

@@ -3216,6 +3216,270 @@
   {
    "tr": "{0} (büyük dosyanın orta bölümünde)",
    "en": "{0} (in the middle of a big file)"
+  },
+  {
+   "tr": "Gizlenmiş Kısayol Komutu",
+   "en": "Hidden shortcut command"
+  },
+  {
+   "tr": "Kısayolun komutu boşluklarla ya da aşırı uzunlukla ({0} karakter) Özellikler penceresinden gizlenmiş: {1}",
+   "en": "The shortcut's command is hidden from the Properties window with spaces or by its length ({0} characters): {1}"
+  },
+  {
+   "tr": "Windows programı",
+   "en": "Windows program"
+  },
+  {
+   "tr": "zip arşivi",
+   "en": "zip archive"
+  },
+  {
+   "tr": "arşiv",
+   "en": "archive"
+  },
+  {
+   "tr": "Office / MSI dosyası",
+   "en": "Office / MSI file"
+  },
+  {
+   "tr": "kısayol (.lnk)",
+   "en": "shortcut (.lnk)"
+  },
+  {
+   "tr": "disk görüntüsü (.iso)",
+   "en": "disc image (.iso)"
+  },
+  {
+   "tr": "yardım dosyası (.chm)",
+   "en": "help file (.chm)"
+  },
+  {
+   "tr": "betik",
+   "en": "script"
+  },
+  {
+   "tr": "Belgede makro var (kendiliğinden çalışan ya da program başlatan bir parça görülmedi).",
+   "en": "The document has a macro (nothing that runs by itself or starts a program was seen)."
+  },
+  {
+   "tr": "Belge açılınca kendiliğinden çalışan ve program başlatabilen ya da indirme yapabilen makro var: {0}",
+   "en": "The document has a macro that runs by itself when it is opened and can start programs or download files: {0}"
+  },
+  {
+   "tr": "Belgede makro var: {0}",
+   "en": "The document has a macro: {0}"
+  },
+  {
+   "tr": ". Zararlılar yeni makro korumalarını aşmak için kullanır.",
+   "en": ". Malware uses it to get past the newer macro protections."
+  },
+  {
+   "tr": "Denklem Düzenleyici Nesnesi",
+   "en": "Equation Editor object"
+  },
+  {
+   "tr": "Belgede eski Denklem Düzenleyici nesnesi var. Bu bileşenin açıkları (CVE-2017-11882) belge açılınca program çalıştırmak için kullanılır.",
+   "en": "The document has an old Equation Editor object. Flaws in that component (CVE-2017-11882) are used to run a program when the document is opened."
+  },
+  {
+   "tr": "Şifreli Belge",
+   "en": "Password-protected document"
+  },
+  {
+   "tr": "Belge parolayla şifrelenmiş; içindekiler incelenemedi. Zararlılar taranmamak için parolalı belge gönderir.",
+   "en": "The document is encrypted with a password; its content could not be analyzed. Malware is sent in password-protected documents to avoid scanning."
+  },
+  {
+   "tr": "Belge İçi Komut (DDE)",
+   "en": "Command inside a document (DDE)"
+  },
+  {
+   "tr": "Word belgesinde açılışta başka program başlatan DDE alanı var.",
+   "en": "The Word document has a DDE field that starts another program when it is opened."
+  },
+  {
+   "tr": "Belgede açılışta başka program başlatan DDE alanı var.",
+   "en": "The document has a DDE field that starts another program when it is opened."
+  },
+  {
+   "tr": "Belge açılınca başka bir adresten şablon / nesne yüklüyor: {0}",
+   "en": "When opened, the document loads a template / object from another address: {0}"
+  },
+  {
+   "tr": "RTF belgesi şablonunu başka bir adresten yüklüyor: {0}",
+   "en": "The RTF document loads its template from another address: {0}"
+  },
+  {
+   "tr": "RTF belgesinde açılınca bağlantı kuran bir nesne (OLE2Link) var.",
+   "en": "The RTF document has an object that connects out when it is opened (OLE2Link)."
+  },
+  {
+   "tr": "Kendiliğinden Güncellenen Nesne",
+   "en": "Object that updates by itself"
+  },
+  {
+   "tr": "RTF belgesinde, tıklanmadan yüklenen gömülü nesne var (\\objupdate).",
+   "en": "The RTF document has an embedded object that loads without a click (\\objupdate)."
+  },
+  {
+   "tr": "Belgeye Gömülü Çalıştırılabilir",
+   "en": "Program embedded in a document"
+  },
+  {
+   "tr": "OneNote dosyasında gömülü dosya var ({0}). Sahte 'Aç' düğmesinin altına saklanan dosyalar bu yolla yayılır.",
+   "en": "The OneNote file has an attachment ({0}). Files hidden under a fake 'Open' button are spread this way."
+  },
+  {
+   "tr": "PDF İçinde Şüpheli Betik",
+   "en": "Suspicious script in a PDF"
+  },
+  {
+   "tr": "PDF içindeki betik, dosya çıkarma ya da gizlenmiş kod çalıştırma işlevleri kullanıyor.",
+   "en": "The script in the PDF uses functions that extract files or run hidden code."
+  },
+  {
+   "tr": "PDF içinde ek olarak program / arşiv var: {0}",
+   "en": "The PDF has a program / archive attached: {0}"
+  },
+  {
+   "tr": "Uzak Paylaşıma Bağlanan Belge",
+   "en": "Document that connects to a remote share"
+  },
+  {
+   "tr": "PDF açılınca bir ağ paylaşımına bağlanıyor; bu yolla Windows parola özeti çalınabilir.",
+   "en": "When opened, the PDF connects to a network share; the Windows password hash can be stolen this way."
+  },
+  {
+   "tr": "HTML İçinde Saklı Dosya",
+   "en": "File hidden in HTML"
+  },
+  {
+   "tr": "Sayfanın içine {0} gömülmüş ve açılınca indiriliyor (HTML smuggling). E-posta ve ağ filtrelerini aşmak için kullanılır.",
+   "en": "{0} is embedded in the page and downloaded when it is opened (HTML smuggling). It is used to get past mail and network filters."
+  },
+  {
+   "tr": "Sayfa, içindeki şifrelenmiş veriden bir dosya oluşturup indiriyor (HTML smuggling olabilir).",
+   "en": "The page builds a file from encrypted data inside it and downloads it (possible HTML smuggling)."
+  },
+  {
+   "tr": "Kopyala-Yapıştır Tuzağı (ClickFix)",
+   "en": "Copy-and-paste trap (ClickFix)"
+  },
+  {
+   "tr": "Sayfa panoya komut kopyalayıp bunu Windows'ta çalıştırmanızı istiyor. Sahte doğrulama (CAPTCHA) sayfalarının yöntemidir.",
+   "en": "The page copies a command to the clipboard and asks you to run it in Windows. This is how fake verification (CAPTCHA) pages work."
+  },
+  {
+   "tr": "Resim Dosyasında Betik (SVG)",
+   "en": "Script in a picture file (SVG)"
+  },
+  {
+   "tr": "SVG resminin içinde betik var",
+   "en": "The SVG picture has a script inside"
+  },
+  {
+   "tr": " ve sizi başka bir sayfaya yönlendiriyor ya da gizli kod çalıştırıyor.",
+   "en": " that sends you to another page or runs hidden code."
+  },
+  {
+   "tr": "Parola İsteyen Yerel Sayfa",
+   "en": "Local page that asks for a password"
+  },
+  {
+   "tr": "Bilgisayarınızdan açılan bu sayfa parola istiyor ve bir adrese gönderiyor",
+   "en": "This page, opened from your own computer, asks for a password and sends it to an address"
+  },
+  {
+   "tr": ". Kimlik avı sayfaları e-posta ekinde böyle gelir.",
+   "en": ". Phishing pages arrive like this as mail attachments."
+  },
+  {
+   "tr": "Kodlanmış Betik",
+   "en": "Encoded script"
+  },
+  {
+   "tr": "Betiğin içeriği Microsoft Script Encoder ile okunmaz hâle getirilmiş (#@~^). Günümüzde neredeyse yalnızca zararlılar kullanır.",
+   "en": "The script was made unreadable with Microsoft Script Encoder (#@~^). Today almost only malware uses it."
+  },
+  {
+   "tr": "Şüpheli Java Arşivi",
+   "en": "Suspicious Java archive"
+  },
+  {
+   "tr": "Java programı hem internete bağlanıyor, hem şifre çözüyor, hem de başka program başlatıyor; Java tabanlı uzaktan erişim araçlarında görülen birleşim.",
+   "en": "The Java program connects to the internet, decrypts data and starts other programs; this combination is seen in Java-based remote access tools."
+  },
+  {
+   "tr": "Java arşivinin içinde Windows programı / betiği var: {0}",
+   "en": "The Java archive holds a Windows program / script: {0}"
+  },
+  {
+   "tr": "Excel web sorgusu (.iqy) açılınca başka bir adresten veri ve formül yüklüyor.",
+   "en": "When opened, the Excel web query (.iqy) loads data and formulas from another address."
+  },
+  {
+   "tr": "Excel 4.0 Makrosu",
+   "en": "Excel 4.0 macro"
+  },
+  {
+   "tr": "SYLK (.slk) dosyasında kendiliğinden çalışan eski tip makro var; Excel bunu makro uyarısı vermeden açabilir.",
+   "en": "The SYLK (.slk) file has an old-style macro that runs by itself; Excel may open it without a macro warning."
+  },
+  {
+   "tr": "Excel dosyasında {0} eski tip (4.0) makro sayfası var",
+   "en": "The Excel file has {0} old-style (4.0) macro sheet(s)"
+  },
+  {
+   "tr": ", kendiliğinden çalışıyor",
+   "en": ", runs by itself"
+  },
+  {
+   "tr": ", gizlenmiş",
+   "en": ", hidden"
+  },
+  {
+   "tr": "Uzak Dosyayı Açan Kısayol",
+   "en": "Shortcut that opens a remote file"
+  },
+  {
+   "tr": "İnternet kısayolu bir web sayfası değil, başka bilgisayardaki bir dosyayı açıyor: {0}",
+   "en": "The internet shortcut does not open a web page but a file on another computer: {0}"
+  },
+  {
+   "tr": "Kısayol simgesini bir ağ paylaşımından yüklüyor; klasörü açmak bile Windows parola özetini sızdırabilir: {0}",
+   "en": "The shortcut loads its icon from a network share; just opening the folder can leak the Windows password hash: {0}"
+  },
+  {
+   "tr": "Ayar kısayolu komut çalıştırıyor: {0}",
+   "en": "The settings shortcut runs a command: {0}"
+  },
+  {
+   "tr": "Windows'un küçük yapılandırma dosyası ({0}) başka bir bilgisayara bağlanıyor: {1}",
+   "en": "The small Windows configuration file ({0}) connects to another computer: {1}"
+  },
+  {
+   "tr": "Uzak Masaüstü Dosyası",
+   "en": "Remote Desktop file"
+  },
+  {
+   "tr": "Uzak masaüstü bağlantısı '{0}' bilgisayarına disklerinizi ya da panonuzu açıyor. Tanımıyorsanız açmayın.",
+   "en": "The Remote Desktop connection opens your drives or clipboard to the computer '{0}'. Do not open it if you do not know it."
+  },
+  {
+   "tr": "Belgede çalıştırılabilir bir dosya gömülü: {0}",
+   "en": "An executable file is embedded in the document: {0}"
+  },
+  {
+   "tr": "RTF belgesinde çalıştırılabilir bir dosya gömülü.",
+   "en": "An executable file is embedded in the RTF document."
+  },
+  {
+   "tr": "Derlenmiş Yardım Dosyası",
+   "en": "Compiled help file"
+  },
+  {
+   "tr": "Yardım dosyaları (.chm) açılınca betik çalıştırabilir; bilinmeyen kaynaktan geldiyse açmayın.",
+   "en": "Help files (.chm) can run scripts when opened; do not open one from an unknown source."
   }
  ],
  "internal": [
@@ -3251,6 +3515,7 @@
   "(?:pass(?:word|code|wd)?|pw|parola|şifre|sifre)[\\s_=:-]*([^\\s]{2,40})$",
   "(?:pass(?:word|code|wd)?|pwd?|parola|(?:arşiv\\s+)?şifre(?:si)?|sifre(?:si)?)\\b\\s*((?:is\\b|:|=|-|–|→)*)\\s*[\\\"'`]?([^\\s\\\"'`<>|]{2,40})",
   "dosyası",
-  "yok"
+  "yok",
+  "(?i)win(?:dows)?\\s*(?:key|tuşu)?\\s*\\+\\s*[rx]\\b|ctrl\\s*\\+\\s*v|press\\s+enter|enter'a\\s+bas|run\\s+dialog|çalıştır\\s+pencere"
  ]
 }

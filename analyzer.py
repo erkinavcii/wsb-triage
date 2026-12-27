@@ -1,6 +1,5 @@
 import base64
 import hashlib
-import io
 import ipaddress
 import math
 import os
@@ -18,6 +17,7 @@ from urllib.parse import urlsplit
 
 import pefile
 
+import doc_inspect
 import yara_scanner
 
 EXECUTABLE_EXTENSIONS = {
@@ -501,91 +501,17 @@ def parse_lnk(data: bytes) -> Optional[Dict[str, Any]]:
                 raw_s = data[pos:pos + byte_len]
                 out[key] = raw_s.decode("utf-16le" if is_unicode else "cp1252", errors="ignore").strip("\x00")
             pos += byte_len
+    for _ in range(20):          # extra data: a target given as %ComSpec% or similar sits here, not in the fields above
+        if pos + 8 > len(data):
+            break
+        size, sig = struct.unpack_from("<II", data, pos)
+        if size < 8:
+            break
+        if sig == 0xA0000001 and size >= 0x314 and pos + size <= len(data):
+            wide = data[pos + 8 + 260:pos + 8 + 260 + 520].decode("utf-16le", errors="ignore").split("\x00")[0]
+            out["env_target"] = wide or data[pos + 8:pos + 8 + 260].split(b"\x00")[0].decode("cp1252", errors="ignore")
+        pos += size
     return out
-
-
-def inspect_office_file(file_path: str, ext: str, data: bytes) -> List[Dict[str, Any]]:
-    findings: List[Dict[str, Any]] = []
-    if data[:4] == b"PK\x03\x04" and ext in {".docm", ".docx", ".xlsm", ".xlsx", ".pptm", ".pptx"}:
-        try:
-            with zipfile.ZipFile(io.BytesIO(data) if len(data) < 25 * 1024 * 1024 else file_path, "r") as zf:
-                names = zf.namelist()
-                vba_files = [n for n in names if n.lower().endswith("vbaproject.bin")]
-                if vba_files:
-                    vba_raw = zf.read(vba_files[0])[:2 * 1024 * 1024]
-                    vba_txt = extract_printable_strings(vba_raw, min_len=4)
-                    kw = sorted(set(re.findall(r"(?i)\b(AutoOpen|Auto_Open|Document_Open|Workbook_Open|WScript\.Shell|PowerShell|ShellExecute|URLDownloadToFile|CreateObject)\b", vba_txt)))
-                    high_macro = any(k.lower() in {"autoopen", "auto_open", "document_open", "workbook_open"} for k in kw) and any(
-                        k.lower() in {"wscript.shell", "powershell", "shellexecute", "urldownloadtofile", "createobject"} for k in kw
-                    )
-                    findings.append({
-                        "category": "Office Makro (VBA)",
-                        "severity": "high" if high_macro else "medium",
-                        "points": 30 if high_macro else 15,
-                        "description": f"Office belgesinde makro projesi (vbaProject.bin) bulundu" + (f": {', '.join(kw[:6])}" if kw else "."),
-                    })
-                found_external_rel = False
-                for n in names:
-                    low_n = n.lower()
-                    if not found_external_rel and low_n.endswith(".rels"):
-                        rel_txt = zf.read(n)[:256 * 1024].decode("utf-8", errors="ignore")
-                        if 'TargetMode="External"' in rel_txt and re.search(r'Target="https?://', rel_txt, re.I):
-                            findings.append({
-                                "category": "Office Harici Şablon / Bağlantı",
-                                "severity": "high",
-                                "points": 25,
-                                "description": f"Office ilişkisinde ({n}) dış HTTP bağlantısı (uzaktan şablon enjeksiyonu riski) var.",
-                            })
-                            found_external_rel = True
-                    if "embeddings/" in low_n and Path(low_n).suffix in {".exe", ".bat", ".cmd", ".ps1", ".vbs", ".js", ".hta", ".scr"}:
-                        findings.append({
-                            "category": "Office Gömülü Çalıştırılabilir",
-                            "severity": "critical",
-                            "points": 35,
-                            "description": f"Office paketi içinde çalıştırılabilir gömülü dosya var: {n}",
-                        })
-        except Exception:
-            pass
-    elif data[:8] == b"\xd0\xcf\x11\xe0\xa1\xb1\x1a\xe1" and ext in {".doc", ".xls", ".ppt"}:
-        txt = extract_printable_strings(data[:5 * 1024 * 1024], min_len=4)
-        has_vba = bool(re.search(r"_VBA_PROJECT_CUR|\bVBA\b", txt))
-        kw = sorted(set(re.findall(r"(?i)\b(AutoOpen|Auto_Open|Document_Open|Workbook_Open|WScript\.Shell|PowerShell|ShellExecute|URLDownloadToFile|CreateObject)\b", txt)))
-        if has_vba and kw:
-            findings.append({
-                "category": "Eski Office Makro (OLE2/VBA)",
-                "severity": "high",
-                "points": 25,
-                "description": f"OLE2 Office belgesinde VBA makro izleri: {', '.join(kw[:6])}",
-            })
-    return findings
-
-
-def inspect_pdf_file(data: bytes) -> List[Dict[str, Any]]:
-    if not data.lstrip().startswith(b"%PDF-"):
-        return []
-    head = data[:5 * 1024 * 1024]
-    tags = sorted(set(m.decode("ascii", errors="ignore") for m in re.findall(rb"/(?:JavaScript|JS|OpenAction|AA|Launch|EmbeddedFile|RichMedia)\b", head)))
-    if not tags:
-        return []
-    tag_set = set(tags)
-    has_js = bool(tag_set & {"/JavaScript", "/JS"})
-    has_auto = bool(tag_set & {"/OpenAction", "/AA"})
-    findings: List[Dict[str, Any]] = []
-    if "/Launch" in tag_set or (has_auto and has_js):
-        findings.append({
-            "category": "Şüpheli PDF Eylemi",
-            "severity": "high",
-            "points": 25,
-            "description": f"PDF belgesinde otomatik tetiklenen komut/JavaScript/Launch eylemi var: {', '.join(tags)}",
-        })
-    elif has_js or "/EmbeddedFile" in tag_set:
-        findings.append({
-            "category": "PDF Gömülü Kod / Dosya",
-            "severity": "medium",
-            "points": 10,
-            "description": f"PDF belgesinde gömülü betik veya ek dosya etiketleri: {', '.join(tags)}",
-        })
-    return findings
 
 
 _OLE2_MAGIC = b"\xd0\xcf\x11\xe0\xa1\xb1\x1a\xe1"
@@ -1005,8 +931,14 @@ def analyze_single_file(file_path: str, sig_info: Optional[Dict[str, Any]] = Non
             extracted_text = decode_script_text(sample_data) + "\n" + extracted_text
     lnk_info = parse_lnk(sample_data) if (ext == ".lnk" or sample_data[:4] == b"\x4c\x00\x00\x00") else None
     if lnk_info:
-        lnk_parts = [lnk_info.get(k, "") for k in ("local_base_path", "relative_path", "working_dir", "arguments", "description")]
+        lnk_parts = [lnk_info.get(k, "") for k in ("local_base_path", "env_target", "relative_path", "working_dir", "arguments", "description")]
         extracted_text += "\n" + " ".join(p for p in lnk_parts if p)
+
+    # What was packed inside a document (macro source, page scripts, class files) goes through the same rules below.
+    doc_findings, doc_text = ([], "") if pe_info["is_pe"] else doc_inspect.inspect(
+        path_obj.name, ext, sample_data, path=str(path_obj) if tail_data else None)
+    if doc_text:
+        extracted_text += "\n" + doc_text
 
     deobfuscated_snippets = deobfuscate_script(extracted_text, allow_caret=(not pe_info["is_pe"]))
     if deobfuscated_snippets:
@@ -1037,14 +969,22 @@ def analyze_single_file(file_path: str, sig_info: Optional[Dict[str, Any]] = Non
             })
 
     format_findings = (
-        inspect_office_file(file_path, ext, sample_data)
-        + inspect_pdf_file(sample_data)
+        doc_findings
         + inspect_msi_file(ext, sample_data)
         + inspect_installer_config(path_obj, ext, extracted_text)
         + inspect_broken_program(ext, sample_data, pe_info)
     )
     if lnk_info:
-        cmd_blob = " ".join(lnk_info.get(k, "") for k in ("local_base_path", "relative_path", "arguments"))
+        lnk_args = lnk_info.get("arguments", "")
+        if re.search(r"\s{60,}", lnk_args) or len(lnk_args) > 900:
+            format_findings.append({
+                "category": "Gizlenmiş Kısayol Komutu",
+                "severity": "high",
+                "points": 30,
+                "description": f"Kısayolun komutu boşluklarla ya da aşırı uzunlukla ({len(lnk_args)} karakter) Özellikler penceresinden gizlenmiş: "
+                               f"{re.sub(chr(92) + 's+', ' ', lnk_args).strip()[:160]}",
+            })
+        cmd_blob = re.sub(r"\s+", " ", " ".join(lnk_info.get(k, "") for k in ("local_base_path", "env_target", "relative_path", "arguments")))
         if _LOLBIN_RX.search(cmd_blob):
             format_findings.append({
                 "category": "LNK Kısayol Komutu",
@@ -1125,8 +1065,8 @@ def analyze_single_file(file_path: str, sig_info: Optional[Dict[str, Any]] = Non
         yara_raw.extend(yara_scanner.scan_bytes(tail_data, path_obj.name))
     if file_size > len(sample_data) + len(tail_data):
         yara_raw.extend(_scan_middle(path_obj, len(sample_data), file_size - len(tail_data)))
-    if deobfuscated_snippets:
-        dec_bytes = "\n".join(s["decoded"] for s in deobfuscated_snippets).encode("utf-8", errors="ignore")
+    if deobfuscated_snippets or doc_text:
+        dec_bytes = "\n".join([doc_text] + [s["decoded"] for s in deobfuscated_snippets]).encode("utf-8", errors="ignore")
         yara_raw.extend(yara_scanner.scan_bytes(dec_bytes, path_obj.name))
     yara_matches: List[Dict[str, Any]] = []
     seen_yara: set = set()

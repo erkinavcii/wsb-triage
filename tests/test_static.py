@@ -289,7 +289,8 @@ def test_spoofing_lnk_office_and_pdf_detection(tmp_path):
     bad_pdf.write_bytes(b"%PDF-1.7\n1 0 obj << /OpenAction 2 0 R /JavaScript (app.alert(1)) >>\n%%EOF")
     res_pdf = analyzer.analyze_single_file(str(bad_pdf), UNSIGNED)
     assert any(f["category"] == "Şüpheli PDF Eylemi" and f["severity"] == "high" for f in res_pdf["format_findings"])
-    assert analyzer.inspect_pdf_file(b"%PDF-1.7\nnormal text document\n%%EOF") == []
+    import doc_inspect
+    assert doc_inspect.inspect_pdf(b"%PDF-1.7\nnormal text document\n%%EOF")[0] == []
 
 
 def test_builtin_all_16_yara_rules_parity_and_crud(tmp_path, monkeypatch):

@@ -76,7 +76,21 @@ def _decode_yara_literal(raw: str) -> bytes:
     return bytes(out)
 
 
-def _compile_string_variants(literal_bytes: bytes, mods: List[str]) -> List[re.Pattern]:
+class _Text:
+    """One text of a rule. A plain "in" on the lower-cased data finds the few candidates; the expression then only has
+    to look from there (searching 25 MB for ~130 case-insensitive expressions took over half a minute)."""
+
+    def __init__(self, literal: bytes, flags: int = 0, fullword: bool = False):
+        self.low = literal.lower()
+        body = re.escape(literal)
+        self.rx = re.compile(rb"(?<![A-Za-z0-9])" + body + rb"(?![A-Za-z0-9])" if fullword else body, flags)
+
+    def found(self, data: bytes, low: bytes) -> bool:
+        at = low.find(self.low)
+        return at >= 0 and self.rx.search(data, at) is not None
+
+
+def _compile_string_variants(literal_bytes: bytes, mods: List[str]) -> List[_Text]:
     use_nocase = "nocase" in mods
     flags = re.IGNORECASE if use_nocase else 0
     variants: List[bytes] = []
@@ -89,9 +103,8 @@ def _compile_string_variants(literal_bytes: bytes, mods: List[str]) -> List[re.P
             variants.append(literal_bytes.decode("utf-8").encode("utf-16le"))
         except UnicodeDecodeError:
             pass
-    if "fullword" in mods:   # YARA: the match must not be preceded or followed by an alphanumeric character
-        return [re.compile(rb"(?<![A-Za-z0-9])" + re.escape(v) + rb"(?![A-Za-z0-9])", flags) for v in variants if v]
-    return [re.compile(re.escape(v), flags) for v in variants if v]
+    # fullword: the match must not be preceded or followed by an alphanumeric character
+    return [_Text(v, flags, "fullword" in mods) for v in variants if v]
 
 
 def _parse_yar_text(text: str, source_name: str = "<memory>") -> List[Dict[str, Any]]:
@@ -129,7 +142,7 @@ def _parse_yar_text(text: str, source_name: str = "<memory>") -> List[Dict[str, 
                 if mi:
                     meta[mi.group(1)] = int(mi.group(2))
 
-        patterns: Dict[str, List[re.Pattern]] = {}
+        patterns: Dict[str, List[_Text]] = {}
         unsupported: List[str] = []
         for line in sections["strings"].splitlines():
             if not line.strip():
@@ -149,7 +162,7 @@ def _parse_yar_text(text: str, source_name: str = "<memory>") -> List[Dict[str, 
             if hm:
                 try:
                     raw_hex = bytes.fromhex(hm.group(2))
-                    patterns[hm.group(1)] = [re.compile(re.escape(raw_hex))]
+                    patterns[hm.group(1)] = [_Text(raw_hex)]
                     continue
                 except ValueError:
                     pass
@@ -326,11 +339,12 @@ def scan_bytes(data: bytes, file_name: str = "") -> List[Dict[str, Any]]:
             })
         return matches
 
+    low = data.lower()
     for r in rules:
         hits: Dict[str, bool] = {}
         matched_ids: List[str] = []
         for ident, pats in r["patterns"].items():
-            ok = any(p.search(data) for p in pats)
+            ok = any(p.found(data, low) for p in pats)
             hits[ident] = ok
             if ok:
                 matched_ids.append(ident)

@@ -33,6 +33,7 @@ from urllib.parse import urlparse
 
 import analyzer
 import backend_i18n as bi
+import doc_inspect
 import flare_tools
 import intel_client
 import sandbox_manager as sbm
@@ -75,7 +76,7 @@ NO_WINDOW = 0x08000000 if os.name == "nt" else 0      # the flag exists only on 
 
 ARCHIVE_EXT = {".rar", ".zip", ".7z", ".001", ".cab", ".iso", ".gz", ".tgz", ".tar", ".xz", ".bz2"}
 SCRIPT_EXT = {".ps1", ".bat", ".cmd", ".vbs", ".vbe", ".js", ".jse", ".wsf", ".hta", ".lnk", ".jar", ".msi", ".scr", ".com", ".reg", ".pif"}
-DOC_EXT = {".lnk", ".docm", ".xlsm", ".pptm", ".doc", ".xls", ".pdf"}
+DOC_EXT = {".lnk"} | doc_inspect.DOCUMENT_EXT
 RUNNABLE_EXT = SCRIPT_EXT | {".exe", ".dll"}
 NAME_RX = re.compile(r"crack|patch|activat|keygen|loader|inject|amtlib|genp|unlock|bypass|kms|serial|license", re.I)
 
@@ -1930,6 +1931,9 @@ def _load_inventory(job: Job) -> Dict[str, Any]:
 
 
 # ======================================================================== 3. static
+_PAGE_EXT = (".html", ".htm", ".xhtml", ".svg")
+
+
 def _candidate_score(r: Dict[str, Any]) -> int:
     if r.get("missing") or not r.get("sha256"):
         return 0
@@ -1951,7 +1955,7 @@ def _candidate_score(r: Dict[str, Any]) -> int:
     if r["is_pe"] and status != "Valid":
         score += 40
     if r.get("is_doc"):
-        score += 30
+        score += 5 if r["rel"].lower().endswith(_PAGE_EXT) else 30       # programs ship hundreds of help pages
     if r["rel"].lower().endswith(".exe"):
         score += 10
     if _VENDOR_JS_RX.search(r["rel"]) and not r["name_flag"] and not r.get("spoof_flag"):

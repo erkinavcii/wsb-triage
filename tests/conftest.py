@@ -13,6 +13,7 @@ sys.path.insert(0, str(ROOT))
 
 import pipeline  # noqa: E402
 import vt_client  # noqa: E402
+import yara_scanner  # noqa: E402
 
 WINDOWS = os.name == "nt"
 SYSTEM32 = Path(os.environ.get("WINDIR", r"C:\Windows")) / "System32"
@@ -31,6 +32,7 @@ def isolated(tmp_path, monkeypatch):
     monkeypatch.setattr(pipeline, "AV_SETTLE_SEC", 0)
     monkeypatch.setattr(vt_client, "CONFIG_PATH", tmp_path / "no_config.json")
     monkeypatch.setattr(vt_client, "get_api_key", lambda: "")
+    yara_scanner._CACHE_KEY = None           # a test that swapped the engine must not leave its rules to the next one
 
     def no_network(*a, **k):
         raise AssertionError("a test tried to reach the network")
