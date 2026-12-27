@@ -3588,6 +3588,10 @@
   {
    "tr": "SafeBox zaten açık: http://127.0.0.1:{0}/",
    "en": "SafeBox is already running: http://127.0.0.1:{0}/"
+  },
+  {
+   "tr": "Açılan sayfa bilgisayara dosya indirdi (HTML içinde saklı dosya tekniği): {0}",
+   "en": "The opened page saved files to the computer (HTML smuggling): {0}"
   }
  ],
  "internal": [
@@ -3628,7 +3632,7 @@
   "Office Harici Şablon",
   "Belge İçi Komut \\(DDE\\)",
   "Denklem Düzenleyici",
-  "HTML İçinde Saklı",
+  "HTML İçinde Saklı|HTML içinde saklı dosya",
   "Kısayol Komutu|Gömülü Çalıştırılabilir",
   "Uzak Dosyayı Açan|Uzak Paylaşıma",
   "iç arşiv şifreli",

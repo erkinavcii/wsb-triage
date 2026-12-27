@@ -255,3 +255,59 @@ def test_link_run_false_positives_seen_live_are_notes_or_gone(tmp_path):
     assert "1 motor tarafından işaretlendi (düşük" in notes and "Tarayıcının kendisi yem dosya okudu" in notes
     assert "Office_Macro" not in notes and "perfetto" not in notes and "chromewebstore" not in notes
     assert "arc.msn.com" in notes and "www.7-zip.org" not in notes.split("çözülemedi")[1].split(".")[0]
+
+
+def _page_job(tmp_path, beh, **state):
+    job = bare_job(tmp_path)
+    job.state.update(state)
+    job.state["behavior"] = pipeline.sanitize_sandbox_json(beh)
+    pipeline.compute_verdict(job)
+    v = job.state["verdict"]
+    return " ".join(v["red"]), " ".join(v["notes"])
+
+
+def test_page_file_opened_in_edge(tmp_path):
+    """An .html/.svg/.pdf sample is opened in Edge: Edge's own traces are not findings, a file it saves is one."""
+    edge = {"Name": "msedge.exe", "Pid": 1, "InTree": True, "Path": r"C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe"}
+    quiet = {"Target": "fatura.html", "Processes": [edge],
+             "Persistence": {"Tasks": [r"\MicrosoftEdgeUpdateTaskMachineCore | C:\Program Files (x86)\Microsoft\EdgeUpdate\MicrosoftEdgeUpdate.exe"]},
+             "HoneyfileAlerts": [r"ACCESSED (infostealer read by msedge.exe pid=1): C:\Users\x\AppData\Local\Google\Chrome\User Data\Local State"]}
+    red, notes = _page_job(tmp_path / "a", quiet)
+    assert red == "" and "zamanlanmış görev" not in notes and "Tarayıcının kendisi yem dosya okudu" in notes
+    red, _ = _page_job(tmp_path / "b", quiet, downloads=[{"name": "fatura.zip", "size": 9, "sha256": "a" * 64}])
+    assert "bilgisayara dosya indirdi" in red and "fatura.zip" in red
+    red, _ = _page_job(tmp_path / "c", {**quiet, "Processes": [edge, {"Name": "cmd.exe", "Pid": 2, "InTree": True, "Path": r"C:\Windows\System32\cmd.exe"}]})
+    assert "beklenmeyen bir program başlattı" in red
+    # the same traces from a program are findings
+    red, _ = _page_job(tmp_path / "d", {**quiet, "Target": "fatura.exe"})
+    assert "Yem dosyalara" in red
+
+
+def test_pages_and_shortcuts_are_offered_after_programs(tmp_path):
+    from pathlib import Path
+    import re
+    job = bare_job(tmp_path)
+    job.input_dir.mkdir(parents=True, exist_ok=True)
+    for name in ("oku.html", "x.dll", "belge.pdf", "panel.cpl", "setup.exe"):
+        (job.input_dir / name).write_bytes(b"x")
+    got = pipeline.list_runnable_targets(job)
+    assert got[:2] == ["setup.exe", "x.dll"] and set(got[2:]) == {"oku.html", "belge.pdf", "panel.cpl"}
+    # both sides know the same types, and the ones Edge opens are the ones the verdict treats as opened in Edge
+    import verdict
+    ps = (Path(pipeline.__file__).parent / "sandbox" / "Inside-Sandbox.ps1").read_text(encoding="utf-8")
+    exts = {n: set(re.findall(r"'(\.\w+)'", re.search(rf"\${n} = @\((.*?)\)", ps).group(1))) for n in ("EdgeExts", "HelperExts", "RunnableExts")}
+    assert exts["EdgeExts"] | exts["HelperExts"] == pipeline.OPENABLE_EXT
+    assert exts["RunnableExts"] == pipeline.SANDBOX_RUNNABLE_EXT
+    assert all(verdict._EDGE_TARGET_RX.search("a" + e) for e in exts["EdgeExts"])
+    assert not any(verdict._EDGE_TARGET_RX.search("a" + e) for e in exts["HelperExts"] | exts["RunnableExts"])
+
+
+def test_disc_image_is_still_opened_when_only_a_readme_is_next_to_it(tmp_path):
+    job = bare_job(tmp_path)
+    job.input_dir.mkdir(parents=True, exist_ok=True)
+    (job.input_dir / "Urun.iso").write_bytes(b"x" * 100)
+    (job.input_dir / "Beni oku.html").write_bytes(b"x")
+    root = pipeline._image_root_for(job)
+    root.mkdir(parents=True)
+    (root / "setup.exe").write_bytes(b"MZ")
+    assert pipeline.list_runnable_targets(job) == ["setup.exe"]

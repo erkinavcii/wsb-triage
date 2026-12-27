@@ -1162,7 +1162,7 @@ def test_memory_dump_names_with_baseline_and_family_scan_skips_it(tmp_path, monk
 def test_monitor_dumps_a_clean_explorer_first_and_skips_windows_dll_code():
     ps = (Path(pipeline.__file__).parent / "sandbox" / "Inside-Sandbox.ps1").read_text(encoding="utf-8").replace("\r\n", "\n")
     assert "function Dump-Baseline" in ps and '("explorer_{0}_base.xbin" -f $ex.Id)' in ps
-    assert ps.index("$baselineDump = @(Dump-Baseline)") < ps.index("if ($targetFile) {\n    $wd = $targetFile.DirectoryName")
+    assert ps.index("$baselineDump = @(Dump-Baseline)") < ps.index("if ($targetFile -and -not $InEdge) {\n    $wd = $targetFile.DirectoryName")
     assert "$memDumps = @($baselineDump) + @($script:EarlyDumpList) + @(Dump-ProcessMemory)" in ps
     assert "K32GetMappedFileNameW" in ps and "SystemImageRx.IsMatch(f)" in ps and "mainImage" in ps
     # mitmdump's own _MEI folder (WinDivert DLLs were copied out as "dropped by the sample" in a live run)

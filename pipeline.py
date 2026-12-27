@@ -77,7 +77,9 @@ NO_WINDOW = 0x08000000 if os.name == "nt" else 0      # the flag exists only on 
 ARCHIVE_EXT = {".rar", ".zip", ".7z", ".001", ".cab", ".iso", ".gz", ".tgz", ".tar", ".xz", ".bz2"}
 SCRIPT_EXT = {".ps1", ".bat", ".cmd", ".vbs", ".vbe", ".js", ".jse", ".wsf", ".hta", ".lnk", ".jar", ".msi", ".scr", ".com", ".reg", ".pif"}
 DOC_EXT = {".lnk"} | doc_inspect.DOCUMENT_EXT
-RUNNABLE_EXT = SCRIPT_EXT | {".exe", ".dll"}
+# Not programs, but opening them can start one; the sandbox opens them when the sample has nothing better.
+OPENABLE_EXT = {".html", ".htm", ".xhtml", ".shtml", ".svg", ".pdf", ".mht", ".mhtml", ".url", ".cpl", ".chm", ".msc"}
+RUNNABLE_EXT = SCRIPT_EXT | {".exe", ".dll"} | OPENABLE_EXT
 NAME_RX = re.compile(r"crack|patch|activat|keygen|loader|inject|amtlib|genp|unlock|bypass|kms|serial|license", re.I)
 
 STAGES = [
@@ -953,7 +955,7 @@ def list_runnable_targets(job: Job) -> List[str]:
     if not inp.is_dir():
         return []
     cands = [p for p in inp.rglob("*") if p.is_file() and p.suffix.lower() in RUNNABLE_EXT]
-    if not cands:
+    if not any(p.suffix.lower() not in OPENABLE_EXT for p in cands):       # a ReadMe.html next to the .iso is not the sample
         img_root = _image_root_for(job)
         if img_root and img_root.is_dir():
             inp = img_root
@@ -969,6 +971,8 @@ def list_runnable_targets(job: Job) -> List[str]:
         ext = p.suffix.lower()
         if ext == ".dll":
             rank = 10
+        elif ext in OPENABLE_EXT:
+            rank = 11
         elif _DEPRIO_NAME_RX.search(p.name):
             rank = 9
         elif _INSTALLER_NAME_RX.search(p.name):

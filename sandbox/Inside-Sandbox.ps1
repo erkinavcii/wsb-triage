@@ -1099,6 +1099,8 @@ $LauncherRx = '(?i)^(autorun|autoplay|start)'
 $CrackRx = '(?i)(patch|crack|loader|activat|keygen|genp)'
 function Get-TargetRank($f) {
     if ($f.Extension.ToLower() -eq '.dll') { return 10 }
+    if ($HelperExts -contains $f.Extension.ToLower()) { return 11 }
+    if ($EdgeExts -contains $f.Extension.ToLower()) { return 12 }
     if (Test-Rx $f.Name $DeprioritizeRx) { return 9 }
     if (Test-Rx $f.Name $InstallerRx) { return 0 }
     if (Test-Rx $f.Name $LauncherRx) { return 1 }
@@ -1106,10 +1108,15 @@ function Get-TargetRank($f) {
     return 5
 }
 
+# Not programs, but opening them can start one. Picked only when the sample has nothing better: a page is opened in Edge
+# (HTML smuggling saves its file into Downloads), the others with the Windows program that owns the type.
+$EdgeExts = @('.html', '.htm', '.xhtml', '.shtml', '.svg', '.pdf', '.mht', '.mhtml')
+$HelperExts = @('.url', '.cpl', '.chm', '.msc')
 $RunnableExts = @('.exe', '.msi', '.bat', '.cmd', '.ps1', '.vbs', '.vbe', '.js', '.jse', '.wsf', '.hta', '.scr', '.com', '.lnk', '.pif', '.jar', '.reg', '.dll')
 
-function Find-Runnable([string]$Root) {
-    $c = @(Get-ChildItem -LiteralPath $Root -Recurse -File -Force -ErrorAction SilentlyContinue | Where-Object { $RunnableExts -contains $_.Extension.ToLower() })
+function Find-Runnable([string]$Root, [bool]$Documents = $false) {
+    $exts = if ($Documents) { $EdgeExts + $HelperExts } else { $RunnableExts }
+    $c = @(Get-ChildItem -LiteralPath $Root -Recurse -File -Force -ErrorAction SilentlyContinue | Where-Object { $exts -contains $_.Extension.ToLower() })
     if (-not $c.Count) { return $null }
     $c | Sort-Object @{ E = { Get-TargetRank $_ } },
                      @{ E = { if ($_.Extension -in '.exe', '.msi') { 0 } else { 1 } } },
@@ -1186,6 +1193,10 @@ function Resolve-Target {
     foreach ($m in $script:MountedRoots) {
         $hit = Find-Runnable $m.Root
         if ($hit) { return $hit }
+    }
+    foreach ($r in @($SampleDir) + @($script:MountedRoots | ForEach-Object { $_.Root })) {
+        $hit = Find-Runnable $r $true
+        if ($hit) { $script:TargetNote = ''; return $hit }
     }
     return $null
 }
@@ -1282,6 +1293,7 @@ if ($script:LanBlock.Requested -and $isAdmin -and -not $TestMode) {
 
 $targetFile = if ($cfg.Url) { $null } else { Resolve-Target }
 $script:TargetRel = $null
+$InEdge = [bool]$cfg.Url -or [bool]($targetFile -and $EdgeExts -contains $targetFile.Extension.ToLower())
 if ($targetFile) {
     $mr = $script:MountedRoots | Where-Object { $targetFile.FullName.StartsWith($_.Root, [StringComparison]::OrdinalIgnoreCase) } | Select-Object -First 1
     if ($mr) { $script:TargetRel = "[$($mr.Image)] " + $targetFile.FullName.Substring($mr.Root.Length) }
@@ -1296,7 +1308,7 @@ Set-Status 'Temiz sistem goruntusu (baseline) aliniyor'
 # Link analysis: Edge policies for a clean, quiet browser (no first-run, no import from other browsers, no
 # background/startup boost, no SmartScreen or download prompts so downloads land in Downloads to be analyzed).
 # Written before the baseline. A separate profile folder keeps it out of any Edge already started by Windows.
-if ($cfg.Url -and -not $TestMode) {
+if ($InEdge -and -not $TestMode) {
     $pol = 'HKLM:\SOFTWARE\Policies\Microsoft\Edge'
     try {
         New-Item -Path $pol -Force | Out-Null
@@ -1752,7 +1764,7 @@ function Start-Download {
 # Link analysis: files Edge downloaded, copied out XOR-encoded (same key as the dumps) for analysis on the host.
 # Unfinished downloads are skipped. Caps: 20 files, 128 MB each, 256 MB in total.
 function Save-Downloads {
-    if (-not $cfg.Url -or $TestMode) { return @() }
+    if (-not $InEdge -or $TestMode) { return @() }
     $src = Join-Path $env:USERPROFILE 'Downloads'
     $dir = Join-Path $OutputDir 'downloads'
     $out = @()
@@ -1835,7 +1847,7 @@ function Save-DroppedFiles($Items) {
             $ip = [string]$_.Path
             -not @($mitmRoots | Where-Object { $ip.StartsWith($_, [StringComparison]::OrdinalIgnoreCase) }).Count -and
             $_.SigStatus -ne 'Valid' -and -not (Test-Rx $ip $skipRx) -and [long]$_.Size -le 33554432 -and
-            -not ($cfg.Url -and [string]$_.Path -match '\\Downloads\\') } |
+            -not ($InEdge -and [string]$_.Path -match '\\Downloads\\') } |
         Sort-Object @{ E = { if (Test-Rx ([string]$_.Path) $hotRx) { 0 } else { 1 } } }, @{ E = { [long]$_.Size } } |
         Select-Object -First 25)
     $out = @()
@@ -2141,7 +2153,7 @@ Set-Status 'Temiz Windows Gezgini bellegi aliniyor (karsilastirma icin)'
 $baselineDump = @(Dump-Baseline)
 $watchStart = (Get-Date).AddSeconds(-2)
 $startedAt = Get-Date
-if ($targetFile) {
+if ($targetFile -and -not $InEdge) {
     $wd = $targetFile.DirectoryName
     $fp = $targetFile.FullName
     $ext = $targetFile.Extension.ToLower()
@@ -2154,6 +2166,9 @@ if ($targetFile) {
         { $_ -in '.vbs', '.vbe', '.js', '.jse', '.wsf' } { $launchExe = 'wscript.exe'; $launchArg = "`"$fp`" $TargetArgs".Trim() }
         '.hta' { $launchExe = 'mshta.exe'; $launchArg = "`"$fp`" $TargetArgs".Trim() }
         '.reg' { $launchExe = 'reg.exe'; $launchArg = "import `"$fp`"" }
+        '.chm' { $launchExe = 'hh.exe'; $launchArg = "`"$fp`"" }
+        '.cpl' { $launchExe = 'control.exe'; $launchArg = "`"$fp`"" }
+        '.msc' { $launchExe = 'mmc.exe'; $launchArg = "`"$fp`"" }
         '.jar' {
             $javaCmd = Get-Command javaw.exe -ErrorAction SilentlyContinue
             if (-not $javaCmd) { $javaCmd = Get-Command java.exe -ErrorAction SilentlyContinue }
@@ -2195,18 +2210,19 @@ if ($targetFile) {
             if ($proc) { $script:RootPid = $proc.Id; $TreePids[$proc.Id] = 1; Log "Sample started, pid $($proc.Id) ($launchExe $launchArg)" }
         } catch { Log "Failed to start sample: $($_.Exception.Message)" }
     }
-} elseif ($cfg.Url) {
-    # The link is the sample: open it in Edge with its own profile, so it is a new browser process tree (an Edge
+} elseif ($InEdge) {
+    # The link (or a page / PDF file) is the sample: open it in Edge with its own profile, so it is a new browser process tree (an Edge
     # started by Windows would otherwise take the link over and the tree would end at once).
     $edge = @("${env:ProgramFiles(x86)}\Microsoft\Edge\Application\msedge.exe", "$env:ProgramFiles\Microsoft\Edge\Application\msedge.exe") |
         Where-Object { Test-Path -LiteralPath $_ } | Select-Object -First 1
     if (-not $edge) { Log 'Edge not found - link not opened' }
     else {
         $profileDir = Join-Path $WorkPath 'edge-profile'
-        $edgeArgs = @("--user-data-dir=`"$profileDir`"", '--no-first-run', '--no-default-browser-check', '--start-maximized', "`"$($cfg.Url)`"")
+        $address = if ($cfg.Url) { [string]$cfg.Url } else { ([Uri]$targetFile.FullName).AbsoluteUri }
+        $edgeArgs = @("--user-data-dir=`"$profileDir`"", '--no-first-run', '--no-default-browser-check', '--start-maximized', "`"$address`"")
         try {
             $proc = Start-Process -FilePath $edge -ArgumentList $edgeArgs -PassThru -ErrorAction Stop
-            if ($proc) { $script:RootPid = $proc.Id; $TreePids[$proc.Id] = 1; Log "Sample started, pid $($proc.Id) (Edge: $($cfg.Url))" }
+            if ($proc) { $script:RootPid = $proc.Id; $TreePids[$proc.Id] = 1; Log "Sample started, pid $($proc.Id) (Edge: $address)" }
         } catch { Log "Failed to open the link in Edge: $($_.Exception.Message)" }
     }
 }

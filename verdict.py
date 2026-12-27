@@ -33,6 +33,10 @@ _MITM_DRIVER_RX = re.compile(r"^WinDivert\s*\|\s*(\\\?\?\\)?[A-Z]:\\Users\\[^\\]
                              r"mitmproxy_windows\\WinDivert64\.sys$", re.I)
 
 
+# File types the monitor opens in Edge ($EdgeExts in Inside-Sandbox.ps1).
+_EDGE_TARGET_RX = re.compile(r"\.(html?|xhtml|shtml|svg|pdf|mht|mhtml)$", re.I)
+
+
 _BASELINE_NOTE = ("aynı metinler örnek başlamadan önce alınan temiz Windows Gezgini'nin belleğinde de var; "
                   "Windows ortamından geliyor, tek başına kanıt değil")
 
@@ -357,7 +361,7 @@ _ATTACK_MAP: List[Tuple[str, str, str, str]] = [
     (r"Office Harici Şablon", "T1221", "Template Injection", "Defense Evasion"),
     (r"Belge İçi Komut \(DDE\)", "T1559.002", "Inter-Process Communication: Dynamic Data Exchange", "Execution"),
     (r"Denklem Düzenleyici", "T1203", "Exploitation for Client Execution", "Execution"),
-    (r"HTML İçinde Saklı", "T1027.006", "Obfuscated Files or Information: HTML Smuggling", "Defense Evasion"),
+    (r"HTML İçinde Saklı|HTML içinde saklı dosya", "T1027.006", "Obfuscated Files or Information: HTML Smuggling", "Defense Evasion"),
     (r"ClickFix", "T1204.004", "User Execution: Malicious Copy and Paste", "Execution"),
     (r"Kısayol Komutu|Gömülü Çalıştırılabilir", "T1204.002", "User Execution: Malicious File", "Execution"),
     (r"Parola İsteyen Yerel Sayfa", "T1566.001", "Phishing: Spearphishing Attachment", "Initial Access"),
@@ -527,6 +531,24 @@ def _edge_noise(item: str) -> bool:
                                                      r"|^edgeupdatem?\b|^MicrosoftEdgeElevationService\b", s, re.I))
 
 
+def _browser_started(b: Dict[str, Any], red: List[str]) -> None:
+    # Programs in the tree that the browser started itself. The downloaded file SafeBox ran on request ("run the
+    # download") and its children are marked FromDownload: their behaviour is judged like any sample's instead.
+    odd = [p for p in b.get("Processes") or [] if isinstance(p, dict) and p.get("InTree") and p.get("FromDownload") is not True
+           and str(p.get("Name") or "").lower() not in _EDGE_PROC_NAMES and not _EDGE_PATH_RX.search(str(p.get("Path") or ""))]
+    if odd:
+        red.append("Tarayıcı beklenmeyen bir program başlattı (açık istismarı ya da indirilenin çalışması olabilir): "
+                   + "; ".join(f"{p.get('Name')} {str(p.get('CommandLine') or '')[:100]}".strip() for p in odd[:4]))
+
+
+def _page_findings(s: Dict[str, Any], b: Dict[str, Any], red: List[str]) -> None:
+    """The sample is a web page or PDF file, opened in Edge. Such a file has no business saving programs or archives."""
+    _browser_started(b, red)
+    downloads = [str(d.get("name") or "?") for d in s.get("downloads") or []]
+    if downloads:
+        red.append(f"Açılan sayfa bilgisayara dosya indirdi (HTML içinde saklı dosya tekniği): {', '.join(downloads[:6])}")
+
+
 def _url_findings(s: Dict[str, Any], b: Dict[str, Any], red: List[str], notes: List[str]) -> None:
     """Link analysis: VirusTotal's view of the link, what Edge started, redirects, downloads."""
     vt = s.get("url_vt") or {}
@@ -537,13 +559,7 @@ def _url_findings(s: Dict[str, Any], b: Dict[str, Any], red: List[str], notes: L
         notes.append(f"VirusTotal: bağlantıyı {vt.get('malicious', 0)} motor zararlı, {vt.get('suspicious', 0)} motor şüpheli işaretledi.")
     if not b:
         return
-    # Programs in the tree that the browser started itself. The downloaded file SafeBox ran on request ("run the
-    # download") and its children are marked FromDownload: their behaviour is judged like any sample's instead.
-    odd = [p for p in b.get("Processes") or [] if isinstance(p, dict) and p.get("InTree") and p.get("FromDownload") is not True
-           and str(p.get("Name") or "").lower() not in _EDGE_PROC_NAMES and not _EDGE_PATH_RX.search(str(p.get("Path") or ""))]
-    if odd:
-        red.append("Tarayıcı beklenmeyen bir program başlattı (açık istismarı ya da indirilenin çalışması olabilir): "
-                   + "; ".join(f"{p.get('Name')} {str(p.get('CommandLine') or '')[:100]}".strip() for p in odd[:4]))
+    _browser_started(b, red)
     dl_run = b.get("DownloadRun") if isinstance(b.get("DownloadRun"), dict) else None
     if dl_run and dl_run.get("Pid"):
         n_dl = sum(1 for p in b.get("Processes") or [] if isinstance(p, dict) and p.get("FromDownload") is True)
@@ -1047,6 +1063,8 @@ def _compute_verdict(job: Job) -> None:
     if left_out:
         notes.append(f"Statik inceleme en şüpheli dosyalarla sınırlı kaldı: {left_out} imzasız program dosyası incelenmedi.")
     url_mode = s.get("mode") == "url"
+    # A web page or PDF file is opened in Edge like a link, so the traces Edge itself leaves are not the sample's.
+    in_browser = url_mode or bool(_EDGE_TARGET_RX.search(str((s.get("behavior") or {}).get("Target") or "")))
     if url_mode and not s.get("behavior"):
         _url_findings(s, {}, red, notes)
     families_out: List[Dict[str, Any]] = []
@@ -1153,7 +1171,7 @@ def _compute_verdict(job: Job) -> None:
                 if any(tok in str(a) for tok in ("DELETED", "MODIFIED", "(Modified)", " read by "))
             ]
             unverified_honey = [a for a in b["HoneyfileAlerts"] if a not in confirmed_honey]
-            if url_mode:
+            if in_browser:
                 # Edge reads other browsers' "Local State" to detect them (seen live, even with import disabled);
                 # a web page cannot read files from the browser sandbox. Any other reader stays red.
                 by_browser = [a for a in confirmed_honey if re.search(r" by (msedge|msedgewebview2)\.exe\b", str(a), re.I)]
@@ -1173,7 +1191,7 @@ def _compute_verdict(job: Job) -> None:
                 red.append(f"Yem dosyalara (honeyfile) erişildi/değiştirildi: {'; '.join(confirmed_honey[:4])}")
             if unverified_honey:
                 notes.append(f"Yem dosya erişim izi (işlem doğrulanamadı, arka plan taraması olabilir): {'; '.join(unverified_honey[:3])}")
-        real_services = [s for s in (P.get("Services") or []) if not _is_wsb_noise_service(s) and not (url_mode and _edge_noise(s))]
+        real_services = [s for s in (P.get("Services") or []) if not _is_wsb_noise_service(s) and not (in_browser and _edge_noise(s))]
         def _take(found: behavior_checks.Findings) -> None:
             red.extend(found[0])
             notes.extend(found[1])
@@ -1210,10 +1228,10 @@ def _compute_verdict(job: Job) -> None:
             notes.append(f"HKCU COM sınıfı kaydı eklendi ({len(P['ComHijacks'])}) — COM hijacking ihtimali.")
         if P.get("ActiveSetup"):
             notes.append(f"Active Setup kalıcılık kaydı eklendi ({len(P['ActiveSetup'])}).")
-        real_tasks = [x for x in (P.get("Tasks") or []) if not _is_wsb_noise_task(x) and not (url_mode and _edge_noise(x))]
+        real_tasks = [x for x in (P.get("Tasks") or []) if not _is_wsb_noise_task(x) and not (in_browser and _edge_noise(x))]
         if real_tasks:
             notes.append(f"{len(real_tasks)} yeni zamanlanmış görev — ürüne mi ait kontrol edin.")
-        run_keys = [x for x in P.get("RunKeys") or [] if not (url_mode and _edge_noise(x))]
+        run_keys = [x for x in P.get("RunKeys") or [] if not (in_browser and _edge_noise(x))]
         if run_keys:
             notes.append(f"{len(run_keys)} otomatik başlatma kaydı eklendi/değişti.")
         if (b.get("Hosts") or {}).get("Added"):
@@ -1262,7 +1280,7 @@ def _compute_verdict(job: Job) -> None:
             if re.search(r"\\AppData\\|\\Temp\\|\\ProgramData\\|\\Users\\Public\\", f, re.I)
             and not _is_wsb_noise_dropped_file(f)
             and not any(f.lower().startswith(d) for d in mitm_mei)
-            and not (url_mode and _edge_noise(f))
+            and not (in_browser and _edge_noise(f))
         ]
         if dropped:
             notes.append(f"AppData/Temp/ProgramData içine {len(dropped)} yeni çalıştırılabilir dosya bırakıldı.")
@@ -1307,7 +1325,7 @@ def _compute_verdict(job: Job) -> None:
                            + "; ".join(f"{f.get('method')} {str(f.get('url'))[:120]}" for f in abused_f[:4]))
             sent = [f for f in flows if f.get("method") in ("POST", "PUT") and (f.get("req_bytes") or 0) > 0
                     and domain_class(str(f.get("host") or "")) not in ("Windows/Microsoft (gürültü)", "Yerel (gürültü)", "Adobe", CLASS_ABUSED)
-                    and not (url_mode and _BROWSER_SERVICE_HOST_RX.search(str(f.get("host") or "")))]
+                    and not (in_browser and _BROWSER_SERVICE_HOST_RX.search(str(f.get("host") or "")))]
             if sent:
                 notes.append(f"HTTPS ile {len(sent)} istekte veri gönderildi (Microsoft/Adobe dışı): "
                              + "; ".join(f"{f.get('method')} {str(f.get('url'))[:100]} ({f.get('req_bytes')} bayt)" for f in sent[:4]))
@@ -1318,6 +1336,8 @@ def _compute_verdict(job: Job) -> None:
                              "sertifika sabitleme): " + ", ".join(tls_failed[:6]))
         if url_mode:
             _url_findings(s, b, red, notes)
+        elif in_browser:
+            _page_findings(s, b, red)
         dropped_files = s.get("dropped_files") or []
         if dropped_files:
             notes.append(f"Örneğin bıraktığı {len(dropped_files)} dosya dışarı alınıp çalıştırılmadan incelendi: "
@@ -1378,7 +1398,7 @@ def _compute_verdict(job: Job) -> None:
             notes.append(f"Ağ özeti kısmi: {', '.join(net['partial'])} sorgusu zaman aşımına uğradı (kayıt çok büyük). Tamamı için kaydı Wireshark'ta açın.")
     _flare_findings(s, red, notes)
     pm_events = len(pm_sum["SensitiveEvents"]) if isinstance(pm_sum, dict) and isinstance(pm_sum.get("SensitiveEvents"), list) else 0
-    composite = _composite_rules(s, b, url_mode, pm_events)
+    composite = _composite_rules(s, b, in_browser, pm_events)
     for c in composite:
         (red if c["level"] == "red" else notes).append(c["text"])
     # Coverage: "no red flags" must not look like a clean bill of health when checks did not actually run.
@@ -1410,7 +1430,7 @@ def _compute_verdict(job: Job) -> None:
                          + " ".join(x for x in (str((s.get("sandbox") or {}).get("image_note") or ""),
                                                  str(b.get("TargetNote") or "")) if x))
         else:
-            stalled = "" if url_mode else _installer_never_started(b)
+            stalled = "" if in_browser else _installer_never_started(b)
             if stalled:
                 missing.append("Kurulum")
                 notes.append(stalled)
