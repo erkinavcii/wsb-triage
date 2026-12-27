@@ -4,7 +4,9 @@ import os
 import re
 import secrets
 import shutil
+import socket
 import subprocess
+import sys
 import tempfile
 from pathlib import Path
 from typing import List, Optional
@@ -482,7 +484,7 @@ def job_state(case_id: str):
     st["has_report"] = (job.case_dir / "report.md").exists()
     st["screenshots"] = pipeline.list_screenshots(job)
     st["has_live_screen"] = pipeline.live_screen_path(job) is not None
-    st["runnable_targets"] = pipeline.list_runnable_targets(job)
+    st["runnable_targets"] = pipeline.runnable_targets_for_panel(job)
     return st
 
 
@@ -655,7 +657,8 @@ def job_preview_file(case_id: str, file_path: str, mode: str = "text"):
         raise
     except Exception:
         raise HTTPException(400, "Geçersiz dosya yolu.")
-    allowed_roots = [job.input_dir.resolve(), job.unpacked_dir.resolve()]
+    # The files the sample wrote or downloaded are listed with a preview button too: decoded copies in the case folder.
+    allowed_roots = [d.resolve() for d in (job.input_dir, job.unpacked_dir, *(job.case_dir / n for n in pipeline.EXTRACTED_DIRS))]
     if not any(r in p.parents for r in allowed_roots):
         raise HTTPException(400, "Yalnızca bu analizin örnek dosyaları önizlenebilir.")
     if not p.is_file():
@@ -796,14 +799,50 @@ def make_demo():
     return {"path": str(demo_dir), "target": "crack_loader_demo.bat"}
 
 
-if __name__ == "__main__":
+def _bind_panel_port(port: int) -> Optional[socket.socket]:
+    """The panel's port, taken before anything else happens. None when a panel (or another program) already has it."""
+    s = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+    try:
+        if os.name == "nt":
+            s.setsockopt(socket.SOL_SOCKET, socket.SO_EXCLUSIVEADDRUSE, 1)     # nobody else may share the port
+        else:
+            s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+        s.bind(("127.0.0.1", port))
+    except OSError:
+        s.close()
+        return None
+    return s
+
+
+def main() -> int:
+    # A second start used to overwrite the running panel's session token, delete it on the way out and mark the running
+    # analysis as interrupted. Now it only shows where the running panel is.
+    sock = _bind_panel_port(PORT)
+    if sock is None:
+        try:
+            token = TOKEN_FILE.read_text(encoding="utf-8").strip()
+        except OSError:
+            token = ""
+        print(f"SafeBox zaten açık: http://127.0.0.1:{PORT}/" + (f"?token={token}" if token else ""), flush=True)
+        print(f"SafeBox is already running, or another program uses port {PORT} (SAFEBOX_PORT changes it).", flush=True)
+        return 1
     import uvicorn
+    pipeline.load_interrupted()
     TOKEN_FILE.parent.mkdir(parents=True, exist_ok=True)
     TOKEN_FILE.write_text(API_TOKEN, encoding="utf-8")
     if os.name != "nt":
         os.chmod(TOKEN_FILE, 0o600)
     print(f"SafeBox Web Panel: http://127.0.0.1:{PORT}/?token={API_TOKEN}", flush=True)
     try:
-        uvicorn.run(app, host="127.0.0.1", port=PORT)
+        uvicorn.Server(uvicorn.Config(app, host="127.0.0.1", port=PORT)).run(sockets=[sock])
     finally:
-        TOKEN_FILE.unlink(missing_ok=True)
+        try:
+            if TOKEN_FILE.read_text(encoding="utf-8").strip() == API_TOKEN:
+                TOKEN_FILE.unlink(missing_ok=True)
+        except OSError:
+            pass
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

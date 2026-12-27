@@ -138,10 +138,13 @@ def test_e8_virtualbox_backend_mock_and_password_never_persisted(tmp_path, monke
     import sandbox_manager as sbm
     import pipeline
 
-    calls = []
+    calls, given = [], []
 
     def fake_run(args, timeout=30):
         calls.append(args)
+        if "--passwordfile" in args:
+            given.append(Path(args[args.index("--passwordfile") + 1]))
+            assert given[-1].read_text(encoding="utf-8") == "super-secret-vm-pw"
         sub = args[1] if len(args) > 1 else ""
         if sub == "snapshot" and len(args) > 3 and args[3] == "list":
             return subprocess.CompletedProcess(args, 0, stdout='SnapshotName="SafeBox_Temiz_2026"\n', stderr="")
@@ -167,6 +170,9 @@ def test_e8_virtualbox_backend_mock_and_password_never_persisted(tmp_path, monke
     assert any("sb_input" in c and "--readonly" in c for c in calls)
     assert any("sb_output" in c and "--readonly" not in c for c in calls)
     assert any("guestcontrol" in c and "Inside-Sandbox.ps1" in " ".join(c) for c in calls)
+    # every program on the PC can read a command line: the password goes through a file that is gone afterwards
+    assert not any("super-secret-vm-pw" in " ".join(c) for c in calls)
+    assert len(given) == 2 and not any(p.exists() for p in given)
 
     calls.clear()
     sbm.vbox_stop_and_restore("Win10Test", snap)

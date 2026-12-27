@@ -388,6 +388,15 @@ def test_e9_and_e15_job_sandbox_overrides_and_safe_file_preview(client, tmp_path
     r_hex = client.get(f"/api/jobs/{job.id}/preview", params={"file_path": str(in_sample), "mode": "hex"})
     assert r_hex.status_code == 200 and "00000000" in r_hex.json()["content"]
 
+    # files brought out of the sandbox have a preview button too
+    for folder in ("dropped", "downloads", "scriptblocks"):
+        f = job.case_dir / folder / "00_x.ps1"
+        f.parent.mkdir(exist_ok=True)
+        f.write_text("DroppedToken", encoding="utf-8")
+        r = client.get(f"/api/jobs/{job.id}/preview", params={"file_path": str(f), "mode": "text"})
+        assert r.status_code == 200 and "DroppedToken" in r.json()["content"], folder
+    assert client.get(f"/api/jobs/{job.id}/preview", params={"file_path": str(job.case_dir / "state.json"), "mode": "text"}).status_code == 400
+
     outside = tmp_path / "secret_host.txt"
     outside.write_text("TOP SECRET", encoding="utf-8")
     r_esc = client.get(f"/api/jobs/{job.id}/preview", params={"file_path": str(outside), "mode": "text"})
@@ -690,3 +699,36 @@ def test_bring_to_front_reconnects_a_sandbox_without_window(monkeypatch):
     monkeypatch.setattr(sbm, "find_windows_of", lambda names: [])
     assert sbm.arrange_sandbox_window(False)["status"] == "not_found"      # background mode never reconnects
     assert calls["popen"] == []
+
+
+def test_second_start_leaves_the_running_panel_alone(tmp_path, monkeypatch, capsys):
+    """It used to overwrite the running panel's token, delete it and mark the running analysis as interrupted."""
+    import socket
+
+    token = tmp_path / "session.token"
+    token.write_text("the-running-one", encoding="utf-8")
+    marked = []
+    monkeypatch.setattr(app_module, "TOKEN_FILE", token)
+    monkeypatch.setattr(pipeline, "load_interrupted", lambda: marked.append(1))
+    with socket.socket() as s:
+        s.bind(("127.0.0.1", 0))
+        s.listen(1)
+        monkeypatch.setattr(app_module, "PORT", s.getsockname()[1])
+        assert app_module.main() == 1
+    assert token.read_text(encoding="utf-8") == "the-running-one" and marked == []
+    assert "token=the-running-one" in capsys.readouterr().out
+
+
+def test_first_start_writes_and_removes_its_own_token(tmp_path, monkeypatch):
+    import uvicorn
+    token = tmp_path / "SafeBox" / "session.token"
+    seen = {}
+
+    def run(self, sockets=None):
+        seen["token"], seen["bound"] = token.read_text(encoding="utf-8"), sockets[0].getsockname()[0]
+        sockets[0].close()
+    monkeypatch.setattr(app_module, "TOKEN_FILE", token)
+    monkeypatch.setattr(app_module, "PORT", 0)
+    monkeypatch.setattr(uvicorn.Server, "run", run)
+    assert app_module.main() == 0
+    assert seen == {"token": app_module.API_TOKEN, "bound": "127.0.0.1"} and not token.exists()

@@ -346,21 +346,74 @@ def is_sample_file(path: Path) -> bool:
     return any(r == path or r in path.parents for r in roots)
 
 
-def list_jobs(limit: int = 30) -> List[Dict[str, Any]]:
+_SUMMARIES: Dict[str, Tuple[int, Dict[str, Any]]] = {}      # case id -> (state.json's time, summary)
+
+
+def list_jobs(limit: int = 300) -> List[Dict[str, Any]]:
+    """The newest cases for the panel's list and its search box. Finished cases are read once; keeping every full state
+    in memory only for its name and verdict would cost hundreds of MB with many cases."""
     out = []
-    for d in sorted(CASES_DIR.iterdir(), reverse=True)[:limit]:
-        if d.is_dir():
-            job = get_job(d.name)
-            if job:
-                out.append(job.summary())
+    for d in sorted((x for x in CASES_DIR.iterdir() if x.is_dir()), reverse=True)[:limit]:
+        with JOBS_LOCK:
+            live = JOBS.get(d.name)
+        if live:
+            out.append(live.summary())
+            continue
+        try:
+            stamp = (d / "state.json").stat().st_mtime_ns
+        except OSError:
+            continue
+        kept = _SUMMARIES.get(d.name)
+        if not kept or kept[0] != stamp:
+            state = _read_json(d / "state.json")
+            if not state:
+                continue
+            try:
+                kept = (stamp, Job(d, state).summary())
+            except (KeyError, TypeError):
+                continue                       # a half-written or very old record must not hide the others
+            _SUMMARIES[d.name] = kept
+        out.append(kept[1])
     return out
 
 
+def _close_leftover_environment(case_dir: Path, state: Dict[str, Any], wait_sec: float = 12.0) -> bool:
+    """The server stopped (crash, closed window) while a sandbox was open: the sample is still running in there and nobody
+    watches it. Closed only when this case's own monitor is writing right now, so a sandbox the user opened is safe."""
+    if state.get("options", {}).get("keep_sandbox_open"):
+        return False
+    live = case_dir / "output" / "live.json"
+
+    def stamp() -> int:
+        try:
+            return live.stat().st_mtime_ns
+        except OSError:
+            return 0
+
+    first, deadline = stamp(), time.time() + wait_sec
+    if not first:
+        return False
+    while stamp() == first:                    # the monitor writes every 5 s
+        if time.time() >= deadline:
+            return False
+        time.sleep(0.5)
+    if str(state.get("options", {}).get("sandbox_backend") or "") == "vbox":
+        sbm.vbox_stop_and_restore(str(state["options"].get("vbox_vm") or ""), str(state["options"].get("vbox_snapshot") or ""))
+    else:
+        sbm.stop_sandbox(None)
+    job = get_job(case_dir.name)
+    if job:
+        job.log("Sunucu kapandığında açık kalan sandbox bulundu ve kapatıldı.")
+    return True
+
+
 def load_interrupted() -> None:
-    """Marks cases that were running when the server stopped."""
+    """Marks cases that were running when the server stopped, and closes a sandbox one of them left open."""
     for d in CASES_DIR.iterdir():
         state = _read_json(d / "state.json") if d.is_dir() else None
         if state and state.get("status") == "running":
+            if ((state.get("stages") or {}).get("sandbox") or {}).get("status") == "running":
+                threading.Thread(target=_close_leftover_environment, args=(d, state), daemon=True, name=f"leftover-{d.name}").start()
             state["status"] = "interrupted"
             for st in state["stages"].values():
                 if st["status"] == "running":
@@ -408,6 +461,8 @@ _XDL_MAX_TOTAL = 512 * 1024 * 1024
 
 
 DROPPED_DIR = "dropped"
+# Folders in the case folder that hold files brought out of the sandbox (the panel may preview them).
+EXTRACTED_DIRS = ("downloads", "dropped", "scriptblocks")
 
 
 def _collect_xdl(job: Job, out: Path, subdir: str, dest_name: str) -> List[Path]:
@@ -929,6 +984,19 @@ def list_runnable_targets(job: Job) -> List[str]:
 
     cands.sort(key=sort_key)
     return [str(p.relative_to(inp)) for p in cands[:100]]
+
+
+def runnable_targets_for_panel(job: Job) -> List[str]:
+    """list_runnable_targets, but walking the sample's folder at most every 20 seconds: the panel asks every second or two
+    while an analysis runs, and a game's folder holds thousands of files."""
+    now = time.monotonic()
+    key = (job.state.get("status"), str(job.input_dir))
+    kept = getattr(job, "_targets_kept", None)
+    if kept and kept[0] == key and now - kept[1] < 20:
+        return kept[2]
+    found = list_runnable_targets(job)
+    job._targets_kept = (key, now, found)
+    return found
 
 
 def start_sandbox_later(job: Job, overrides: Optional[Dict[str, Any]] = None) -> None:
@@ -3772,6 +3840,3 @@ class DownloadWatcher:
                         # automatic runs never upload anything: hash lookups only (the user did not pick this file)
                         job = create_job(key, {"run_sandbox": False, "vt_upload": False})
                         item["job"] = job.id
-
-
-load_interrupted()

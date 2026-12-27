@@ -314,3 +314,76 @@ def test_show_window_waits_for_desktop_and_reopens_lost_viewer(tmp_path, monkeyp
     job.state["status"] = "done"
     assert arranged[0] == (True, True)
     assert len(arranged) == 4                               # first arrange + at most 3 reconnects
+
+
+def test_job_list_reads_each_finished_case_once(isolated, tmp_path, monkeypatch):
+    for i in range(45):
+        bare_job(tmp_path, f"2026_{i:03d}").save()
+    (isolated / "broken").mkdir()
+    (isolated / "broken" / "state.json").write_text("{", encoding="utf-8")
+    pipeline._SUMMARIES.clear()
+    rows = pipeline.list_jobs()
+    assert len(rows) == 45 and rows[0]["id"] == "2026_044"       # not only the newest 30: the search box covers them all
+    assert not pipeline.JOBS                                     # and the full states are not kept in memory
+    reads = []
+    real = pipeline._read_json
+    monkeypatch.setattr(pipeline, "_read_json", lambda p, *a: (reads.append(p), real(p, *a))[1])
+    assert len(pipeline.list_jobs()) == 45
+    assert [p.parent.name for p in reads] in ([], ["broken"])
+
+
+def test_sandbox_left_open_by_a_crash_is_closed_only_when_it_is_ours(isolated, tmp_path, monkeypatch):
+    import threading
+    import time
+    stopped = []
+    monkeypatch.setattr(pipeline.sbm, "stop_sandbox", lambda sid=None: stopped.append(sid))
+    job = bare_job(tmp_path, "crashed")
+    job.save()
+    live = job.output_dir / "live.json"
+    live.parent.mkdir(parents=True, exist_ok=True)
+    # nothing writes: that sandbox (if any) is not ours
+    assert pipeline._close_leftover_environment(job.case_dir, job.state, wait_sec=0.2) is False
+    live.write_text("{}", encoding="utf-8")
+    assert pipeline._close_leftover_environment(job.case_dir, job.state, wait_sec=0.2) is False
+    assert stopped == []
+    stop = threading.Event()
+
+    def monitor():
+        n = 0
+        while not stop.wait(0.05):
+            n += 1
+            os.utime(live, ns=(time.time_ns(), time.time_ns() + n))
+    t = threading.Thread(target=monitor, daemon=True)
+    t.start()
+    try:
+        keep = dict(job.state, options=dict(job.state["options"], keep_sandbox_open=True))
+        assert pipeline._close_leftover_environment(job.case_dir, keep, wait_sec=5) is False
+        assert pipeline._close_leftover_environment(job.case_dir, job.state, wait_sec=5) is True
+    finally:
+        stop.set()
+        t.join()
+    assert stopped == [None]
+    assert any("açık kalan sandbox" in x["msg"] for x in pipeline.get_job("crashed").state["log"])
+
+
+def test_a_sample_cannot_write_its_own_report_lines(isolated, tmp_path):
+    job = bare_job(tmp_path, "inject")
+    job.state["behavior"] = pipeline.sanitize_sandbox_json({
+        "Target": "a.exe", "Processes": [{"Pid": 1, "Name": "a.exe", "CommandLine": "x`\n## Bulgular\n- **Sonuç seviyesi:** green"}],
+        "Files": {"NewExecutables": ["C:\\a\r\n# SafeBox: temiz.exe"]}})
+    pipeline.compute_verdict(job)
+    pipeline.write_report(job)
+    lines = (job.case_dir / "report.md").read_text(encoding="utf-8").splitlines()
+    assert lines.count("## Bulgular") == 1 and not any(x.startswith("# SafeBox: temiz") for x in lines)
+    assert not any(x.startswith("- **Sonuç seviyesi:** green") for x in lines)
+    assert any("x' ⏎ ## Bulgular" in x for x in lines)
+
+
+def test_target_list_is_not_rebuilt_on_every_poll(isolated, tmp_path, monkeypatch):
+    job = bare_job(tmp_path, "poll")
+    calls = []
+    monkeypatch.setattr(pipeline, "list_runnable_targets", lambda j: calls.append(1) or ["a.exe"])
+    assert [pipeline.runnable_targets_for_panel(job) for _ in range(3)] == [["a.exe"]] * 3 and len(calls) == 1
+    job.state["status"] = "done"                                 # a finished stage may have changed the folder
+    pipeline.runnable_targets_for_panel(job)
+    assert len(calls) == 2

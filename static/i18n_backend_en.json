@@ -3580,6 +3580,14 @@
   {
    "tr": "Otomatik başlayan yeni programların imzası",
    "en": "Signatures of new autostart programs"
+  },
+  {
+   "tr": "Sunucu kapandığında açık kalan sandbox bulundu ve kapatıldı.",
+   "en": "A sandbox left open when the server stopped was found and closed."
+  },
+  {
+   "tr": "SafeBox zaten açık: http://127.0.0.1:{0}/",
+   "en": "SafeBox is already running: http://127.0.0.1:{0}/"
   }
  ],
  "internal": [

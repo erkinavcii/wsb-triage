@@ -5,10 +5,12 @@ import re
 import shutil
 import subprocess
 import sys
+import tempfile
 import time
+from contextlib import contextmanager
 from datetime import datetime
 from pathlib import Path
-from typing import Any, Callable, Dict, List, Optional
+from typing import Any, Callable, Dict, Iterator, List, Optional
 from xml.sax.saxutils import escape
 
 BASE_DIR = Path(__file__).parent.resolve()
@@ -408,6 +410,25 @@ def harden_and_snapshot_virtualbox_vm(vm_name: str) -> Dict[str, Any]:
         return {"status": "error", "message": f"VirtualBox yapılandırma hatası: {e}"}
 
 
+@contextmanager
+def _guest_login(user: str, password: str) -> Iterator[List[str]]:
+    """Guest login options for VBoxManage. The password goes through a short-lived file in the user's own temp folder:
+    a command line can be read by every other program while it runs, and it ends up in process logs."""
+    if not password:
+        yield ["--username", user]
+        return
+    fd, name = tempfile.mkstemp(prefix="sbx_", suffix=".txt")          # readable only by this user
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8", newline="") as f:
+            f.write(password)
+        yield ["--username", user, "--passwordfile", name]
+    finally:
+        try:
+            os.unlink(name)
+        except OSError:
+            pass
+
+
 def vbox_start_analysis(
     vm_name: str,
     snapshot_name: str,
@@ -464,11 +485,8 @@ def vbox_start_analysis(
     ready = False
     deadline = time.time() + 120
     while time.time() < deadline:
-        cmd_stat = [vbox, "guestcontrol", vm_name, "stat", "--username", guest_user]
-        if guest_pass:
-            cmd_stat += ["--password", guest_pass]
-        cmd_stat.append(r"C:\Windows\System32\cmd.exe")
-        gp = _run(cmd_stat, timeout=15)
+        with _guest_login(guest_user, guest_pass) as login:
+            gp = _run([vbox, "guestcontrol", vm_name, "stat", *login, r"C:\Windows\System32\cmd.exe"], timeout=15)
         if gp.returncode == 0:
             ready = True
             break
@@ -487,10 +505,7 @@ def vbox_start_analysis(
             vbox_stop_and_restore(vm_name, snap)
             raise RuntimeError(f"Paylaşılan klasör ({name}) bağlanamadı: {(sf.stderr or sf.stdout).strip()[:200]}")
 
-    gc = [vbox, "guestcontrol", vm_name, "start", "--username", guest_user]
-    if guest_pass:
-        gc += ["--password", guest_pass]
-    gc += [
+    gc = [
         "--exe", r"C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe",
         "--",
         "-NoProfile", "-ExecutionPolicy", "Bypass",
@@ -499,7 +514,8 @@ def vbox_start_analysis(
         "-ToolsDir", r"\\VBoxSvr\sb_tools",
         "-OutputDir", r"\\VBoxSvr\sb_output",
     ]
-    gp_start = _run(gc, timeout=30)
+    with _guest_login(guest_user, guest_pass) as login:
+        gp_start = _run([vbox, "guestcontrol", vm_name, "start", *login, *gc], timeout=30)
     if gp_start.returncode != 0:
         vbox_stop_and_restore(vm_name, snap)
         raise RuntimeError(f"VM içinde izleyici başlatılamadı: {(gp_start.stderr or gp_start.stdout).strip()[:200]}")

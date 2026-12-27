@@ -54,11 +54,36 @@ def _proc_tree_lines(procs: List[Dict[str, Any]], limit: int = 200) -> List[str]
         p = procs[i]
         flag = " **ŞÜPHELİ**" if p.get("Suspicious") else ""
         cmd = str(p.get("CommandLine") or p.get("Path") or "")[:160].replace("`", "'")
-        out.append(f"{'  ' * depth}- {p.get('Name')} ({p.get('Pid')}){flag}" + (f": `{cmd}`" if cmd else ""))
+        out.append(f"{'  ' * depth}- {p.get('Name')} ({p.get('Pid')}){flag}" + (f": `{_span(cmd)}`" if cmd else ""))
         for k in kids.get(_pid(p.get("Pid")), []):
             walk(k, depth + 1)
     for r in roots:
         walk(r, 0)
+    return out
+
+
+def _span(x: Any) -> str:
+    """Text for inside `code` marks: a backtick in a command line would end the mark and leave the rest as Markdown."""
+    return str(x if x is not None else "").replace("`", "'")
+
+
+def _cell(x: Any) -> str:
+    return str(x if x is not None else "").replace("|", "¦")
+
+
+def _one_line_each(lines: List[str]) -> List[str]:
+    """Names, command lines and window titles come from the sample. A line break in one of them would start a new report
+    line, which the sample could word as if this program had written it. Fenced code keeps its line breaks."""
+    out: List[str] = []
+    fenced = False
+    for x in lines:
+        if x.startswith("```"):
+            fenced = not fenced
+            out.append(x)
+        elif fenced:
+            out.append(x)
+        else:
+            out.append(re.sub(r"[ \t]*[\r\n\v\f\x85\u2028\u2029]+[ \t]*", " ⏎ ", x))
     return out
 
 
@@ -139,7 +164,7 @@ def write_report(job: Job) -> None:
         mal = f"{r['stats']['malicious']}/{r['stats']['total']}" if r else "-"
         intel = e.get("intel") or {}
         lbl = (r.get("suggested_threat_label", "") if r else "") or intel.get("summary", "") or ("CIRCL NSRL (bilinen temiz)" if intel.get("known_good") else "")
-        L.append(f"| {e['rel']} | {e['status']} | {mal} | {lbl} | [VT]({e['gui_url']}) |")
+        L.append(f"| {_cell(e['rel'])} | {_cell(e['status'])} | {mal} | {_cell(lbl)} | [VT]({e['gui_url']}) |")
     L += ["", "## Statik analiz (en riskli 15)", ""]
     yara_rows: List[str] = []
     for st in (s.get("static") or [])[:15]:
@@ -157,16 +182,16 @@ def write_report(job: Job) -> None:
             if pe_bits:
                 L.append(f"  - PE: {' | '.join(pe_bits)}")
         if st.get("interesting_ips"):
-            L.append(f"  - Dizge içi IP'ler: `{', '.join(st['interesting_ips'][:10])}`")
+            L.append(f"  - Dizge içi IP'ler: `{_span(', '.join(st['interesting_ips'][:10]))}`")
         if st.get("deobfuscated_snippets"):
-            L.append(f"  - Çözülen gizli komut ({len(st['deobfuscated_snippets'])}): `{st['deobfuscated_snippets'][0].get('decoded', '')[:140]}`")
+            L.append(f"  - Çözülen gizli komut ({len(st['deobfuscated_snippets'])}): `{_span(st['deobfuscated_snippets'][0].get('decoded', '')[:140])}`")
         for ym in st.get("yara_matches") or []:
             yara_rows.append(f"- **{st['rel']}** → `{ym.get('rule')}` ({ym.get('severity')}): {ym.get('description', '')}")
     if yara_rows:
         L += ["", "### YARA eşleşmeleri", ""] + yara_rows
     b = s.get("behavior")
     if b:
-        L += ["", "## Sandbox davranışı", "", f"- Çalıştırılan: `{b.get('Target')}` ({b.get('RunMode')})",
+        L += ["", "## Sandbox davranışı", "", f"- Çalıştırılan: `{_span(b.get('Target'))}` ({b.get('RunMode')})",
               f"- İzleme: {b.get('Started')} → {b.get('Ended')}", f"- Ağ kaydı: {b.get('CaptureStatus')}",
               f"- Yerel ağ engeli: {(b.get('LanBlock') or {}).get('Status')}" + (" — **KALDIRILMAYA ÇALIŞILDI**" if (b.get('LanBlock') or {}).get('Tampered') else ""), ""]
         sections = [("Yem dosya (honeyfile) uyarıları", b.get("HoneyfileAlerts")),
@@ -210,14 +235,14 @@ def write_report(job: Job) -> None:
             if b.get("Partial") and not items:
                 continue                     # not checked: an empty list would read as "nothing found"
             L.append(f"### {title} ({len(items)})")
-            L += [f"- `{x}`" for x in items[:60]] + [""]
+            L += [f"- `{_span(x)}`" for x in items[:60]] + [""]
         tree_lines = _proc_tree_lines([p for p in b.get("Processes") or [] if isinstance(p, dict) and p.get("InTree") is True])
         if tree_lines:
             L += ["### Örneğin süreç ağacı", ""] + tree_lines + [""]
         L.append("### İşlemler")
         for p in (b.get("Processes") or [])[:150]:
             flag = (" **ŞÜPHELİ**" if p.get("Suspicious") else "") + (" [örnek]" if p.get("InTree") else "")
-            L.append(f"- {p.get('FirstSeen')} {p.get('Name')} ({p.get('Pid')}){flag}: `{(p.get('CommandLine') or '')[:220]}`")
+            L.append(f"- {p.get('FirstSeen')} {p.get('Name')} ({p.get('Pid')}){flag}: `{_span((p.get('CommandLine') or '')[:220])}`")
         L += ["", "### TCP bağlantıları"]
         for c in ((b.get("Network") or {}).get("Connections") or [])[:150]:
             L.append(f"- {c.get('FirstSeen')} {c.get('Process')} → {c.get('Remote')}:{c.get('Port')}" + (" [örnek]" if c.get("FromSample") else ""))
@@ -230,7 +255,7 @@ def write_report(job: Job) -> None:
             ps = row.get("processes") or []
             if not ps:
                 return ""
-            return f" (`{', '.join(ps[:3])}`" + (" [örnek]" if row.get("from_sample") else "") + ")"
+            return f" (`{_span(', '.join(ps[:3]))}`" + (" [örnek]" if row.get("from_sample") else "") + ")"
         L += ["", "## Ağ özeti (tshark)", "", "### DNS"] + [f"- {d['name']} ×{d['count']}{_ptag(d)} — {d['class']}" for d in net["dns"][:100]]
         L += ["", "### TLS / QUIC SNI"] + [f"- {d['name']} ×{d['count']}{_ptag(d)} — {d['class']}" for d in net["sni"][:100]]
         L += ["", "### HTTP"] + [f"- {h['method']} http://{h['host']}{h['uri']}{_ptag(h)} — {h['class']}" for h in net["http"][:100]]
@@ -254,6 +279,7 @@ def write_report(job: Job) -> None:
                   for d in addr["runtime_only"][:80]]
     L += ["", "## Sınırlar", "", "- Zararlılar sandbox'ı fark edip sessiz kalabilir veya izleme süresinden uzun bekleyebilir.",
           "- Windows arka plan trafiği kayda karışır; 'gürültü' sınıflandırması tahmindir.", "- Temiz sonuç riski azaltır, güvenli olduğunu kanıtlamaz."]
+    L = _one_line_each(L)
     (job.case_dir / "report.md").write_text("\n".join(L), encoding="utf-8")
     write_html_report(job, L)
 
