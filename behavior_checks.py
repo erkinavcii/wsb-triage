@@ -102,7 +102,7 @@ _REMOTE_TOOLS: List[Tuple[str, str]] = [
     ("Syncro", r"syncro\.(service|app)|\\syncro\\"),
     ("DWAgent", r"dwagent|dwagsvc"),
     ("Ammyy", r"ammyy|aa_v3"),
-    ("Radmin", r"rserver3|radmin"),
+    ("Radmin", r"rserver3|(?<![a-z])radmin"),
     ("PDQ Connect", r"pdq-?connect"),
     ("Tactical RMM", r"tacticalrmm|tacticalagent"),
     ("NinjaOne", r"ninjarmm"),
@@ -113,6 +113,9 @@ _REMOTE_TOOLS: List[Tuple[str, str]] = [
     ("Zoho Assist", r"zohoursservice|za_connect|zohomeeting"),
 ]
 _REMOTE_RX = [(name, re.compile(rx, re.I)) for name, rx in _REMOTE_TOOLS]
+
+
+_USER_FOLDER_RX = re.compile(r"\\Users\\[^\\]+\\", re.I)
 
 
 def _squash(text: str) -> str:
@@ -128,6 +131,7 @@ def remote_tools(b: Dict[str, Any], sample_names: Iterable[str]) -> Findings:
             places.append(("çalıştı", f"{p.get('Path') or ''} {p.get('Name') or ''}"))
     places += [("servis", str(x)) for x in P.get("Services") or []]
     places += [("dosya", str(x)) for x in F.get("NewExecutables") or []]
+    places = [(how, _USER_FOLDER_RX.sub(r"\\Users\\", text)) for how, text in places]       # a user called "anydesk" installed nothing
     own = _squash(" ".join(str(x) for x in sample_names if x))
     red: List[str] = []
     notes: List[str] = []

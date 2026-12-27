@@ -953,8 +953,8 @@ function Get-AutostartSigners($Services, $Drivers, $Startup) {
     $todo = @()
     foreach ($l in @($Services)) { $x = ([string]$l).Split('|'); if ($x.Count -ge 3) { $todo += , @('service', $x[0].Trim(), ($x[2..($x.Count - 1)] -join '|')) } }
     foreach ($l in @($Drivers)) { $x = ([string]$l).Split('|'); if ($x.Count -ge 2) { $todo += , @('driver', $x[0].Trim(), ($x[1..($x.Count - 1)] -join '|')) } }
-    foreach ($l in @($Startup)) { $todo += , @('startup', (Split-Path -Leaf ([string]$l)), [string]$l) }
-    foreach ($t in ($todo | Select-Object -First 40)) {
+    foreach ($l in @(@($Startup) | Where-Object { $_ })) { $todo += , @('startup', (Split-Path -Leaf ([string]$l)), [string]$l) }
+    foreach ($t in @($todo | Select-Object -First 40)) {          # @(): a single row would be taken apart into its columns
         $f = Get-AutostartFile $(if ($t[0] -eq 'service') { $t[1] } else { '' }) $t[2]
         if ($t[0] -eq 'startup') { $f = $t[2]; if ($f -like '*.lnk') { try { $f = (New-Object -ComObject WScript.Shell).CreateShortcut($f).TargetPath } catch {} } }
         $st = 'Missing'; $who = ''
@@ -997,13 +997,78 @@ if ($TestMode) {
 }
 # Folders directly under C:\ that belong to Windows; any other one is searched too (samples like C:\<random>\).
 $KnownRootDirs = @('windows', 'program files', 'program files (x86)', 'programdata', 'users', '$recycle.bin', 'system volume information', 'recovery', 'perflogs', 'documents and settings', '$windows.~bt', '$winreagent')
+# Only the self-test on a full Windows machine sets this (its C:\ holds folders no sandbox has).
+if ($cfg.PSObject.Properties['SkipRootDirs']) { $KnownRootDirs += @($cfg.SkipRootDirs | ForEach-Object { ([string]$_).ToLower() }) }
 # Updates themselves while the sandbox runs (Edge, Store apps, Defender platform): changes there are not the sample's.
 $SelfUpdateRx = '(?i)^[a-z]:\\(Program Files( \(x86\))?\\(Microsoft\\(Edge|EdgeUpdate|EdgeWebView|EdgeCore)|WindowsApps|Windows Defender[^\\]*)|ProgramData\\Microsoft\\(Windows Defender[^\\]*|EdgeUpdate))\\'
 $ExecExt = @('.exe', '.dll', '.sys', '.scr', '.com', '.ps1', '.bat', '.cmd', '.vbs', '.vbe', '.js', '.jse', '.wsf', '.wsh', '.hta', '.lnk', '.jar', '.msi', '.cpl', '.ocx',
               '.pif', '.psm1', '.xll', '.url', '.chm', '.py', '.pyw', '.appx', '.msix', '.iso', '.img', '.vhd', '.vhdx')
 
+# Listing folders with Get-ChildItem takes minutes on a disk with many files; Windows' own call takes seconds. It also
+# sees paths longer than 260 characters, which Windows PowerShell cannot list.
+$script:FastScan = $false
+try {
+    Add-Type -TypeDefinition @"
+using System;
+using System.Collections;
+using System.Collections.Generic;
+using System.Runtime.InteropServices;
+using System.Text.RegularExpressions;
+public static class SafeBoxScan {
+    [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
+    struct Found {
+        public uint Attributes;
+        public uint CreatedLow, CreatedHigh, ReadLow, ReadHigh, WrittenLow, WrittenHigh;
+        public uint SizeHigh, SizeLow, Reserved0, Reserved1;
+        [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 260)] public string Name;
+        [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 14)] public string ShortName;
+    }
+    [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true, EntryPoint = "FindFirstFileExW")]
+    static extern IntPtr FindFirst(string path, int level, out Found f, int op, IntPtr filter, int flags);
+    [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true, EntryPoint = "FindNextFileW")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    static extern bool FindNext(IntPtr h, out Found f);
+    [DllImport("kernel32.dll", EntryPoint = "FindClose")]
+    static extern bool Close(IntPtr h);
+
+    // Adds "size|time" for every file under root. Links to other folders are not followed.
+    public static void Fill(Hashtable index, string root, bool recurse, string[] skip, Regex skipRx) {
+        Stack<string> todo = new Stack<string>();
+        todo.Push(root.TrimEnd('\\'));
+        while (todo.Count > 0) {
+            string dir = todo.Pop();
+            Found f;
+            IntPtr h = FindFirst("\\\\?\\" + dir + "\\*", 1, out f, 0, IntPtr.Zero, 2);
+            if (h == new IntPtr(-1)) continue;
+            try {
+                do {
+                    if (f.Name == "." || f.Name == "..") continue;
+                    string path = dir + "\\" + f.Name;
+                    bool skipped = false;
+                    foreach (string s in skip) if (path.StartsWith(s, StringComparison.OrdinalIgnoreCase)) { skipped = true; break; }
+                    if (skipped) continue;
+                    if ((f.Attributes & 0x10) != 0) {
+                        if (recurse && (f.Attributes & 0x400) == 0) todo.Push(path);
+                        continue;
+                    }
+                    if (skipRx.IsMatch(path)) continue;
+                    long size = ((long)f.SizeHigh << 32) | f.SizeLow;
+                    long time = ((long)f.WrittenHigh << 32) | f.WrittenLow;
+                    index[path] = size + "|" + (time + 504911232000000000L);
+                } while (FindNext(h, out f));
+            } finally { Close(h); }
+        }
+    }
+}
+"@ -ErrorAction Stop
+    $probe = @{}
+    [SafeBoxScan]::Fill($probe, "$env:windir\System32\drivers\etc", $false, @(), [regex]'^$')
+    $script:FastScan = $probe.Count -gt 0
+} catch {}
+
 function Get-FileIndex {
     $idx = @{}
+    $skip = @(@($WorkPath, $BasePath, $InputDir, $OutputDir) | Where-Object { $_ } | ForEach-Object { [string]$_ })
     $places = @($FileScan)
     if (-not $TestMode) {
         $places += @(Get-ChildItem -LiteralPath 'C:\' -Directory -Force -ErrorAction SilentlyContinue |
@@ -1012,13 +1077,13 @@ function Get-FileIndex {
     }
     foreach ($d in $places) {
         if (-not $d.P -or -not (Test-Path -LiteralPath $d.P)) { continue }
+        if ($script:FastScan) { [SafeBoxScan]::Fill($idx, [string]$d.P, [bool]$d.R, [string[]]$skip, [regex]$SelfUpdateRx); continue }
         $items = if ($d.R) { Get-ChildItem -LiteralPath $d.P -File -Force -Recurse -ErrorAction SilentlyContinue }
                  else { Get-ChildItem -LiteralPath $d.P -File -Force -ErrorAction SilentlyContinue }
         foreach ($f in $items) {
-            if ($f.FullName.StartsWith($WorkPath, [StringComparison]::OrdinalIgnoreCase)) { continue }
-            if ($f.FullName.StartsWith($BasePath, [StringComparison]::OrdinalIgnoreCase)) { continue }
-            if ($InputDir -and $f.FullName.StartsWith($InputDir, [StringComparison]::OrdinalIgnoreCase)) { continue }
-            if ($OutputDir -and $f.FullName.StartsWith($OutputDir, [StringComparison]::OrdinalIgnoreCase)) { continue }
+            $own = $false
+            foreach ($x in $skip) { if ($f.FullName.StartsWith($x, [StringComparison]::OrdinalIgnoreCase)) { $own = $true; break } }
+            if ($own) { continue }
             if (Test-Rx $f.FullName $SelfUpdateRx) { continue }
             $idx[$f.FullName] = "$($f.Length)|$($f.LastWriteTimeUtc.Ticks)"
         }
@@ -1046,7 +1111,9 @@ function Get-Snapshot {
         $n = (Get-Process -Id $_.OwningProcess -ErrorAction SilentlyContinue).ProcessName; "$($_.LocalAddress):$($_.LocalPort) | $n" } | Select-Object -Unique)
     $s.UdpEndpoints = Get-UdpList
     $s.Defender = @(Get-DefenderState)
+    $took = [Diagnostics.Stopwatch]::StartNew()
     $s.Files = Get-FileIndex
+    Log "File list: $($s.Files.Count) files in $([math]::Round($took.Elapsed.TotalSeconds, 1)) s"
     $s
 }
 
@@ -1069,7 +1136,10 @@ $MonitorNames = @('pktmon.exe', 'procmon.exe', 'procmon64.exe', 'wmiprvse.exe', 
 $SuspiciousCmdRx = '(?i)-enc(odedcommand)?\s|(powershell|pwsh)\b.*\s([-/\u2010-\u2015]e(c|(n(c(o(d(e(d(c(o(m(m(a(n(d)?)?)?)?)?)?)?)?)?)?)?)?))?\s+[''"]?[A-Za-z0-9+/=]{12,}|[-/\u2010-\u2015]w[a-z]{0,10}\s+(h[a-z]*|1)\b)|frombase64string|downloadstring|downloadfile|invoke-webrequest|\biwr\b|invoke-expression|\biex\b|start-bitstransfer|add-mppreference|set-mppreference|[-/]w[a-z]{0,10}\s+hidden\b|vssadmin.*delete|bcdedit|wevtutil\s+cl|certutil.*(-urlcache|-decode)|bitsadmin.*/transfer|mshta\s+http|regsvr32.*/i:http|rundll32.*javascript|schtasks.*/create|reg\s+add.*\\run\b|netsh\s+advfirewall\s+set.*off|cmd.*/c.*del.*\\'
 
 $script:RetiredSeq = 0
+$OwnCompiler = @{}          # the C# compiler this monitor starts for its own helpers
 function Add-Proc([int]$ProcId, [int]$ParentId, [string]$Name, [string]$Path, [string]$Cmd, [string]$SeenAt = '') {
+    if ($Name -eq 'csc.exe' -and $ParentId -eq $PID) { $OwnCompiler[$ProcId] = 1; return }
+    if ($Name -eq 'cvtres.exe' -and $OwnCompiler.ContainsKey($ParentId)) { return }
     # Windows reuses process ids. A new process with an id already in the table is a different process: the old record
     # is kept under its own key so it still reaches behavior.json (seen live: the sample's ping.exe disappeared once
     # its pid was given to another process). Lookups by pid keep finding the current process.
@@ -1117,7 +1187,7 @@ if ($isAdmin -and -not $TestMode) {
 function Import-AuditProcesses([datetime]$Since) {
     if (-not $isAdmin -or $TestMode) { return }
     try {
-        $evts = Get-WinEvent -FilterHashtable @{ LogName = 'Security'; Id = 4688; StartTime = $Since.AddSeconds(-2) } -MaxEvents 400 -ErrorAction Stop
+        $evts = Get-WinEvent -FilterHashtable @{ LogName = 'Security'; Id = 4688; StartTime = $Since.AddSeconds(-2) } -MaxEvents 3000 -ErrorAction Stop
         foreach ($ev in ($evts | Sort-Object TimeCreated)) {
             try {
                 [xml]$xml = $ev.ToXml()
@@ -1990,7 +2060,7 @@ function Save-DroppedFiles($Items) {
     if ($TestMode) { return @() }
     $dir = Join-Path $OutputDir 'dropped'
     $skipRx = '\\EBWebView\\|\\Microsoft\\Edge\\|\\WindowsApps\\|\\SandboxWork\\|\\mitmproxy_windows\\|\\Package Cache\\|\\WinSxS\\'
-    $hotRx = '\\AppData\\|\\Temp\\|\\ProgramData\\|\\Users\\Public\\'
+    $hotRx = '\\Temp\\|\\ProgramData\\|\\Users\\'
     # mitmdump (HTTPS decryption) unpacks itself into %TEMP%\_MEI<hex>\, WinDivert DLLs included: the whole _MEI folder
     # that holds its mitmproxy_windows part is ours (a sample built with PyInstaller has its own _MEI folder).
     $mitmRoots = @($Items | ForEach-Object {
@@ -2688,8 +2758,8 @@ Log 'Final snapshot...'
 $after = Get-Snapshot
 $honeyAlerts = Check-Honeyfiles $startedAt
 
-$newFiles = @($after.Files.Keys | Where-Object { -not $before.Files.ContainsKey($_) })
-$modFiles = @($after.Files.Keys | Where-Object { $before.Files.ContainsKey($_) -and $before.Files[$_] -ne $after.Files[$_] })
+$newFiles = @(foreach ($k in $after.Files.Keys) { if (-not $before.Files.ContainsKey($k)) { $k } })
+$modFiles = @(foreach ($k in $after.Files.Keys) { if ($before.Files.ContainsKey($k) -and $before.Files[$k] -ne $after.Files[$k]) { $k } })
 $isExec = { param($p) $ExecExt -contains ([IO.Path]::GetExtension($p)).ToLower() }
 # Program Files last: a big installation must not push the files in user folders out of the capped lists below.
 $newExec = @($newFiles | Where-Object { & $isExec $_ } | Sort-Object @{ E = { [int](Test-Rx $_ '(?i)^[a-z]:\\Program Files') } }, @{ E = { $_ } })

@@ -4,8 +4,9 @@ All notable changes to **SafeBox / wsb-triage** are documented in this file.
 
 ## [Unreleased]
 
-The parts that run inside the sandbox were tested with mocks, on GitHub's Windows machines and in the cloud, but not yet
-in a real Windows Sandbox. They are marked with (S).
+The parts that run inside the sandbox are marked with (S). On every push the real monitor now watches a harmless test
+program from start to verdict on GitHub's Windows machine (a job of its own, `tests/test_monitor_live.py`), but these
+parts have not been tried in a real Windows Sandbox yet.
 
 ### Added
 
@@ -70,7 +71,8 @@ in a real Windows Sandbox. They are marked with (S).
 - Line breaks and backticks in names or command lines could add lines to `report.md`.
 - "Mozilla/5.0" and "HTTP/1.1" in FakeNet's log put `5.0` and `1.1` into the address list.
 - The VirtualBox guest password no longer appears on a command line.
-- Copying a large dropped or downloaded file out of the sandbox took minutes (S).
+- Copying a large dropped or downloaded file out of the sandbox took minutes, and so did listing the files on a full disk;
+  paths longer than 260 characters are listed now too (S).
 
 ## [v1.2.0] - 2026-12-15
 

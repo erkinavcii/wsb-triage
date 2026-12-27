@@ -33,19 +33,21 @@ Bu belgedeki eski fikirlerden yapılanlar, ayrıntıları commit mesajlarında:
 | Web sayfası, PDF ve kısayol türleri sandbox'ta açılıyor | `0ce6033` |
 | Sonuç mührü: örneğin yazdığı `behavior.json` fark ediliyor | `dba8bb4` |
 | FakeNet HTTPS isteklerine de cevap veriyor | `21acc3d` |
+| E-posta (`.eml`, `.msg`) ekleri; yalnızca iç arşiv taşıyan paketler sandbox için açılıyor (`mail_inspect.py`) | `fadaddf` |
+| .NET programlarında yama farkı yöntem yöntem (`dotnet_diff.py`) | `ddd4039` |
 | Düşmanca sandbox çıktısı, şifreli iç arşivler, ikinci kez başlatma, açık kalan sandbox, önizleme, rapor satırı sahteciliği | `13506a7`, `8ebb1fc`, `187ade0`, `02db26d` |
 
 ## Doğrulanmamış olanlar (önce bunlar)
 
 Kod ve testler var, ama gerçek koşulda denenmedi:
 
-0. **27 Aralık'ta sandbox tarafına eklenenler gerçek Windows Sandbox'ta hiç çalışmadı.** GitHub'ın Windows makinesinde yalnızca sözdizimi, FakeNet'in HTTPS cevabı, sonuç mührü ve OCR ayrı ayrı denendi. Denenecekler, sırayla:
+0. **27 Aralık'ta sandbox tarafına eklenenler gerçek Windows Sandbox'ta hiç çalışmadı.** Gerçek izleyici her push'ta GitHub'ın Windows makinesinde zararsız bir örnekle baştan sona çalışıyor (`tests/test_monitor_live.py`: yeni servis, kullanıcı, kök sertifika, AutoRun, proxy, bırakılan dosya, FakeNet HTTPS, mühür, karar); OCR ayrı denendi. Sandbox'ın kendisinde denenecekler, sırayla:
    1. Demo paketi: analiz bitiyor mu, "sonuç dosyasını izleyici yazmamış" kırmızısı **çıkmamalı**, "Diğer sistem değişiklikleri" kutusunda Windows'un kendi yaptığı bir şey görünüyor mu (görünürse gürültü listesine eklenmeli).
    2. 7-Zip gibi temiz ve imzasız, Chrome gibi imzalı ve servis kuran bir kurulum: ikincisi servis yüzünden kırmızı olmamalı.
    3. İnternet kapalı + FakeNet: `timeline.log` içinde `FakeNet web answers: http=True https=True`.
    4. Bir `.html` ve bir `.pdf`: Edge'de açılıyor mu.
    5. Adobe tarzı, düğmesini kendi çizen bir kurulum: `AUTO-CLICK by OCR` satırı var mı; `OCR not available` yazıyorsa sandbox'ta OCR dili yok demektir.
-   6. Program Files taramasının başlangıcı ne kadar uzattığı (ölçülmedi).
+   6. `timeline.log` içindeki `File list: … files in … s` satırı: dosya taraması başlangıcı ne kadar uzatıyor (GitHub'da 317 bin dosya ilk seferde 159 sn, ikincide 6 sn; sandbox'ta dosya çok daha az).
 1. **Yeni panelde sürükle-bırak yükleme denenmedi.** Canlı sandbox çalıştırması (demo paketi, canlı ekran, davranış, süreç ağacı) 8 Aralık'ta, panelden bağlantı analizi başlatma 9 Aralık'ta denendi.
 2. **Birleşik kurallar gerçek bir zararlıda hiç tetiklenmedi.** Yedi kural (bilgi çalma zinciri, indirip çalıştırma, bıraktığını otomatik başlatma, .NET aracına enjeksiyon, sandbox'ı fark etme, gizli adrese bağlanma, fidye deseni) yalnızca testteki örnek verilerle doğrulandı. Yanlış alarm denemesi tek bir gerçek analizle (Photoshop.2026) yapıldı; hiçbiri tetiklenmedi. Aşağıdaki "Kıyaslama yöntemi" bunun için.
 3. **CAPE ayar çıkarma gerçek zararlıda denenmedi.** Sentetik bir dosyada ve meşru programlarda (eşleşme yok) denendi.

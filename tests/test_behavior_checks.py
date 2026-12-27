@@ -70,8 +70,11 @@ def test_remote_access_tool_inside_another_file(tmp_path):
 
 def test_remote_tool_names_do_not_match_ordinary_programs():
     ordinary = ["C:\\Program Files\\Git\\bin\\git.exe", "C:\\Program Files\\Level Editor\\level.exe", "client.exe", "server.exe",
-                "C:\\Program Files\\Adobe\\Adobe Sync\\CoreSync.exe", "radminvpn-not-here.txt".replace("radmin", "x")]
+                "C:\\Program Files\\Adobe\\Adobe Sync\\CoreSync.exe", "superadmin.exe",
+                "C:\\Users\\runneradmin\\Downloads\\x.exe", "C:\\Users\\AnyDesk\\x.exe"]
     assert bc.remote_tools({"Files": {"NewExecutables": ordinary}}, ["setup.exe"]) == ([], [])
+    for real in ("C:\\Program Files (x86)\\Radmin Viewer 3\\Radmin.exe", "C:\\Users\\x\\AppData\\Local\\AnyDesk\\AnyDesk.exe"):
+        assert len(bc.remote_tools({"Files": {"NewExecutables": [real]}}, ["setup.exe"])[0]) == 1
 
 
 def test_hidden_places_red_and_note(tmp_path):
