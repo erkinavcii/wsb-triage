@@ -25,7 +25,7 @@ reg add "HKCU\Software\Microsoft\Windows\CurrentVersion\Internet Settings" /v Pr
 sc create SbxTestSvc binPath= "C:\sbx_new_dir\tool.exe" start= demand
 net user sbxtest Sbx_Tst_123! /add
 certutil -addstore -f Root "%~dp0root.cer"
-powershell -NoProfile -Command "$p = New-Object Net.WebClient; $p.Proxy = $null; $p.DownloadString('https://fake.example.test/a?b=1')"
+powershell -NoProfile -Command "$p = New-Object Net.WebClient; $p.Proxy = $null; $p.DownloadString('https://fake.example.test/a?b=1'); $p.DownloadString('http://plain.example.test/c')"
 ping -n 3 127.0.0.1 >nul
 """
 CLEANUP = r"""sc delete SbxTestSvc & net user sbxtest /delete & rmdir /s /q C:\sbx_new_dir & del "%USERPROFILE%\Downloads\dropped_script.bat"
@@ -50,6 +50,8 @@ def test_real_monitor_from_start_to_verdict(tmp_path, monkeypatch):
     sample.write_text(SAMPLE.replace("\n", "\r\n"), encoding="ascii")
     _powershell("$c = New-SelfSignedCertificate -Subject 'CN=SafeBox Test Root' -CertStoreLocation Cert:\\CurrentUser\\My; "
                 f"Export-Certificate -Cert $c -FilePath '{job.input_dir / 'root.cer'}'")
+    # GitHub's machine has a web server on port 80, a sandbox does not
+    _powershell("netstat -ano | Select-String ':80 '; Stop-Service W3SVC, WAS -Force -ErrorAction SilentlyContinue; 'web server stopped'")
     # The sandbox takes the language of the PC it runs on; on a Turkish one "I".ToLower() is not "i"
     _powershell("Set-Culture tr-TR")
     empty = tmp_path / "pf"
@@ -107,6 +109,8 @@ def test_real_monitor_from_start_to_verdict(tmp_path, monkeypatch):
     new = [x.lower() for x in b["Files"]["NewExecutables"]]
     assert "c:\\sbx_new_dir\\tool.exe" in new and any(x.endswith("\\downloads\\dropped_script.bat") for x in new)
     assert any(x.startswith("HTTPS GET /a?b=1") and "fake.example.test" in x for x in b["FakeNetRequests"])
+    assert "FakeNet web answers: http=True https=True" in log
+    assert any(x.startswith("HTTP GET /c") and "plain.example.test" in x for x in b["FakeNetRequests"])
     assert "dropped_script.bat" in str(job.state.get("dropped_files"))                                # the signed tool.exe is not copied out
     pipeline.compute_verdict(job)
     red = "\n".join(job.state["verdict"]["red"])

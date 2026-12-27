@@ -1,0 +1,34 @@
+name: whole analyses
+
+# The demo package, a big signed installer, a web page, a PDF and a self-drawn setup window, each analysed from start to
+# verdict with the real monitor. Windows Sandbox itself does not start on GitHub, so its throw-away Windows machine stands
+# in for it. Takes about 25 minutes, so it runs only when the parts it covers change, or by hand.
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - "sandbox/**"
+      - behavior_checks.py
+      - verdict.py
+      - tests/test_monitor_scenarios.py
+      - .github/workflows/scenarios.yml
+
+permissions:
+  contents: read
+
+jobs:
+  scenarios:
+    runs-on: windows-latest
+    timeout-minutes: 45
+    env:
+      SAFEBOX_LIVE_MONITOR: "1"
+      PYTHONIOENCODING: utf-8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: requirements-dev.txt
+      - run: python -m pip install -r requirements-dev.txt
+      - run: python -m pytest -q -s tests/test_monitor_scenarios.py

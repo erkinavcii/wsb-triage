@@ -5,8 +5,9 @@ All notable changes to **SafeBox / wsb-triage** are documented in this file.
 ## [Unreleased]
 
 The parts that run inside the sandbox are marked with (S). On every push the real monitor now watches a harmless test
-program from start to verdict on GitHub's Windows machine (a job of its own, `tests/test_monitor_live.py`), but these
-parts have not been tried in a real Windows Sandbox yet.
+program from start to verdict on GitHub's Windows machine (a job of its own, `tests/test_monitor_live.py`). The demo
+package, the Chrome installer, a web page, a PDF and a setup window with self-drawn buttons are analysed there from start
+to verdict too (`tests/test_monitor_scenarios.py`). These parts have not been tried in a real Windows Sandbox yet.
 
 ### Added
 
@@ -70,6 +71,8 @@ parts have not been tried in a real Windows Sandbox yet.
 - Files the sample dropped or downloaded could not be previewed.
 - Line breaks and backticks in names or command lines could add lines to `report.md`.
 - "Mozilla/5.0" and "HTTP/1.1" in FakeNet's log put `5.0` and `1.1` into the address list.
+- **Defender updating itself** during a run looked like a hijacked service and changed system files. It is a note now,
+  only when the same program moves to Defender's own folder for the new version.
 - The VirtualBox guest password no longer appears on a command line.
 - Copying a large dropped or downloaded file out of the sandbox took minutes, and so did listing the files on a full disk;
   paths longer than 260 characters are listed now too (S).

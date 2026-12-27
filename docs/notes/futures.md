@@ -41,13 +41,11 @@ Bu belgedeki eski fikirlerden yapılanlar, ayrıntıları commit mesajlarında:
 
 Kod ve testler var, ama gerçek koşulda denenmedi:
 
-0. **27 Aralık'ta sandbox tarafına eklenenler gerçek Windows Sandbox'ta hiç çalışmadı.** Gerçek izleyici her push'ta GitHub'ın Windows makinesinde zararsız bir örnekle baştan sona çalışıyor (`tests/test_monitor_live.py`: yeni servis, kullanıcı, kök sertifika, AutoRun, proxy, bırakılan dosya, FakeNet HTTPS, mühür, karar); OCR ayrı denendi. Sandbox'ın kendisinde denenecekler, sırayla:
+0. **27 Aralık'ta sandbox tarafına eklenenler gerçek Windows Sandbox'ta hiç çalışmadı.** Yerine geçen deneme GitHub'ın Windows makinesinde yapılıyor: `tests/test_monitor_live.py` her push'ta (yeni servis, kullanıcı, kök sertifika, AutoRun, proxy, bırakılan dosya, FakeNet HTTP ve HTTPS, mühür, karar), `tests/test_monitor_scenarios.py` izleyici ya da karar kodu değişince (demo paketi, Chrome kurulumu, .html, .pdf, düğmesini kendi çizen kurulum). 27 Aralık'ta hepsi doğru çalıştı. Oradan anlaşılamayan, sandbox'ın kendisinde bakılacaklar:
    1. Demo paketi: analiz bitiyor mu, "sonuç dosyasını izleyici yazmamış" kırmızısı **çıkmamalı**, "Diğer sistem değişiklikleri" kutusunda Windows'un kendi yaptığı bir şey görünüyor mu (görünürse gürültü listesine eklenmeli).
-   2. 7-Zip gibi temiz ve imzasız, Chrome gibi imzalı ve servis kuran bir kurulum: ikincisi servis yüzünden kırmızı olmamalı.
-   3. İnternet kapalı + FakeNet: `timeline.log` içinde `FakeNet web answers: http=True https=True`.
-   4. Bir `.html` ve bir `.pdf`: Edge'de açılıyor mu.
-   5. Adobe tarzı, düğmesini kendi çizen bir kurulum: `AUTO-CLICK by OCR` satırı var mı; `OCR not available` yazıyorsa sandbox'ta OCR dili yok demektir.
-   6. `timeline.log` içindeki `File list: … files in … s` satırı: dosya taraması başlangıcı ne kadar uzatıyor (GitHub'da 317 bin dosya ilk seferde 159 sn, ikincide 6 sn; sandbox'ta dosya çok daha az).
+   2. Düğmesini kendi çizen bir kurulum: `timeline.log` içinde `OCR not available` yazıyorsa sandbox'ta OCR dili yok demektir.
+   3. `timeline.log` içindeki `File list: … files in … s` satırı: dosya taraması başlangıcı ne kadar uzatıyor (GitHub'da Program Files ile 657 bin dosya ilk seferde 467 sn, sonrakilerde 9 sn; sandbox'ta dosya çok daha az).
+   GitHub'da görülüp dokunulmayanlar: Chrome kurulurken Başlat menüsündeki başka iki kısayol (OpenSSL, Rtools) değişti ve kırmızı oldu; iki zararsız analizde `Lsa :: RunAsPPL = 0` belirdi ve kırmızı oldu, kimin yazdığı bilinmiyor. İkisi de sandbox'ta çıkarsa gürültü listesine bakılmalı.
 1. **Yeni panelde sürükle-bırak yükleme denenmedi.** Canlı sandbox çalıştırması (demo paketi, canlı ekran, davranış, süreç ağacı) 8 Aralık'ta, panelden bağlantı analizi başlatma 9 Aralık'ta denendi.
 2. **Birleşik kurallar gerçek bir zararlıda hiç tetiklenmedi.** Yedi kural (bilgi çalma zinciri, indirip çalıştırma, bıraktığını otomatik başlatma, .NET aracına enjeksiyon, sandbox'ı fark etme, gizli adrese bağlanma, fidye deseni) yalnızca testteki örnek verilerle doğrulandı. Yanlış alarm denemesi tek bir gerçek analizle (Photoshop.2026) yapıldı; hiçbiri tetiklenmedi. Aşağıdaki "Kıyaslama yöntemi" bunun için.
 3. **CAPE ayar çıkarma gerçek zararlıda denenmedi.** Sentetik bir dosyada ve meşru programlarda (eşleşme yok) denendi.
