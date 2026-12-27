@@ -303,10 +303,11 @@ def test_status_file_locked_by_the_sandbox_does_not_abort(tmp_path, monkeypatch)
     import pipeline
     f = tmp_path / "status.txt"
     f.write_text("observing")
+    assert pipeline.read_untrusted_text(f) == "observing"
     def locked(*a, **k):
         raise PermissionError(13, "Permission denied", str(f))
-    monkeypatch.setattr(type(f), "read_text", locked)
-    assert pipeline._read_text_quiet(f) == ""
+    monkeypatch.setattr("builtins.open", locked)
+    assert pipeline.read_untrusted_text(f) == ""
 
 
 def test_sandbox_is_closed_when_observation_fails(tmp_path, monkeypatch):

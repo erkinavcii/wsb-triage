@@ -12,7 +12,7 @@ from urllib.parse import urlparse
 
 import flare_tools
 from addresses import CLASS_ABUSED, CLASS_CLOUD, CLASS_UNKNOWN, _NOISE_DOMAIN_CLASSES, _clean_ip, _config_c2, domain_class
-from jsonfiles import _read_json
+from jsonfiles import read_untrusted_json
 
 if TYPE_CHECKING:
     from pipeline import Job
@@ -1317,7 +1317,7 @@ def _compute_verdict(job: Job) -> None:
             red.append(f"Canlı: {len(q['Services'])} yeni servis.")
         if live.get("SuspiciousCount"):
             red.append(f"Canlı: {live['SuspiciousCount']} şüpheli komut satırı.")
-    pm_sum = _read_json(job.output_dir / "procmon_summary.json")
+    pm_sum = read_untrusted_json(job.output_dir / "procmon_summary.json", 8 * 1024 * 1024)
     if isinstance(pm_sum, dict) and isinstance(pm_sum.get("SensitiveEvents"), list) and pm_sum["SensitiveEvents"]:
         red.append(f"Procmon: hassas sistem/kimlik dosyalarına erişim tespit edildi ({len(pm_sum['SensitiveEvents'])} olay).")
     net = s.get("network")

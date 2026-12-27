@@ -13,6 +13,7 @@ import hashlib
 import io
 import ipaddress
 import json
+import math
 import os
 import re
 import shutil
@@ -44,7 +45,7 @@ from addresses import (  # noqa: F401  (re-exported: other modules and the tests
     SHARED_CLOUD, TELEMETRY, _valid_c2_host,
 )
 from jsonfiles import (  # noqa: F401  (re-exported: other modules and the tests use pipeline.<name>)
-    _read_json, _write_json,
+    _read_json, _write_json, clean_untrusted, is_link, is_own_file, read_untrusted_json, read_untrusted_text,
 )
 from verdict import (  # noqa: F401  (re-exported: other modules and the tests use pipeline.<name>)
     _ADDR_SKIP_CLASSES, _address_crosscheck, _ATTACK_MAP, _attack_techniques, _BASELINE_NOTE, _BROWSER_ENGINE_RX,
@@ -504,9 +505,7 @@ def _analyze_scriptblocks(job: Job, out: Path) -> None:
     decoding: obfuscated / -EncodedCommand scripts arrive as plain code. Each goes through the normal static analysis
     (deobfuscation, YARA, string rules). scriptblocks.json is written inside the sandbox: untrusted data."""
     p = out / "scriptblocks.json"
-    if not p.is_file() or p.stat().st_size > _SCRIPTBLOCK_MAX_FILE:
-        return
-    data = _read_json(p)
+    data = read_untrusted_json(p, _SCRIPTBLOCK_MAX_FILE)
     if isinstance(data, dict):
         data = [data]
     if not isinstance(data, list):
@@ -734,7 +733,11 @@ def run_job(job: Job) -> None:
         job.state["status"] = "error"
         traceback.print_exc()
     finally:
-        compute_verdict(job)
+        try:
+            compute_verdict(job)
+        except Exception as e:  # noqa: BLE001 - the state must be saved, or the analysis shows as running forever
+            traceback.print_exc()
+            job.log(f"Sonuç hesaplanamadı: {e}")
         job.save()
         if job.state.get("status") in ("done", "waiting_sandbox", "error"):
             _maybe_notify_job(job)
@@ -1879,17 +1882,12 @@ def summarize_https_log(out: Path) -> Dict[str, Any]:
     """Reads the addon's JSON lines (untrusted: written inside the sandbox). Keeps plain, capped fields."""
     p = out / "https_log.jsonl"
     res: Dict[str, Any] = {"flows": [], "tls_failed": [], "count": 0}
-    if not p.is_file():
-        return res
-    try:
-        raw = p.read_bytes()[:_HTTPS_LOG_MAX].decode("utf-8", "replace")
-    except OSError:
-        return res
+    raw = read_untrusted_text(p, _HTTPS_LOG_MAX)
     hosts_failed: List[str] = []
     for line in raw.splitlines():
         try:
-            r = json.loads(line)
-        except ValueError:
+            r = clean_untrusted(json.loads(line))
+        except (ValueError, RecursionError):
             continue
         if not isinstance(r, dict):
             continue
@@ -2396,7 +2394,7 @@ def _observe_sandbox_loop(job: Job, out: Path, duration: int, check_alive_fn) ->
             job.state["sandbox"]["early_end"] = "no_monitor"
             job.log(f"Sandbox açıldı ama içindeki izleyici {MONITOR_START_SEC // 60} dakika içinde başlamadı; beklenmiyor.")
             break
-        live = sanitize_sandbox_json(_read_json(out / "live.json"))
+        live = sanitize_sandbox_json(read_untrusted_json(out / "live.json", LIVE_JSON_MAX))
         if live:
             job.state["sandbox"]["live"] = live
             beat = (live.get("Updated"), live.get("SecondsLeft"), live.get("Phase"))
@@ -2406,7 +2404,7 @@ def _observe_sandbox_loop(job: Job, out: Path, duration: int, check_alive_fn) ->
                 last_beat, last_beat_t = beat, now
         if sample_started_t is None and _timeline_has(out, ("Sample started", "No runnable file")):
             sample_started_t = now
-        status = monitor_status_text(_read_text_quiet(out / "status.txt"))
+        status = monitor_status_text(read_untrusted_text(out / "status.txt", 4096))
         if status:
             job.state["sandbox"]["status_text"] = status
             job.state["stages"]["sandbox"]["msg"] = status
@@ -2432,7 +2430,7 @@ def _observe_sandbox_loop(job: Job, out: Path, duration: int, check_alive_fn) ->
                 job.state["sandbox"]["early_end"] = "closed"
                 job.log("Sandbox penceresi izleme bitmeden kapatıldı.")
                 break
-    live = sanitize_sandbox_json(_read_json(out / "live.json"))
+    live = sanitize_sandbox_json(read_untrusted_json(out / "live.json", LIVE_JSON_MAX))
     if live:
         job.state["sandbox"]["live"] = live
     if max_gap > 60:
@@ -2774,7 +2772,7 @@ def stage_sandbox(job: Job) -> None:
         job.state["sandbox"]["screenshots"] = list_screenshots(job)
         if quarantined:
             job.log(f"output klasöründe beklenmeyen {len(quarantined)} dosya karantinaya alındı (.quarantine): {', '.join(quarantined[:10])}")
-        beh = sanitize_sandbox_json(_read_json(out / "behavior.json"))
+        beh = sanitize_sandbox_json(read_untrusted_json(out / "behavior.json"))
         partial = False
         if not beh:
             beh = partial_behavior(job, job.state["sandbox"].get("live"))
@@ -2991,20 +2989,8 @@ def quarantine_output(out: Path) -> List[str]:
     return moved
 
 
-def _read_text_quiet(path: Path) -> str:
-    """Reads a file the sandbox may be writing at this very moment. Windows locks it during the write
-    (PermissionError), which must not abort the analysis: return "" and let the next poll read it."""
-    try:
-        return path.read_text(encoding="utf-8", errors="replace").strip()
-    except OSError:
-        return ""
-
-
 def _timeline_has(out: Path, needles) -> bool:
-    try:
-        text = (out / "timeline.log").read_text(encoding="utf-8", errors="replace")
-    except OSError:
-        return False
+    text = read_untrusted_text(out / "timeline.log")
     return any(n in text for n in needles)
 
 
@@ -3021,10 +3007,43 @@ _OBJ_LISTS = [("Processes",), ("Connections",), ("Network", "Connections"), ("Ne
 _INTS = [("Files", "NewCount"), ("Files", "ModifiedCount"), ("SecondsLeft",), ("ProcessCount",), ("SampleProcessCount",),
          ("SuspiciousCount",), ("ConnectionCount",)]
 _BOOLS = [("LanBlock", "Requested"), ("LanBlock", "Applied"), ("LanBlock", "Tampered"), ("StoppedEarly",), ("Admin",)]
-_STRS = [("RunMode",), ("Target",), ("Started",), ("Ended",), ("CaptureStatus",), ("LanBlock", "Status")]
+_STRS = [("RunMode",), ("Target",), ("TargetNote",), ("Started",), ("Ended",), ("CaptureStatus",), ("LanBlock", "Status"),
+         ("Updated",), ("Phase",)]
+# Fields of the objects in _OBJ_LISTS; every other plain value becomes text.
+_ROW_INTS = {"Pid", "Ppid", "Port", "Size"}
+_ROW_BOOLS = {"FromSample", "InTree", "Suspicious", "FromDownload"}
+# Added on the host after the sandbox is closed: never taken from the file.
+_HOST_ONLY_KEYS = ("Partial", "MemoryYara", "MemoryYaraBaseline", "MemoryFamilies")
+LIVE_JSON_MAX = 8 * 1024 * 1024
 
 
 _CAPPED_STR_LISTS = ("MemoryFindings", "FakeNetRequests", "AutoClicks", "Crashes", "MemoryDumps", "DownloadSkipped")
+
+
+def _to_int(v: Any) -> int:
+    try:
+        return int(v)
+    except (TypeError, ValueError, OverflowError):
+        return 0
+
+
+def _plain_row(row: Dict[str, Any]) -> Dict[str, Any]:
+    """One process / connection / file record with the types the verdict code and the panel count on."""
+    out: Dict[str, Any] = {}
+    for k, v in row.items():
+        if k in _ROW_INTS:
+            out[k] = _to_int(v)
+        elif k in _ROW_BOOLS:
+            out[k] = v is True
+        elif k == "Entropy":
+            out[k] = round(min(max(float(v), 0.0), 8.0), 3) if isinstance(v, (int, float)) and math.isfinite(v) else 0.0
+        elif k == "Flags":
+            out[k] = [str(x)[:200] for x in v if isinstance(x, (str, int, float))][:50] if isinstance(v, list) else []
+        elif v is None or isinstance(v, str):
+            out[k] = v
+        elif isinstance(v, (int, float)):
+            out[k] = str(v)
+    return out
 
 
 def sanitize_sandbox_json(d: Any) -> Optional[Dict[str, Any]]:
@@ -3032,6 +3051,8 @@ def sanitize_sandbox_json(d: Any) -> Optional[Dict[str, Any]]:
     so wrong types must not crash the verdict code or reach the panel as something other than plain values."""
     if not isinstance(d, dict):
         return None
+    for key in _HOST_ONLY_KEYS:
+        d.pop(key, None)
 
     def parent(path):
         node = d
@@ -3072,14 +3093,11 @@ def sanitize_sandbox_json(d: Any) -> Optional[Dict[str, Any]]:
         p = parent(path)
         if p is not None:
             v = p[path[-1]]
-            p[path[-1]] = [x for x in v if isinstance(x, dict)][:5000] if isinstance(v, list) else []
+            p[path[-1]] = [_plain_row(x) for x in v if isinstance(x, dict)][:5000] if isinstance(v, list) else []
     for path in _INTS:
         p = parent(path)
         if p is not None:
-            try:
-                p[path[-1]] = int(p[path[-1]])
-            except (TypeError, ValueError):
-                p[path[-1]] = 0
+            p[path[-1]] = _to_int(p[path[-1]])
     for path in _BOOLS:
         p = parent(path)
         if p is not None:

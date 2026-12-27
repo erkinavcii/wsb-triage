@@ -478,7 +478,7 @@ def job_state(case_id: str):
     st["case_dir"] = str(job.case_dir)
     st["has_pcap"] = (job.output_dir / "capture.pcapng").exists()
     st["has_procmon"] = (job.output_dir / "procmon.pml").exists()
-    st["procmon_summary"] = pipeline._read_json(job.output_dir / "procmon_summary.json")
+    st["procmon_summary"] = pipeline.read_untrusted_json(job.output_dir / "procmon_summary.json", pipeline.LIVE_JSON_MAX)
     st["has_report"] = (job.case_dir / "report.md").exists()
     st["screenshots"] = pipeline.list_screenshots(job)
     st["has_live_screen"] = pipeline.live_screen_path(job) is not None
