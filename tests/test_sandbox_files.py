@@ -576,7 +576,10 @@ ConvertTo-Json -Compress @($log | ForEach-Object {{ [string]$_ }})
         with socket.create_connection(("127.0.0.1", https), timeout=20) as raw, pytest.raises(ssl.SSLError):
             ssl.create_default_context().wrap_socket(raw, server_hostname="pinned.example")
         with socket.create_connection(("127.0.0.1", https), timeout=20) as s:
-            ask(s, b"not tls at all")
+            try:
+                ask(s, b"not tls at all")
+            except ConnectionError:
+                pass                                       # Windows resets such a connection instead of closing it
         out, err = p.communicate("\n", timeout=60)
         return json.loads(out)
     finally:
