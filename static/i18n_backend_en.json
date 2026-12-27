@@ -3654,10 +3654,6 @@
    "en": "The two files are identical."
   },
   {
-   "tr": " .NET programlarını değiştiren araçlar dosyayı baştan yazar.",
-   "en": " Tools that change .NET programs rewrite the whole file."
-  },
-  {
    "tr": "Kodun büyük bölümü farklı: büyük olasılıkla başka bir sürüm ya da paketlenmiş dosya, küçük bir yama değil.",
    "en": "Most of the code differs: probably another version or a packed file, not a small patch."
   },
@@ -3832,6 +3828,98 @@
   {
    "tr": "E-posta ekleri çıkarıldı ({0}): {1} dosya.",
    "en": "E-mail attachments saved ({0}): {1} files."
+  },
+  {
+   "tr": "program başlatıyor",
+   "en": "starts a program"
+  },
+  {
+   "tr": "internetten dosya indiriyor",
+   "en": "downloads a file from the internet"
+  },
+  {
+   "tr": "internete bağlanıyor",
+   "en": "connects to the internet"
+  },
+  {
+   "tr": "bellekten kod yüklüyor",
+   "en": "loads code from memory"
+  },
+  {
+   "tr": "kayıt defterine erişiyor",
+   "en": "accesses the registry"
+  },
+  {
+   "tr": "dosya yazıyor",
+   "en": "writes a file"
+  },
+  {
+   "tr": "bellekten kod çalıştırıyor",
+   "en": "runs code from memory"
+  },
+  {
+   "tr": "yeni eklenen kod {0} ({1})",
+   "en": "newly added code {0} ({1})"
+  },
+  {
+   "tr": "kod değiştirilmiş ({0} komuttan {1} komuta)",
+   "en": "code changed (from {0} to {1} instructions)"
+  },
+  {
+   "tr": "döndürülen sabit değer değiştirilmiş ({0} → {1})",
+   "en": "the fixed return value was changed ({0} → {1})"
+  },
+  {
+   "tr": "çağrı silinmiş: {0}",
+   "en": "call removed: {0}"
+  },
+  {
+   "tr": "programdan önce çalışan kod eklenmiş (modül başlatıcısı)",
+   "en": "code that runs before the program was added (module initializer)"
+  },
+  {
+   "tr": "yeni .NET kitaplığı kullanıyor: {0}",
+   "en": "uses a new .NET library: {0}"
+  },
+  {
+   "tr": "içine yeni kaynak dosyası konmuş: {0}",
+   "en": "a new resource file was put inside: {0}"
+  },
+  {
+   "tr": "fonksiyonun içi boşaltılmış",
+   "en": "the function was emptied"
+  },
+  {
+   "tr": "Karşılaştırma çok uzun sürdü (program çok büyük).",
+   "en": "The comparison took too long (the program is very large)."
+  },
+  {
+   "tr": "yeni fonksiyon eklenmiş: {0}",
+   "en": "new function added: {0}"
+  },
+  {
+   "tr": "yeni fonksiyon eklenmiş: {0} (toplam {1})",
+   "en": "new function added: {0} ({1} in total)"
+  },
+  {
+   "tr": "metin değişmiş: {0} → {1}",
+   "en": "text changed: {0} → {1}"
+  },
+  {
+   "tr": "Küçük yama: {0} .NET fonksiyonu değişmiş; yeni kod ya da DLL eklenmemiş.",
+   "en": "Small patch: {0} .NET functions changed; no new code or DLL was added."
+  },
+  {
+   "tr": "Program kodu aynı; yalnızca kaynaklar, başlık ya da imza farklı.",
+   "en": "The program code is the same; only resources, headers or the signature differ."
+  },
+  {
+   "tr": "Yama yalnızca kontrol kapatmıyor, dosyaya bir şey de eklemiş ({0} .NET fonksiyonu değişmiş).",
+   "en": "The patch does not only switch off a check, it also added something to the file ({0} .NET functions changed)."
+  },
+  {
+   "tr": "fonksiyon kaldırılmış",
+   "en": "function removed"
   }
  ],
  "internal": [

@@ -14,6 +14,8 @@ in a real Windows Sandbox. They are marked with (S).
   off a check or also adds something (code in empty space, a section, a DLL, a moved entry point). Runs by itself when
   the package holds the original too (`name.dll.bak`, or an intact copy with the same name), in "Compare analyses", and
   from a button on each program file. The first is a crack finding; a patch that changes the file's structure is red.
+  .NET programs, which patching tools write anew, are compared method by method (`dotnet_diff.py`); one that newly starts
+  programs, goes online, loads code or calls a new DLL is red.
 - **Documents and small file types are looked into** (`doc_inspect.py`): Office macros, Excel 4.0 macros, DDE, remote
   templates and embedded objects, RTF, OneNote, PDF, HTML / SVG smuggling, fake "press Win+R" pages, `.url`,
   `.library-ms`, `.rdp`, `.iqy`, `.slk`, encoded scripts, `.jar`, `.chm` and shortcut padding.

@@ -82,7 +82,7 @@ Herkese açık ve Triage'da analizi zaten bulunan **bilinen zararlı örnekleri*
 
 ## Statik analiz: kalan fikirler
 
-- ~~**Crack yaması farkı**~~ yapıldı (2026-12-27). Kalan: 32 bit programlarda fonksiyon listesi olmadığı için yalnızca adres gösteriliyor; .NET programları yeniden yazıldığı için karşılaştırılamıyor (yöntem yöntem IL karşılaştırması gerekir).
+- ~~**Crack yaması farkı**~~ yapıldı (2026-12-27). Kalan: 32 bit programlarda fonksiyon listesi olmadığı için yalnızca adres gösteriliyor. .NET programları yöntem yöntem karşılaştırılıyor (`dotnet_diff.py`); gerçek bir .NET crack'iyle denenmedi, isimleri her derlemede değişen (obfuscate edilmiş) programlarda "başka sürüm" der.
 - ~~**E-posta (`.eml` / `.msg`) ekleri**~~ yapıldı (2026-12-27, `mail_inspect.py`). Kalan: S/MIME ile şifrelenmiş postalar açılmıyor; `.msg` yalnızca kendi ürettiğimiz örneklerle denendi, gerçek bir Outlook dosyasıyla denenmedi.
 
 ## Küçük iyileştirmeler

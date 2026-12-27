@@ -59,7 +59,7 @@ SafeBox bir ön inceleme aracıdır: temiz sonuç riski azaltır ama garanti de�
 - **Web Sayfası, PDF ve Kısayol Türleri:** Örneğin içinde program yoksa `.html`, `.svg`, `.pdf`, `.mht` Edge'de, `.url`, `.chm`, `.cpl`, `.msc` ise kendi Windows programıyla sandbox içinde açılır. Bilgisayara dosya indiren ya da program başlatan sayfa kırmızı bulgudur.
 - **Belge İncelemesi:** Office ve Excel 4.0 makroları, DDE, dışarıdan şablon, RTF ve OneNote ekleri, PDF eylemleri, HTML / SVG içinde saklı dosya, sahte "Win+R'ye bas" sayfaları, `.url` / `.rdp` / `.iqy` dosyaları, kodlanmış betikler ve boşlukla gizlenmiş kısayollar çalıştırılmadan incelenir.
 - **E-posta (`.eml`, `.msg`):** Ekler çıkarılıp diğer dosyalar gibi incelenir ve sandbox'ta çalıştırılabilir; sahte gönderen ve göründüğü yere gitmeyen bağlantı not edilir.
-- **Yamalı Dosyayı Orijinaliyle Karşılaştırma:** Crack'in hangi baytları ve fonksiyonları değiştirdiğini, yalnızca bir kontrolü mü kapattığını yoksa dosyaya kod, bölüm ya da DLL de mi eklediğini gösterir. Pakette orijinal de varsa (`ad.dll.bak` ya da imzası sağlam aynı adlı dosya) kendiliğinden, yoksa dosya kartındaki düğmeyle seçtiğiniz orijinalle çalışır.
+- **Yamalı Dosyayı Orijinaliyle Karşılaştırma:** Crack'in hangi baytları ve fonksiyonları değiştirdiğini, yalnızca bir kontrolü mü kapattığını yoksa dosyaya kod, bölüm ya da DLL de mi eklediğini gösterir. .NET programlarını yöntem yöntem karşılaştırır. Pakette orijinal de varsa (`ad.dll.bak` ya da imzası sağlam aynı adlı dosya) kendiliğinden, yoksa dosya kartındaki düğmeyle seçtiğiniz orijinalle çalışır.
 - **Uzaktan Erişim Araçları ve Az Bilinen Yerler:** Başka bir dosyanın içinden kurulan ScreenConnect, AnyDesk, Atera, NetSupport gibi araçlar kırmızıdır. İzleyici ayrıca 20 kadar az bilinen başlatma noktasına, kök sertifikalara, yeni kullanıcılara, UAC, uzak masaüstü, proxy ve zorla yüklenen tarayıcı uzantılarına bakar. Geçerli imzalı bir programın kendi servisi kırmızı değil, imzalayanın adıyla nottur.
 - **TLS Parmak İzleri (JA4 / JA3):** HTTPS çözme kapalıyken hangi programın hangi parmak iziyle bağlandığı gösterilir. abuse.ch SSLBL'nin JA3 listesi gibi bir listeyi `rules\tls_fingerprints.csv` olarak koyarsanız bilinenler adıyla yazılır.
 - **VirtualBox Desteği:** Windows Sandbox'ı tanıyan örnekler için VirtualBox sanal makinesi kullanılabilir; panelden ağı kapatıp temiz snapshot alınır.
@@ -110,7 +110,7 @@ pytest
 | `analyzer.py` | Statik PE, dijital imza, string ve YARA entegrasyonu |
 | `doc_inspect.py` | Office, RTF, OneNote, PDF, HTML / SVG, kısayol ve betik dosyalarının içi |
 | `mail_inspect.py` | E-posta (`.eml`, `.msg`): ekler, gönderen, bağlantılar |
-| `patch_diff.py` | Yamalı program dosyasını orijinaliyle karşılaştırma |
+| `patch_diff.py`, `dotnet_diff.py` | Yamalı program dosyasını orijinaliyle karşılaştırma (.NET'te yöntem yöntem) |
 | `behavior_checks.py` | Yeni servis, port, başlatma noktası, sertifika, kullanıcı ve uzaktan erişim araçlarının ne anlama geldiği |
 | `yara_scanner.py` | `yara-python` + yerleşik offline YARA ayrıştırıcı motoru |
 | `vt_client.py` | VirusTotal API istemcisi (kota yönetimi, akışlı büyük dosya yükleme) |

@@ -15,12 +15,16 @@ from typing import Any, Dict, List, Optional, Tuple
 
 import pefile
 
+import dotnet_diff
+
 MAX_BYTES = 200 * 1024 * 1024
 _MERGE_GAP = 8                   # differing bytes closer than this belong to one change
 _MAX_RANGES = 4000
 _SHOWN = 60
 _PAD = (0x00, 0x90, 0xCC)
 _CODE = 0x20000020               # IMAGE_SCN_MEM_EXECUTE | IMAGE_SCN_CNT_CODE
+
+_OTHER_VERSION = "Kodun büyük bölümü farklı: büyük olasılıkla başka bir sürüm ya da paketlenmiş dosya, küçük bir yama değil."
 
 LEVEL_SAME, LEVEL_PATCH, LEVEL_ADDED, LEVEL_OTHER = "same", "patch", "added", "other_build"
 
@@ -213,11 +217,12 @@ def compare(original: Path, patched: Path) -> Dict[str, Any]:
     out: Dict[str, Any] = {"original": Path(original).name, "patched": Path(patched).name, "dotnet": b.dotnet, "ranges": [], "signs": []}
     if a.data == b.data:
         return {**out, "level": LEVEL_SAME, "summary": "İki dosya aynı."}
+    if a.dotnet and b.dotnet:
+        res = _compare_dotnet(a, b, out)
+        if res:
+            return res
     if not _same_build(a, b):
-        text = "İki dosya aynı derleme değil (bölüm düzeni farklı); bayt karşılaştırması anlamlı olmaz."
-        if b.dotnet:
-            text += " .NET programlarını değiştiren araçlar dosyayı baştan yazar."
-        return {**out, "level": LEVEL_OTHER, "summary": text}
+        return {**out, "level": LEVEL_OTHER, "summary": "İki dosya aynı derleme değil (bölüm düzeni farklı); bayt karşılaştırması anlamlı olmaz."}
 
     ranges: List[Dict[str, Any]] = []
     funcs = a.functions()
@@ -257,7 +262,7 @@ def compare(original: Path, patched: Path) -> Dict[str, Any]:
     rewritten = sum(r["size"] for r in ranges if r["kind"] in ("code", "hook", "jump", "nop", "return"))
     if code_total and (rewritten > 0.5 * code_total or rewritten > max(4096, 0.2 * code_total)):
         return {**out, "level": LEVEL_OTHER, "changed_bytes": changed,
-                "summary": "Kodun büyük bölümü farklı: büyük olasılıkla başka bir sürüm ya da paketlenmiş dosya, küçük bir yama değil."}
+                "summary": _OTHER_VERSION}
 
     signs: List[str] = []
     new_sections = [s["name"] or "?" for s in b.sections[len(a.sections):]]
@@ -289,6 +294,32 @@ def compare(original: Path, patched: Path) -> Dict[str, Any]:
     if changed_funcs:
         return {**out, "level": LEVEL_PATCH, "summary": f"Küçük yama: {len(changed_funcs)} fonksiyonda {changed} bayt değişmiş; yeni kod, bölüm ya da DLL eklenmemiş."}
     return {**out, "level": LEVEL_PATCH, "summary": f"Küçük yama: {changed} bayt değişmiş; yeni kod, bölüm ya da DLL eklenmemiş."}
+
+
+def _compare_dotnet(a: _Pe, b: _Pe, out: Dict[str, Any]) -> Optional[Dict[str, Any]]:
+    """The comparison of two .NET programs, method by method. None when the bytes should be compared instead: the
+    metadata cannot be read, or only the precompiled machine code differs."""
+    try:
+        x, y = dotnet_diff.Assembly(a.data, a.pe), dotnet_diff.Assembly(b.data, b.pe)
+        d = dotnet_diff.compare(x, y)
+    except dotnet_diff.NotDotnet:
+        return None
+    changed, signs = d["changed"], d["signs"]
+    if b.overlay > a.overlay + 1024:
+        signs.append(f"dosyanın sonuna {b.overlay - a.overlay} bayt veri eklenmiş")
+    if not changed and not d["removed"] and not signs:
+        if y.native and _same_build(a, b):
+            return None
+        return {**out, "level": LEVEL_SAME, "summary": "Program kodu aynı; yalnızca kaynaklar, başlık ya da imza farklı."}
+    if len(changed) + len(d["removed"]) > max(40, 0.3 * d["methods"]):
+        return {**out, "level": LEVEL_OTHER, "summary": _OTHER_VERSION}
+    rows = changed + [{"section": ".NET", "rva": 0, "size": 0, "old": "", "new": "", "func": k.split("(", 1)[0][-120:], "kind": "code",
+                       "text": "fonksiyon kaldırılmış"} for k in d["removed"]]
+    out.update({"functions": len(changed), "has_functions": True, "added_code": len(d["added"]), "signs": signs, "structural": d["structural"],
+                "range_count": len(rows), "signature_removed": bool(a.cert and not b.cert), "ranges": sorted(rows, key=_weight)[:_SHOWN]})
+    if signs:
+        return {**out, "level": LEVEL_ADDED, "summary": f"Yama yalnızca kontrol kapatmıyor, dosyaya bir şey de eklemiş ({len(changed)} .NET fonksiyonu değişmiş)."}
+    return {**out, "level": LEVEL_PATCH, "summary": f"Küçük yama: {len(rows)} .NET fonksiyonu değişmiş; yeni kod ya da DLL eklenmemiş."}
 
 
 _WEIGHT = {"added": 0, "hook": 1, "return": 2, "jump": 3, "nop": 4, "key": 5, "text": 6, "code": 7, "data": 8}

@@ -85,7 +85,7 @@ A new analysis is a four-step wizard: pick the source (file, folder, archive or 
   - **YARA scanning** (`rules/safebox_builtin.yar`) using `yara-python` (installed via `requirements.txt`); without it, a built-in fallback runs simple rules only and lists the ones it skips.
   - **Documents and small files:** Office and Excel 4.0 macros, DDE, remote templates, RTF and OneNote attachments, PDF actions, HTML / SVG smuggling, fake "press Win+R" pages, `.url` / `.rdp` / `.iqy` files, encoded scripts and padded shortcuts.
   - **E-mails (`.eml`, `.msg`):** attachments are saved and analyzed like any other file, and can run in the sandbox; forged senders and links that do not go where they say are noted.
-  - **Patched file against its original:** which bytes and functions a crack changed, and whether it only switches off a check or also adds code, a section or a DLL. Automatic when the package holds the original; otherwise pick it with the button on the file.
+  - **Patched file against its original:** which bytes and functions a crack changed, and whether it only switches off a check or also adds code, a section or a DLL. .NET programs are compared method by method. Automatic when the package holds the original; otherwise pick it with the button on the file.
   - Authenticode digital signature validation (valid, broken/mismatched, or unsigned), PE header entropy analysis, section anomalies, anti-analysis API heuristics, and infostealer/C2 string matching.
 - **Reporting, IOC Export & Run Comparison:**
   - Generates structured Markdown (`report.md`), clean standalone HTML (`report.html`), and machine-readable JSON (`state.json`).
