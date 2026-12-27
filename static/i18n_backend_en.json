@@ -3516,6 +3516,13 @@
   "(?:pass(?:word|code|wd)?|pwd?|parola|(?:arşiv\\s+)?şifre(?:si)?|sifre(?:si)?)\\b\\s*((?:is\\b|:|=|-|–|→)*)\\s*[\\\"'`]?([^\\s\\\"'`<>|]{2,40})",
   "dosyası",
   "yok",
-  "(?i)win(?:dows)?\\s*(?:key|tuşu)?\\s*\\+\\s*[rx]\\b|ctrl\\s*\\+\\s*v|press\\s+enter|enter'a\\s+bas|run\\s+dialog|çalıştır\\s+pencere"
+  "(?i)win(?:dows)?\\s*(?:key|tuşu)?\\s*\\+\\s*[rx]\\b|ctrl\\s*\\+\\s*v|press\\s+enter|enter'a\\s+bas|run\\s+dialog|çalıştır\\s+pencere",
+  "Office Harici Şablon",
+  "Belge İçi Komut \\(DDE\\)",
+  "Denklem Düzenleyici",
+  "HTML İçinde Saklı",
+  "Kısayol Komutu|Gömülü Çalıştırılabilir",
+  "Uzak Dosyayı Açan|Uzak Paylaşıma",
+  "iç arşiv şifreli"
  ]
 }
