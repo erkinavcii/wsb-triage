@@ -1475,3 +1475,39 @@ def test_decoy_changed_by_a_user_opened_program_stays_red(tmp_path):
     alert = rf"MODIFIED (infostealer read by msedge.exe pid=700): {_DESKTOP}\Desktop\wallet_keys.txt"
     v = _honey_job(tmp_path, "modified", [alert], [_proc(700, 3000, "msedge.exe", _EDGE, "explorer")])
     assert any("Yem dosyalara" in r for r in v["red"])
+
+
+def test_tls_client_fingerprints(tmp_path, monkeypatch):
+    """JA4/JA3 per TLS client, with the program behind it; a match in the user's own list is a note, not proof."""
+    pcap = tmp_path / "c.pcapng"
+    pcap.write_bytes(b"x")
+    ja4, ja3 = "t13d1516h2_8daaf6152771_02713d6af862", "a" * 32
+    known = tmp_path / "tls.csv"
+    known.write_text("# ja3_md5,Firstseen,Lastseen,Listingreason\n" + ja3 + ",2020-01-01 00:00:00,2021-01-01 00:00:00,TrickBot\nnot-a-hash,x\n", encoding="utf-8")
+    monkeypatch.setattr(sbm, "tshark_path", lambda: "tshark.exe")
+    has_ja4 = [True]
+
+    def fake_tshark(tshark, p, flt, fields):
+        if flt != "tls.handshake.type == 1" or "tls.handshake.ja3" not in fields:
+            return []
+        if "tls.handshake.ja4" in fields:
+            return [[ja4, ja3, "c2.example", "45.5.6.7", "", "443"], [ja4, ja3, "", "45.5.6.8", "", "443"], ["junk", "", "x"]] if has_ja4[0] else []
+        return [[ja3, "c2.example", "45.5.6.7", "", "443"]]
+    monkeypatch.setattr(pipeline, "_tshark_fields", fake_tshark)
+    beh = {"Network": {"Connections": [{"Process": "evil.exe", "Remote": "45.5.6.7", "Port": 443, "FromSample": True}]}}
+    monkeypatch.setattr(pipeline, "KNOWN_TLS_FILE", tmp_path / "none.csv")
+    row, = pipeline.network_summary(pcap, beh)["tls_clients"]
+    assert (row["ja4"], row["ja3"], row["count"], row["servers"]) == (ja4, ja3, 2, ["c2.example", "45.5.6.8"])
+    assert row["processes"] == ["evil.exe"] and row["from_sample"] and row["known"] == "" and "_endpoints" not in row
+
+    monkeypatch.setattr(pipeline, "KNOWN_TLS_FILE", known)
+    has_ja4[0] = False                                            # an older Wireshark
+    job = bare_job(tmp_path / "j")
+    job.state["network"] = pipeline.network_summary(pcap, beh)
+    job.state["behavior"] = beh
+    pipeline.compute_verdict(job)
+    assert any("TrickBot" in n and "evil.exe" in n for n in job.state["verdict"]["notes"]) and not any("TrickBot" in r for r in job.state["verdict"]["red"])
+    pipeline.write_report(job)
+    assert "TrickBot" in (job.case_dir / "report.md").read_text(encoding="utf-8")
+    # with HTTPS decryption on the handshakes belong to mitmproxy
+    assert pipeline.network_summary(pcap, {**beh, "Https": {"Requested": True}})["tls_clients"] == []

@@ -3682,6 +3682,12 @@ def correlate_network_processes(
             h["processes"] = procs
             h["from_sample"] = fs
 
+    for c in net.get("tls_clients") or []:
+        procs, fs = _procs_for_endpoints([tuple(x) for x in (c.pop("_endpoints", None) or ())])
+        if procs or not c.get("processes"):
+            c["processes"] = procs
+            c["from_sample"] = fs
+
     for t in net.get("tcp_targets") or []:
         raw_t = str(t.get("target") or "")
         ip_part, _, port_part = raw_t.rpartition(":")
@@ -3705,6 +3711,48 @@ DOH_DOMAINS = (
     "dns.google", "cloudflare-dns.com", "mozilla.cloudflare-dns.com",
     "dns.quad9.net", "doh.opendns.com", "dns.adguard.com", "dns.nextdns.io",
 )
+
+
+# Known TLS client fingerprints, one per line: "fingerprint,label" or abuse.ch SSLBL's own CSV (ja3_md5,Firstseen,Lastseen,
+# Listingreason). Not part of the repository: the user downloads a list if they want one.
+KNOWN_TLS_FILE = BASE_DIR / "rules" / "tls_fingerprints.csv"
+_JA_RX = re.compile(r"^(?:[0-9a-f]{32}|[tqd][0-9a-z]{9}_[0-9a-f]{12}_[0-9a-f]{12})$")
+
+
+def known_tls_fingerprints() -> Dict[str, str]:
+    out: Dict[str, str] = {}
+    try:
+        text = KNOWN_TLS_FILE.read_text(encoding="utf-8", errors="replace")
+    except OSError:
+        return out
+    for row in csv.reader(io.StringIO(text)):
+        key = row[0].strip().lower() if row else ""
+        if _JA_RX.match(key):
+            out[key] = (row[-1].strip() if len(row) > 1 else "")[:80] or "?"
+    return out
+
+
+def tls_client_rows(rows: List[List[str]]) -> List[Dict[str, Any]]:
+    """One row per TLS client (JA4 + JA3) from tshark's ja4, ja3, server name, address and port columns."""
+    known = known_tls_fingerprints()
+    found: Dict[Tuple[str, str], Dict[str, Any]] = {}
+    for row in rows:
+        ja4, ja3, name, ip4, ip6, port = [x.strip() for x in (row + [""] * 6)[:6]]
+        ja4, ja3 = ja4.lower(), ja3.lower()
+        if not _JA_RX.match(ja4) and not _JA_RX.match(ja3):
+            continue
+        r = found.setdefault((ja4, ja3), {"ja4": ja4, "ja3": ja3, "count": 0, "servers": [], "_endpoints": set(),
+                                          "known": known.get(ja4) or known.get(ja3) or ""})
+        r["count"] += 1
+        where = name or ip4 or ip6
+        if where and where not in r["servers"] and len(r["servers"]) < 20:
+            r["servers"].append(where)
+        if ip4 or ip6:
+            r["_endpoints"].add(((ip4 or ip6).lower(), port))
+    out = sorted(found.values(), key=lambda r: (not r["known"], -r["count"]))[:60]
+    for r in out:
+        r["_endpoints"] = list(r["_endpoints"])
+    return out
 
 
 def network_summary(pcap: Path, behavior: Optional[Dict[str, Any]] = None) -> Optional[Dict[str, Any]]:
@@ -3801,7 +3849,16 @@ def network_summary(pcap: Path, behavior: Optional[Dict[str, Any]] = None) -> Op
         if d.get("name") and _match(d["name"].lower().rstrip("."), DOH_DOMAINS)
     })
 
+    # With HTTPS decryption on, the handshakes on the wire are mitmproxy's own, not the programs'.
+    clients: List[Dict[str, Any]] = []
+    if not ((behavior or {}).get("Https") or {}).get("Requested"):
+        where = ["tls.handshake.extensions_server_name", "ip.dst", "ipv6.dst", "tcp.dstport"]
+        clients = tls_client_rows(q("TLS JA4", "tls.handshake.type == 1", ["tls.handshake.ja4", "tls.handshake.ja3"] + where))
+        if not clients:                          # Wireshark before 4.2 has no ja4 field and prints nothing at all
+            clients = tls_client_rows([[""] + r for r in q("TLS JA3", "tls.handshake.type == 1", ["tls.handshake.ja3"] + where)])
+
     summary = {
+        "tls_clients": clients,
         "dns": dns_rows,
         "sni": sni_rows,
         "http": http_rows[:200],

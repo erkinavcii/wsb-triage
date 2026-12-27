@@ -32,3 +32,5 @@ ENV/
 .vscode/
 .idea/
 .claude/
+# TLS fingerprint list the user downloads (see README)
+rules/tls_fingerprints.csv

@@ -1419,6 +1419,9 @@ def _compute_verdict(job: Job) -> None:
             notes.append(f"{len(unk)} bilinmeyen (Microsoft/Adobe dışı) alan adıyla iletişim: {', '.join(unk[:10])}")
         if cloud:
             notes.append(f"{len(cloud)} paylaşımlı bulut/CDN adresi (Windows'un kendi trafiği de olabilir, zararlılar da kullanır): {', '.join(cloud[:8])}")
+        for c in [x for x in net.get("tls_clients") or [] if isinstance(x, dict) and x.get("known")][:5]:
+            notes.append(f"TLS parmak izi bilinen bir zararlınınkiyle aynı: {c.get('known')} ({c.get('ja4') or c.get('ja3')}, "
+                         f"{', '.join((c.get('processes') or c.get('servers') or ['?'])[:3])}). Normal programlarla çakışabilir, tek başına kanıt değil.")
         if net.get("doh_domains"):
             notes.append(f"DNS-over-HTTPS (DoH) sunucusu tespit edildi: {', '.join(str(x) for x in net['doh_domains'][:5])} — şifreli DNS sorguları normal DNS listesinde görünmeyebilir.")
         if net.get("partial"):

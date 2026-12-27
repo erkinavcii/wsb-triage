@@ -266,6 +266,10 @@ def write_report(job: Job) -> None:
         L += ["", "## Ağ özeti (tshark)", "", "### DNS"] + [f"- {d['name']} ×{d['count']}{_ptag(d)} — {d['class']}" for d in net["dns"][:100]]
         L += ["", "### TLS / QUIC SNI"] + [f"- {d['name']} ×{d['count']}{_ptag(d)} — {d['class']}" for d in net["sni"][:100]]
         L += ["", "### HTTP"] + [f"- {h['method']} http://{h['host']}{h['uri']}{_ptag(h)} — {h['class']}" for h in net["http"][:100]]
+        if net.get("tls_clients"):
+            L += ["", "### TLS istemci parmak izleri (JA4 / JA3)"]
+            L += [f"- `{_span(c.get('ja4') or '-')}` / `{_span(c.get('ja3') or '-')}` ×{c.get('count')}{_ptag(c)} — {', '.join(c.get('servers') or [])[:200]}"
+                  + (f" — **{c['known']}**" if c.get("known") else "") for c in net["tls_clients"][:30]]
         if net.get("udp_targets"):
             L += ["", "### UDP hedefleri"] + [f"- {u['target']} ×{u['count']}{_ptag(u)}" for u in net["udp_targets"][:60]]
         if net.get("doh_domains"):

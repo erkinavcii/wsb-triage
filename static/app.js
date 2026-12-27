@@ -1124,6 +1124,8 @@ function renderNetworkTab(st, ctx) {
     const tcp = asObjs(n.tcp_targets).map(t => `${t.target} ×${asNum(t.count)}${asArr(t.processes).length ? '  ← ' + asArr(t.processes).slice(0, 3).join(', ') : ''}`);
     const udp = asObjs(n.udp_targets).map(u => `${u.target} ×${asNum(u.count)}${asArr(u.processes).length ? '  ← ' + asArr(u.processes).slice(0, 3).join(', ') : ''}`);
     parts.push(`<div class="grid-3">${lcard('http', T('net.http_title'), http, http.length ? 'med' : 'info')}${lcard('tcp', T('net.tcp_title'), tcp, 'info')}${lcard('udp', T('net.udp_title'), udp, 'info')}</div>`);
+    const tlsc = asObjs(n.tls_clients).map(c => `${c.known ? '⚠ ' + c.known + ' · ' : ''}${c.ja4 || c.ja3} ×${asNum(c.count)}${asArr(c.processes).length ? '  ← ' + asArr(c.processes).slice(0, 3).join(', ') : ''} · ${asArr(c.servers).slice(0, 4).join(', ')}`);
+    if (tlsc.length) parts.push(lcard('tlsc', T('net.tlsc_title'), tlsc, asObjs(n.tls_clients).some(c => c.known) ? 'med' : 'info'));
   }
   const https = asObjs((b.Https || {}).flows).map(f => `${f.method} ${f.url} → ${f.status ?? '-'} · ${T('net.bytes_sent', { n: asNum(f.req_bytes) })}${f.req_preview ? ' · ' + String(f.req_preview).slice(0, 160) : ''}`);
   const listen = asArr((b.Network || {}).NewListening), fake = asArr(b.FakeNetRequests);

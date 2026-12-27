@@ -3752,6 +3752,14 @@
   {
    "tr": "Yamalı dosya '{0}': {1}",
    "en": "Patched file '{0}': {1}"
+  },
+  {
+   "tr": "TLS parmak izi bilinen bir zararlınınkiyle aynı: {0} ({1}, {2}). Normal programlarla çakışabilir, tek başına kanıt değil.",
+   "en": "TLS fingerprint matches a known malware's: {0} ({1}, {2}). It can clash with normal programs, not proof on its own."
+  },
+  {
+   "tr": "### TLS istemci parmak izleri (JA4 / JA3)",
+   "en": "### TLS client fingerprints (JA4 / JA3)"
   }
  ],
  "internal": [
