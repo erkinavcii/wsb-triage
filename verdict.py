@@ -335,6 +335,7 @@ _ATTACK_MAP: List[Tuple[str, str, str, str]] = [
     (r"zamanlanmış görev", "T1053.005", "Scheduled Task/Job: Scheduled Task", "Persistence"),
     (r"otomatik başlatma kaydı|Başlangıç klasörüne", "T1547.001", "Boot or Logon Autostart: Registry Run Keys / Startup Folder", "Persistence"),
     (r"sonuç dosyasını izleyici yazmamış", "T1565.001", "Data Manipulation: Stored Data Manipulation", "Impact"),
+    (r"Yama yalnızca kontrol kapatmıyor", "T1554", "Compromise Host Software Binary", "Persistence"),
     (r"kök sertifika", "T1553.004", "Subvert Trust Controls: Install Root Certificate", "Defense Evasion"),
     (r"az bilinen bir başlatma noktası", "T1547", "Boot or Logon Autostart Execution", "Persistence"),
     (r"\(UAC\) atlatmakta", "T1548.002", "Abuse Elevation Control: Bypass User Account Control", "Privilege Escalation"),
@@ -1064,6 +1065,13 @@ def _compute_verdict(job: Job) -> None:
         red.append(f"{inv['missing']} dosya açıldıktan sonra kayboldu — büyük ihtimalle Windows Defender karantinaya aldı.")
     if inv.get("hash_mismatch"):
         crack.append(f"{inv['hash_mismatch']} dosyanın imzası bozuk (HashMismatch) — orijinal dosya sonradan değiştirilmiş (yama).")
+    for d in [x for x in s.get("patch_diffs") or [] if isinstance(x, dict)]:
+        if d.get("level") == "added":
+            where = red if d.get("structural") else crack
+            where.append(f"Yamalı dosya '{d.get('rel')}' orijinaliyle karşılaştırıldı: {d.get('summary')}")
+            where += [f"Yamalı dosya '{d.get('rel')}': {x}" for x in (d.get("signs") or [])[:6]]
+        elif d.get("level") == "patch":
+            crack.append(f"Yamalı dosya '{d.get('rel')}' orijinaliyle karşılaştırıldı: {d.get('summary')}")
     if inv.get("sig_errors"):
         notes.append(f"{inv['sig_errors']} dosyanın dijital imzası kontrol edilemedi, bu yüzden imzasız sayıldı "
                      f"(imza sonuçları güvenilir değil): {inv.get('sig_error_msg', '')}")

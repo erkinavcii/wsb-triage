@@ -38,6 +38,7 @@ import backend_i18n as bi
 import doc_inspect
 import flare_tools
 import intel_client
+import patch_diff
 import sandbox_manager as sbm
 import vt_client
 import yara_scanner
@@ -2068,6 +2069,7 @@ def stage_static(job: Job) -> None:
     left_out = ranked[len(picks):]
     job.state["static_left_out"] = {"files": len(left_out), "programs": sum(1 for r in left_out if r["is_pe"])}
     top = results[0]["risk_score"] if results else 0
+    _diff_package_patches(job, inv["files"])
     try:
         stage_families_static(job)
     except Exception as e:  # noqa: BLE001 - optional step; never fail the static stage
@@ -2076,6 +2078,55 @@ def stage_static(job: Job) -> None:
     fam_txt = f", {len(fam.get('static') or [])} dosyada zararlı ailesi imzası" if fam.get("static") else ""
     left_txt = f" En şüpheli dosyalar seçildi; {len(left_out)} aday sınır yüzünden incelenmedi." if left_out else ""
     job.stage("static", "done", f"{len(results)} dosya incelendi, en yüksek statik risk {top}/100{fam_txt}.{left_txt}")
+
+
+PATCH_DIFF_BUDGET_SEC = 60
+
+
+def _add_patch_diff(job: Job, original: Dict[str, Any], patched: Dict[str, Any], how: str) -> Dict[str, Any]:
+    """Compares two files (rows with rel, path, sha256) and keeps the result in the case. Raises ValueError with a reason."""
+    res = patch_diff.compare(Path(original["path"]), Path(patched["path"]))
+    row = {"rel": patched["rel"], "original_rel": original["rel"], "sha256": patched.get("sha256") or "", "how": how, **res}
+    with job.lock:
+        kept = [d for d in job.state.get("patch_diffs") or [] if d.get("rel") != row["rel"]]
+        job.state["patch_diffs"] = (kept + [row])[-20:]
+    return row
+
+
+def _diff_package_patches(job: Job, files: List[Dict[str, Any]]) -> None:
+    """A crack often keeps the original next to its patched file (name.dll.bak, or the untouched copy in the program's
+    own folder): shows what the patch changed without anyone asking."""
+    job.state.pop("patch_diffs", None)
+    end = time.time() + PATCH_DIFF_BUDGET_SEC
+    for original, patched in patch_diff.find_pairs(files):
+        job.check_cancel()
+        if time.time() > end:
+            break
+        job.stage("static", "running", f"Yamalı dosya orijinaliyle karşılaştırılıyor: {patched['rel']}")
+        try:
+            row = _add_patch_diff(job, original, patched, "package")
+            job.log(f"Yama karşılaştırması: {patched['rel']} ↔ {original['rel']}: {row['summary']}")
+        except (ValueError, OSError) as e:
+            job.log(f"Yama karşılaştırması yapılamadı ({patched['rel']}): {e}")
+
+
+def diff_with_original(job: Job, patched_path: Path, original_path: str) -> Dict[str, Any]:
+    """The panel's "compare with the original": the user points at an untouched copy of one of the sample's files."""
+    orig = Path(str(original_path or "").strip().strip('"'))
+    if not orig.is_file():
+        raise PipelineError("Orijinal dosya bulunamadı.")
+    st = next((x for x in job.state.get("static") or [] if Path(str(x.get("file_path") or "")) == patched_path), None)
+    rec = {"rel": (st or {}).get("rel") or patched_path.name, "path": str(patched_path),
+           "sha256": ((st or {}).get("hashes") or {}).get("sha256") or ""}
+    try:
+        row = _add_patch_diff(job, {"rel": orig.name, "path": str(orig)}, rec, "user")
+    except ValueError as e:
+        raise PipelineError(str(e))
+    if job.state["status"] != "running":
+        compute_verdict(job)
+        write_report(job)
+        job.save()
+    return row
 
 
 # ---------------------------------------------------------------- malware family + config (CAPE parsers)

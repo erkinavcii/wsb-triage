@@ -3600,6 +3600,158 @@
   {
    "tr": "behavior.json izleyicinin yazdığı dosya değil (mührü tutmuyor).",
    "en": "behavior.json is not the file the monitor wrote (its seal does not match)."
+  },
+  {
+   "tr": "İki dosya da Windows program dosyası (.exe / .dll) olmalı.",
+   "en": "Both files must be Windows program files (.exe / .dll)."
+  },
+  {
+   "tr": "kod değiştirilmiş",
+   "en": "code changed"
+  },
+  {
+   "tr": "veri değişmiş",
+   "en": "data changed"
+  },
+  {
+   "tr": "İki dosya aynı derleme değil (bölüm düzeni farklı); bayt karşılaştırması anlamlı olmaz.",
+   "en": "The two files are not the same build (different section layout); comparing bytes would mean nothing."
+  },
+  {
+   "tr": "Küçük yama: {0} fonksiyonda {1} bayt değişmiş; yeni kod, bölüm ya da DLL eklenmemiş.",
+   "en": "Small patch: {1} bytes changed in {0} function(s); no new code, section or DLL was added."
+  },
+  {
+   "tr": "Küçük yama: {0} bayt değişmiş; yeni kod, bölüm ya da DLL eklenmemiş.",
+   "en": "Small patch: {0} bytes changed; no new code, section or DLL was added."
+  },
+  {
+   "tr": "boş yere yeni kod yazılmış",
+   "en": "new code written into empty space"
+  },
+  {
+   "tr": "eklenen koda atlıyor",
+   "en": "jumps to the added code"
+  },
+  {
+   "tr": "koşullu atlama her zaman yapılıyor (kontrol atlanıyor)",
+   "en": "conditional jump is now always taken (the check is skipped)"
+  },
+  {
+   "tr": "koşul tersine çevrilmiş",
+   "en": "condition reversed"
+  },
+  {
+   "tr": "rastgele görünen veri değişmiş (lisans anahtarı ya da sertifika olabilir)",
+   "en": "random-looking data changed (could be a licence key or certificate)"
+  },
+  {
+   "tr": "metin değişmiş: '{0}' → '{1}'",
+   "en": "text changed: '{0}' → '{1}'"
+  },
+  {
+   "tr": "İki dosya aynı.",
+   "en": "The two files are identical."
+  },
+  {
+   "tr": " .NET programlarını değiştiren araçlar dosyayı baştan yazar.",
+   "en": " Tools that change .NET programs rewrite the whole file."
+  },
+  {
+   "tr": "Kodun büyük bölümü farklı: büyük olasılıkla başka bir sürüm ya da paketlenmiş dosya, küçük bir yama değil.",
+   "en": "Most of the code differs: probably another version or a packed file, not a small patch."
+  },
+  {
+   "tr": "yeni bölüm eklenmiş: {0}",
+   "en": "new section added: {0}"
+  },
+  {
+   "tr": "programın başlangıç noktası değiştirilmiş",
+   "en": "the program's entry point was changed"
+  },
+  {
+   "tr": "yeni DLL yükletiyor: {0}",
+   "en": "loads a new DLL: {0}"
+  },
+  {
+   "tr": "yeni Windows işlevleri kullanıyor: {0}",
+   "en": "uses new Windows functions: {0}"
+  },
+  {
+   "tr": "programdan önce çalışan kod eklenmiş (TLS)",
+   "en": "code that runs before the program was added (TLS)"
+  },
+  {
+   "tr": "boş alana {0} bayt kod yazılmış",
+   "en": "{0} bytes of code written into empty space"
+  },
+  {
+   "tr": "dosyanın sonuna {0} bayt veri eklenmiş",
+   "en": "{0} bytes of data appended to the file"
+  },
+  {
+   "tr": "Program kodu ve verisi aynı; yalnızca başlık ya da imza farklı.",
+   "en": "Program code and data are the same; only the header or signature differs."
+  },
+  {
+   "tr": "fonksiyon hiçbir şey yapmadan sabit değer döndürüyor ({0})",
+   "en": "function returns a fixed value without doing anything ({0})"
+  },
+  {
+   "tr": "koşullu atlama silinmiş (kontrol sonucu artık önemsenmiyor)",
+   "en": "conditional jump removed (the result of the check no longer matters)"
+  },
+  {
+   "tr": "çağrı silinmiş",
+   "en": "call removed"
+  },
+  {
+   "tr": "kod silinmiş (boş komutla doldurulmuş)",
+   "en": "code removed (filled with no-ops)"
+  },
+  {
+   "tr": "kaynaklar değişmiş (simge, sürüm bilgisi, pencere)",
+   "en": "resources changed (icon, version info, dialogs)"
+  },
+  {
+   "tr": "adres düzeltme tablosu değişmiş",
+   "en": "relocation table changed"
+  },
+  {
+   "tr": "Dosya karşılaştırma için çok büyük (sınır 200 MB).",
+   "en": "The file is too big to compare (limit 200 MB)."
+  },
+  {
+   "tr": "Yamalı dosya orijinaliyle karşılaştırılıyor: {0}",
+   "en": "Comparing the patched file with its original: {0}"
+  },
+  {
+   "tr": "Orijinal dosya bulunamadı.",
+   "en": "Original file not found."
+  },
+  {
+   "tr": "Yama karşılaştırması: {0} ↔ {1}: {2}",
+   "en": "Patch comparison: {0} ↔ {1}: {2}"
+  },
+  {
+   "tr": "Yama karşılaştırması yapılamadı ({0}): {1}",
+   "en": "Patch comparison failed ({0}): {1}"
+  },
+  {
+   "tr": "## Yama karşılaştırması: {0}",
+   "en": "## Patch comparison: {0}"
+  },
+  {
+   "tr": "Yamalı dosya '{0}' orijinaliyle karşılaştırıldı: {1}",
+   "en": "Patched file '{0}' compared with its original: {1}"
+  },
+  {
+   "tr": "Yama yalnızca kontrol kapatmıyor, dosyaya bir şey de eklemiş ({0} bayt değişmiş).",
+   "en": "The patch does more than switch off a check, it also adds something to the file ({0} bytes changed)."
+  },
+  {
+   "tr": "Yamalı dosya '{0}': {1}",
+   "en": "Patched file '{0}': {1}"
   }
  ],
  "internal": [
@@ -3650,6 +3802,7 @@
   "kullanıcı hesabı oluşturuldu",
   "kaldırılamayan uzantı",
   "uzaktan erişim programı",
-  "sonuç dosyasını izleyici yazmamış"
+  "sonuç dosyasını izleyici yazmamış",
+  "Yama yalnızca kontrol kapatmıyor"
  ]
 }

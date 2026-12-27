@@ -643,11 +643,8 @@ def _format_hex_dump(data: bytes) -> str:
     return "\n".join(lines)
 
 
-@app.get("/api/jobs/{case_id}/preview")
-def job_preview_file(case_id: str, file_path: str, mode: str = "text"):
-    job = _job(case_id)
-    if mode not in ("text", "strings", "hex"):
-        raise HTTPException(400, "Geçersiz önizleme modu (text, strings veya hex olmalı).")
+def _case_file(job: pipeline.Job, file_path: str) -> Path:
+    """A file of this analysis by its path; anything outside the case (or a link leading out of it) is refused."""
     try:
         raw_p = Path(file_path)
         if raw_p.is_symlink():
@@ -663,6 +660,29 @@ def job_preview_file(case_id: str, file_path: str, mode: str = "text"):
         raise HTTPException(400, "Yalnızca bu analizin örnek dosyaları önizlenebilir.")
     if not p.is_file():
         raise HTTPException(404, "Dosya bulunamadı.")
+    return p
+
+
+class PatchDiffRequest(BaseModel):
+    file_path: str
+    original: str
+
+
+@app.post("/api/jobs/{case_id}/patch-diff")
+def job_patch_diff(case_id: str, req: PatchDiffRequest):
+    job = _job(case_id)
+    try:
+        return pipeline.diff_with_original(job, _case_file(job, req.file_path), req.original)
+    except pipeline.PipelineError as e:
+        raise HTTPException(400, str(e))
+
+
+@app.get("/api/jobs/{case_id}/preview")
+def job_preview_file(case_id: str, file_path: str, mode: str = "text"):
+    job = _job(case_id)
+    if mode not in ("text", "strings", "hex"):
+        raise HTTPException(400, "Geçersiz önizleme modu (text, strings veya hex olmalı).")
+    p = _case_file(job, file_path)
 
     total_size = p.stat().st_size
     limit = 16384 if mode == "hex" else 131072

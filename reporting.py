@@ -7,6 +7,7 @@ from __future__ import annotations
 import csv
 import io
 import re
+import time
 import uuid
 from datetime import datetime, timezone
 from pathlib import Path
@@ -15,6 +16,7 @@ from urllib.parse import urlparse
 
 import backend_i18n as bi
 import flare_tools
+import patch_diff
 from addresses import CLASS_ABUSED, CLASS_UNKNOWN, _NOISE_DOMAIN_CLASSES, _clean_ip, domain_class
 from verdict import _extract_fakenet_targets, _flare_files, _pid
 
@@ -114,6 +116,11 @@ def write_report(job: Job) -> None:
         L += ["", "## Örneğin bıraktığı dosyalar (dışarı alınıp incelendi)", ""]
         L += [f"- {d.get('name')} ({d.get('size', 0)} bayt)" + (" — ana bilgisayarda kayboldu" if d.get("missing") else f" sha256 {d.get('sha256', '')}")
               for d in s["dropped_files"]]
+    for d in [x for x in s.get("patch_diffs") or [] if isinstance(x, dict)]:
+        L += ["", f"## Yama karşılaştırması: {d.get('rel')}", "", f"- Orijinal: `{_span(d.get('original_rel'))}`", f"- {d.get('summary')}"]
+        L += [f"- {x}" for x in d.get("signs") or []]
+        L += [f"  - {r.get('section')} +0x{int(r.get('rva') or 0):X}" + (f" ({r['func']})" if r.get("func") else "")
+              + f": {r.get('text')} — `{_span(r.get('old'))}` → `{_span(r.get('new'))}`" for r in (d.get("ranges") or [])[:25]]
     if s.get("scriptblocks"):
         L += ["", "## Çalıştırılan PowerShell betikleri (4104, çözülmüş)", ""]
         for i, sb in enumerate(s["scriptblocks"][:30], 1):
@@ -705,6 +712,38 @@ def export_iocs_stix(job: Job, include_noise: bool = False, lang: str = "tr") ->
     }
 
 
+_PATCH_PAIRS_MAX = 12
+_PATCH_PAIRS_SEC = 45
+
+
+def _patch_pairs(b_files: Dict[str, Dict[str, Any]], t_files: Dict[str, Dict[str, Any]]) -> List[Dict[str, Any]]:
+    """Program files that differ between the two analyses, compared byte by byte. A crack's folder rarely has the same
+    layout as the installed program, so a file is also matched by its name when only one original has that name."""
+    def leaf(rel: Any) -> str:
+        return re.split(r"[\\/]", str(rel or ""))[-1].lower()
+    names: Dict[str, List[Dict[str, Any]]] = {}
+    for r in b_files.values():
+        names.setdefault(leaf(r.get("rel")), []).append(r)
+    known = {r.get("sha256") for r in b_files.values()}
+    out: List[Dict[str, Any]] = []
+    end = time.time() + _PATCH_PAIRS_SEC
+    for k, tr in sorted(t_files.items()):
+        if not tr.get("is_pe") or tr.get("sha256") in known:
+            continue
+        same_name = names.get(leaf(tr.get("rel"))) or []
+        br = b_files.get(k) or (same_name[0] if len(same_name) == 1 else None)
+        if not br or not br.get("is_pe"):
+            continue
+        if len(out) >= _PATCH_PAIRS_MAX or time.time() > end:
+            break
+        try:
+            res = patch_diff.compare(Path(str(br.get("path"))), Path(str(tr.get("path"))))
+        except (ValueError, OSError):
+            continue                          # deleted since, or not a readable program file
+        out.append({"rel": tr.get("rel", ""), "original_rel": br.get("rel", ""), **res})
+    return out
+
+
 def compare_jobs(base_job: Job, target_job: Job) -> Dict[str, Any]:
     """Computes static, signature, YARA, behavioral, and network deltas from base (official) to target (patched/crack)."""
     b_st = base_job.snapshot()
@@ -746,6 +785,7 @@ def compare_jobs(base_job: Job, target_job: Job) -> Dict[str, Any]:
     for k, br in sorted(b_files.items()):
         if k not in t_files:
             removed_files.append(str(br.get("rel") or ""))
+    patch_diffs = _patch_pairs(b_files, t_files)
 
     b_static = {str(x.get("rel") or "").lower(): x for x in (b_st.get("static") or [])}
     t_static = {str(x.get("rel") or "").lower(): x for x in (t_st.get("static") or [])}
@@ -824,6 +864,9 @@ def compare_jobs(base_job: Job, target_job: Job) -> Dict[str, Any]:
         highlights.append(f"{len(modified_files)} dosya resmi sürümden farklı hash'e sahip" + (f" ({broken} imzası bozulmuş/HashMismatch)" if broken else "") + ".")
     if added_files:
         highlights.append(f"Hedef pakette resmi sürüme ek {len(added_files)} yeni dosya var.")
+    for d in [x for x in patch_diffs if x["level"] in ("added", "patch")][:6]:
+        highlights.append(f"Yamalı dosya '{d['rel']}' orijinaliyle karşılaştırıldı: {d['summary']}")
+        highlights += [f"Yamalı dosya '{d['rel']}': {x}" for x in d["signs"][:6]]
     if static_deltas:
         yara_hits = sum(len(d["new_yara"]) for d in static_deltas)
         highlights.append(f"{len(static_deltas)} dosyada statik risk artışı" + (f" ve {yara_hits} yeni YARA eşleşmesi" if yara_hits else "") + ".")
@@ -845,6 +888,7 @@ def compare_jobs(base_job: Job, target_job: Job) -> Dict[str, Any]:
             "added": added_files[:100],
             "removed": removed_files[:100],
         },
+        "patch_diffs": patch_diffs,
         "static_deltas": static_deltas[:40],
         "behavior_diff": behavior_diff,
         "network_diff": {

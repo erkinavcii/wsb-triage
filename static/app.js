@@ -651,7 +651,7 @@ $('btnCleanup').onclick = async () => {
 
 // ---------------------------------------------------------------- global click delegation
 document.addEventListener('click', e => {
-  const t = e.target.closest('[data-open-job],[data-analyze],[data-close],[data-vt-query],[data-vt-upload],[data-intel-query],[data-preview],[data-preview-mode],[data-yara-file],'
+  const t = e.target.closest('[data-open-job],[data-analyze],[data-close],[data-vt-query],[data-vt-upload],[data-intel-query],[data-patch-diff],[data-preview],[data-preview-mode],[data-yara-file],'
     + '[data-pg-key],[data-tab],[data-act],[data-src],[data-step],[data-group],[data-preset],[data-install-mode],[data-goto-step],[data-jobs-filter],[data-static-filter],[data-files-sub],[data-proc-filter]');
   if (!t || t.disabled) return;
   const d = t.dataset;
@@ -662,6 +662,7 @@ document.addEventListener('click', e => {
   else if (d.vtUpload) manualVtUpload(parseInt(d.vtUpload, 10));
   else if (d.intelQuery) manualIntelQuery(parseInt(d.intelQuery, 10));
   else if (d.preview !== undefined) openPreviewModal(parseInt(d.preview, 10));
+  else if (d.patchDiff !== undefined) patchDiff(parseInt(d.patchDiff, 10));
   else if (d.previewMode) loadPreviewContent(d.previewMode);
   else if (d.yaraFile) selectYaraFile(d.yaraFile);
   else if (d.pgKey) { pages[d.pgKey] = parseInt(d.pg, 10) || 0; rerenderFor(d.pgKey); }
@@ -1245,10 +1246,12 @@ function fileCard(f, idx, vt, fl) {
       ${asArr(f.risk_reasons).length ? `<ul class="reasons">${asArr(f.risk_reasons).map(r => `<li>${esc(r)}</li>`).join('')}</ul>` : ''}
       <div class="grid-2"><div class="stack-sm">${left.join('') || `<div class="clean-line">${esc(T('files.no_stealer'))}</div>`}</div><div class="stack-sm">${right}</div></div>
       ${flareBlock(fl)}
+      ${asObjs((activeJob || {}).patch_diffs).filter(d => d.rel === f.rel).map(patchBlock).join('')}
       <div class="btn-group">
         <button class="btn btn-sm" data-preview="${idx}">${ic('eye')} ${esc(T('files.btn_preview'))}</button>
         ${vt ? `<span class="hint">VirusTotal: ${esc(TB(vt.status))}</span>` : `<button class="btn btn-sm" data-vt-query="${idx}">${esc(T('files.btn_vt_query'))}</button>`}
         <button class="btn btn-sm" data-intel-query="${idx}">${esc(T('files.btn_intel_query'))}</button>
+        ${pe.is_pe ? `<button class="btn btn-sm" data-patch-diff="${idx}" title="${esc(T('files.patch_title'))}">${esc(T('files.btn_patch'))}</button>` : ''}
         <span class="btn-sep"></span>
         <a class="btn btn-sm btn-ghost" href="https://www.virustotal.com/gui/file/${esc(sha)}" target="_blank" rel="noopener">VT ${ic('external')}</a>
         <a class="btn btn-sm btn-ghost" href="https://www.hybrid-analysis.com/search?query=${esc(sha)}" target="_blank" rel="noopener">Hybrid Analysis ${ic('external')}</a>
@@ -1257,6 +1260,24 @@ function fileCard(f, idx, vt, fl) {
       </div>
       <div id="vtBox_${idx}" class="panel small hidden"></div>
     </div></details>`;
+}
+const PATCH_TONE = { added: 'tone-crit', patch: 'tone-high', other_build: 'tone-med', same: 'tone-ok' };
+function patchBlock(d) {
+  const rows = asObjs(d.ranges);
+  return `<div class="mini ${PATCH_TONE[d.level] || ''}"><div class="mini-title">${esc(T('files.patch_head', { name: REL(d.original_rel || d.original) }))}</div>
+    <div class="mini-desc">${esc(TB(d.summary || ''))}</div>
+    ${asArr(d.signs).length ? `<ul class="reasons">${asArr(d.signs).map(x => `<li>${esc(TB(x))}</li>`).join('')}</ul>` : ''}
+    ${rows.length ? `<details class="sub"><summary>${esc(T('files.patch_rows', { n: asNum(d.range_count) || rows.length }))}</summary><div class="table-wrap table-scroll"><table class="tbl"><tr><th>${esc(T('files.col_sec'))}</th><th>${esc(T('files.patch_func'))}</th><th>${esc(T('files.patch_what'))}</th><th>${esc(T('files.patch_bytes'))}</th></tr>${rows.map(r => `<tr><td class="mono nowrap">${esc(r.section)} +0x${asNum(r.rva).toString(16).toUpperCase()}</td><td class="mono break">${esc(r.func || '')}</td><td>${esc(TB(r.text || ''))}</td><td class="mono break">${esc(r.old)}<br>→ ${esc(r.new)}</td></tr>`).join('')}</table></div></details>` : ''}</div>`;
+}
+async function patchDiff(idx) {
+  const f = activeJob.static[idx], jobId = activeJob.id;
+  let path = '';
+  try { path = (await api('/api/browse-dialog?mode=file')).selected_path || ''; } catch (e) { path = prompt(T('files.patch_ask')) || ''; }
+  if (!path) return;
+  const box = $('vtBox_' + idx);
+  box.classList.remove('hidden'); box.innerHTML = `<div class="row"><span class="spin"></span> ${esc(T('files.patch_busy'))}</div>`;
+  try { box.innerHTML = patchBlock(await post(`/api/jobs/${encodeURIComponent(jobId)}/patch-diff`, { file_path: f.file_path, original: path })); }
+  catch (e) { box.innerHTML = `<span class="tone-crit tone-text">${esc(e.message)}</span>`; }
 }
 function extractedTable(rows, what) {
   if (!rows.length) return `<div class="empty">${esc(T('files.none_extracted', { what }))}</div>`;
@@ -1568,7 +1589,8 @@ $('btnRunCompare').onclick = async () => {
       ['cmp-net', T('cmp.box_net'), asObjs(nd.extra_domains).map(x => x.value).concat(asObjs(nd.extra_ips).map(x => x.value)), 'med'],
     ];
     const full = boxes.filter(b => b[2].length), clean = boxes.filter(b => !b[2].length);
-    $('compareResult').innerHTML = hi + (full.length ? `<div class="grid-2">${full.map(([k, t, items, tone]) => lcard(k, t, items, tone, 50)).join('')}</div>` : '')
+    const patches = asObjs(d.patch_diffs).filter(x => x.level !== 'same');
+    $('compareResult').innerHTML = hi + (patches.length ? `<div class="stack-sm">${patches.map(x => `<div class="strong mono break">${esc(REL(x.rel))}</div>${patchBlock(x)}`).join('')}</div>` : '') + (full.length ? `<div class="grid-2">${full.map(([k, t, items, tone]) => lcard(k, t, items, tone, 50)).join('')}</div>` : '')
       + (clean.length ? `<div class="clean-line">${esc(T('cmp.clean'))}: <b>${clean.map(b => esc(b[1])).join(' · ')}</b></div>` : '');
   } catch (e) { $('compareResult').innerHTML = callout('tone-crit', 'alert', esc(e.message), []); }
 };
