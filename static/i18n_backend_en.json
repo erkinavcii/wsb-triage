@@ -3112,6 +3112,50 @@
   {
    "tr": "Sonuç hesaplanamadı: {0}",
    "en": "Could not compute the verdict: {0}"
+  },
+  {
+   "tr": "Analiz klasörüne beklenenden çok veri yazılıyor ({0} dosya, {1}); diskin dolmaması için izleme durduruluyor.",
+   "en": "Far more data than expected is being written to the analysis folder ({0} files, {1}); stopping the run so the disk does not fill up."
+  },
+  {
+   "tr": "Diskte boş yer kalmıyor; izleme durduruluyor.",
+   "en": "The disk is running out of free space; stopping the run."
+  },
+  {
+   "tr": "'Açık bırak' seçili olsa da ortam kapatılıyor: içindeki program diske yazmaya devam ederdi.",
+   "en": "Closing the environment although 'keep open' is selected: the program inside would keep writing to the disk."
+  },
+  {
+   "tr": "Örneğin analiz klasörüne yığdığı dosyalar silindi ({0} boşaldı).",
+   "en": "Deleted the files the sample piled up in the analysis folder ({0} freed)."
+  },
+  {
+   "tr": "Örnek analiz klasörünü dosyayla doldurduğu ya da diskte yer kalmadığı için izleme durduruldu. O ana kadar toplanan veriler sonuca eklendi.",
+   "en": "The run was stopped because the sample filled the analysis folder or the disk ran out of space. The data collected until then was added to the result."
+  },
+  {
+   "tr": "Örnek, ana bilgisayarla paylaşılan analiz klasörünü doldurmaya başladı ({0} dosya); diskin dolmaması için sandbox erken kapatıldı.",
+   "en": "The sample started to fill the analysis folder shared with the host ({0} files); the sandbox was closed early so the disk does not fill up."
+  },
+  {
+   "tr": "Diskte boş yer kalmadığı için sandbox erken kapatıldı; davranış kaydı eksik. Yer açıp tekrar çalıştırın.",
+   "en": "The sandbox was closed early because the disk ran out of free space; the behavior record is incomplete. Free some space and run it again."
+  },
+  {
+   "tr": "{0} (bağlantı, silindi)",
+   "en": "{0} (link, removed)"
+  },
+  {
+   "tr": "{0} (bağlantı, silinemedi)",
+   "en": "{0} (link, could not be removed)"
+  },
+  {
+   "tr": "(bağlantı, silindi)",
+   "en": "(link, removed)"
+  },
+  {
+   "tr": "(bağlantı, silinemedi)",
+   "en": "(link, could not be removed)"
   }
  ],
  "internal": [

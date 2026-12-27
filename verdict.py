@@ -1093,6 +1093,12 @@ def _compute_verdict(job: Job) -> None:
                    f"({ml.get('silent_sec')} sn sessizlik) — örnek analiz aracını durdurmuş olabilir (anti-analiz davranışı).")
     elif sbx.get("monitor_max_gap"):
         notes.append(f"Sandbox izleyicisi bir ara {sbx['monitor_max_gap']} sn yanıt vermedi (sistem çok yoğun olabilir).")
+    flood = sbx.get("output_flood") or {}
+    if flood.get("reason") == "size":
+        red.append(f"Örnek, ana bilgisayarla paylaşılan analiz klasörünü doldurmaya başladı ({flood.get('files')} dosya); "
+                   "diskin dolmaması için sandbox erken kapatıldı.")
+    elif flood:
+        notes.append("Diskte boş yer kalmadığı için sandbox erken kapatıldı; davranış kaydı eksik. Yer açıp tekrar çalıştırın.")
     if sbx.get("quarantined"):
         red.append(f"Sandbox içinden analiz klasörüne beklenmeyen {len(sbx['quarantined'])} dosya yazıldı (karantinaya alındı): "
                    + ", ".join(sbx["quarantined"][:5]))

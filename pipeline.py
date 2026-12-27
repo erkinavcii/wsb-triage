@@ -127,6 +127,12 @@ DISK_RESERVE_BYTES = 2 * 1024 ** 3  # keep this much free when extracting
 TSHARK_TIMEOUT_SEC = 300          # per tshark query; a timeout gives a partial network summary, not a failed analysis
 SIGCHECK_BATCH = 500              # files per Authenticode check run
 MONITOR_START_SEC = 300           # no sign of the monitor this long after launch -> the sandbox opened but never ran it
+# output/ is a folder of the host the sandbox can write to: a sample could fill the disk through it. Well above what the
+# monitor writes itself (dumps, downloads, dropped files and screenshots stay under 1.2 GB; the captures are counted by
+# the free disk space only).
+OUTPUT_FLOOD_BYTES = 2 * 1024 ** 3
+OUTPUT_FLOOD_FILES = 3000
+OUTPUT_MIN_FREE_BYTES = 2 * 1024 ** 3
 MONITOR_DEAD_SEC = 180            # no live.json update for this long while observing -> monitor considered killed
 AV_SETTLE_SEC = 3                 # pause before hashing so real-time antivirus can quarantine files first
 
@@ -395,6 +401,8 @@ def stage_vt_url(job: Job) -> None:
 DOWNLOADS_DIR = "downloads"
 _DOWNLOAD_RX = re.compile(r"^(?P<idx>\d{2})_(?P<name>[A-Za-z0-9_][A-Za-z0-9_. ()\[\]-]{0,119})\.xdl$")
 _DOWNLOAD_MAX = 128 * 1024 * 1024
+_XDL_MAX_FILES = 40              # the monitor saves at most 20 downloads and 25 dropped files
+_XDL_MAX_TOTAL = 512 * 1024 * 1024
 
 
 DROPPED_DIR = "dropped"
@@ -406,17 +414,22 @@ def _collect_xdl(job: Job, out: Path, subdir: str, dest_name: str) -> List[Path]
     host. The host antivirus may remove a decoded file: that is reported, not hidden."""
     d = out / subdir
     got: List[Path] = []
-    if not d.is_dir():
+    if not d.is_dir() or is_link(d):
         return got
     dest = job.case_dir / dest_name
+    total = 0
     try:
         for p in sorted(d.iterdir()):
             m = _DOWNLOAD_RX.match(p.name)
-            if not m or not p.is_file() or p.stat().st_size > _DOWNLOAD_MAX:
+            if not m or not is_own_file(p) or p.stat().st_size > _DOWNLOAD_MAX:
                 continue
+            total += p.stat().st_size
+            if len(got) >= _XDL_MAX_FILES or total > _XDL_MAX_TOTAL:
+                break
             dest.mkdir(exist_ok=True)
             target = dest / f"{m.group('idx')}_{m.group('name')}"
             target.write_bytes(_xor_decode(p.read_bytes(), MEMDUMP_KEY))
+            _mark_from_internet(target)
             got.append(target)
     finally:
         shutil.rmtree(d, ignore_errors=True)
@@ -520,6 +533,7 @@ def _analyze_scriptblocks(job: Job, out: Path) -> None:
         dest.mkdir(exist_ok=True)
         f = dest / f"{i:02d}_pid{pid}.ps1"
         f.write_text(text[:524288], encoding="utf-8")
+        _mark_from_internet(f)
         blocks.append({"pid": pid, "path": str(b.get("Path") or "")[:300], "chars": len(text),
                        "parts": b.get("Parts") if isinstance(b.get("Parts"), int) else 1, "preview": text[:300]})
         try:
@@ -2384,6 +2398,7 @@ def _observe_sandbox_loop(job: Job, out: Path, duration: int, check_alive_fn) ->
     job.state["sandbox"].pop("monitor_lost", None)
     job.state["sandbox"].pop("monitor_max_gap", None)
     job.state["sandbox"].pop("early_end", None)
+    job.state["sandbox"].pop("output_flood", None)
     monitor_seen = False
     while not done_flag.exists():
         time.sleep(4)
@@ -2419,6 +2434,14 @@ def _observe_sandbox_loop(job: Job, out: Path, duration: int, check_alive_fn) ->
             job.save()
             break
         job.save()
+        flood = output_flood(out)
+        if flood:
+            job.state["sandbox"]["output_flood"] = flood
+            job.state["sandbox"]["early_end"] = "flood"
+            job.log(f"Analiz klasörüne beklenenden çok veri yazılıyor ({flood['files']} dosya, {_human_size(flood['bytes'])}); "
+                    "diskin dolmaması için izleme durduruluyor." if flood["reason"] == "size" else
+                    "Diskte boş yer kalmıyor; izleme durduruluyor.")
+            break
         if now > deadline:
             job.state["sandbox"]["early_end"] = "timeout"
             job.log("Sandbox zaman aşımına uğradı.")
@@ -2483,6 +2506,8 @@ def _early_end_text(job: Job, partial: bool) -> str:
                 "Tekrar çalıştırın; yine olursa bilgisayarı yeniden başlatın.")
     if not partial:
         return "Sandbox davranış raporu (behavior.json) oluşmadı."
+    if end == "flood":
+        return "Örnek analiz klasörünü dosyayla doldurduğu ya da diskte yer kalmadığı için izleme durduruldu. O ana kadar toplanan veriler sonuca eklendi."
     if end == "closed":
         return "Sandbox izleme bitmeden kapandı. O ana kadar toplanan veriler sonuca eklendi."
     return "Sandbox izlemesi tamamlanmadı. O ana kadar toplanan veriler sonuca eklendi."
@@ -2655,8 +2680,9 @@ def stage_sandbox(job: Job) -> None:
     env_started = False      # an environment (sandbox / VM) was launched ...
     env_stopped = False      # ... and has been closed again
     image_extracted = False  # the input was a disc image that was extracted on the host for this run
+    quarantine_done = False
+    out = job.output_dir
     try:
-        out = job.output_dir
         if any(out.iterdir()):
             prev = job.case_dir / f"output_prev_{datetime.now().strftime('%H%M%S')}"
             out.rename(prev)
@@ -2727,7 +2753,10 @@ def stage_sandbox(job: Job) -> None:
 
         if job.state.pop("cancel_requested", None):
             job.log("İptal: izleme erken bitirildi, o ana kadar toplanan sonuçlar raporlanıyor.")
-        if not job.opt("keep_sandbox_open"):
+        flooded = bool(job.state["sandbox"].get("output_flood"))
+        if flooded and job.opt("keep_sandbox_open"):
+            job.log("'Açık bırak' seçili olsa da ortam kapatılıyor: içindeki program diske yazmaya devam ederdi.")
+        if flooded or not job.opt("keep_sandbox_open"):
             if backend == "vbox":
                 job.log(f"VirtualBox VM kapatılıp temiz snapshot'a ({used_vbox_snap}) geri döndürülüyor.")
                 sbm.vbox_stop_and_restore(vbox_vm, used_vbox_snap)
@@ -2737,6 +2766,8 @@ def stage_sandbox(job: Job) -> None:
             env_stopped = True
         elif job.state["sandbox"].get("monitor_lost"):
             job.log("İzleyici durdu; 'kapatma' seçili olmadığı için ortam açık bırakıldı. İçindekileri ana bilgisayara kopyalamayın.")
+        if flooded:
+            job.log(f"Örneğin analiz klasörüne yığdığı dosyalar silindi ({_human_size(_clear_flood(out))} boşaldı).")
 
         mem_yara: List[Dict[str, Any]] = []
         mem_base: List[Dict[str, Any]] = []
@@ -2768,6 +2799,7 @@ def stage_sandbox(job: Job) -> None:
         except Exception as e:  # noqa: BLE001
             job.log(f"Sandbox'tan dosyalar alınamadı: {e}")
         quarantined = quarantine_output(out)
+        quarantine_done = True
         job.state["sandbox"]["quarantined"] = quarantined
         job.state["sandbox"]["screenshots"] = list_screenshots(job)
         if quarantined:
@@ -2813,8 +2845,10 @@ def stage_sandbox(job: Job) -> None:
                 env_stopped = True
             except Exception as stop_err:
                 job.log(f"Ortam kapatılamadı: {stop_err}")
+        if env_started and not quarantine_done:
+            quarantine_output(out)            # an error on the way here must not leave the sample's files ready to run
         if image_extracted and job.opt("delete_image_root"):
-            if job.opt("keep_sandbox_open"):
+            if job.opt("keep_sandbox_open") and not env_stopped:
                 job.log("Sandbox açık bırakıldığı için açılan disk görüntüsü silinmedi (sandbox hâlâ kullanıyor).")
             elif env_started and not env_stopped:
                 job.log("Ortam kapatılamadığı için açılan disk görüntüsü silinmedi.")
@@ -2855,7 +2889,7 @@ def is_valid_screenshot_file(p: Path, screenshots_dir: Path) -> bool:
 def list_screenshots(job: Job) -> List[str]:
     """Returns validated screenshot filenames stored in output/screenshots."""
     scr_dir = job.output_dir / "screenshots"
-    if not scr_dir.is_dir():
+    if not scr_dir.is_dir() or is_link(scr_dir):
         return []
     names = [p.name for p in sorted(scr_dir.iterdir())
              if p.name != LIVE_SCREEN_NAME and is_valid_screenshot_file(p, scr_dir)]
@@ -2866,6 +2900,8 @@ def live_screen_path(job: Job) -> Optional[Path]:
     """The latest live screenshot, if it is a real PNG (written by the sandbox, so validated like the gallery)."""
     scr_dir = job.output_dir / "screenshots"
     p = scr_dir / LIVE_SCREEN_NAME
+    if is_link(scr_dir):
+        return None
     return p if is_valid_screenshot_file(p, scr_dir) else None
 
 
@@ -2876,6 +2912,7 @@ MEMDUMP_KEY = b"SafeBoxMemDump!7"            # same as $MemDumpKey in Inside-San
 # shell before the sample started, the reference for environment noise).
 _MEMDUMP_RX = re.compile(r"^(?P<proc>[A-Za-z0-9_][A-Za-z0-9_.-]{0,59})_(?P<pid>\d{1,7})(?:(?P<early>_early)|(?P<base>_base))?\.xbin$")
 _MEMDUMP_MAX_FILE = 64 * 1024 * 1024 + 4096
+_MEMDUMP_MAX_COUNT = 20          # the monitor writes at most 15 (6 at the end, 8 early, 1 reference)
 _MEMDUMP_CHUNK = 16 * 1024 * 1024
 _MEMDUMP_OVERLAP = 64 * 1024
 
@@ -2897,14 +2934,18 @@ def scan_memory_dumps(out: Path, keep: bool = False) -> List[Dict[str, Any]]:
     reference dump has "baseline": True. "strings" is the union over all chunks."""
     d = out / MEMDUMP_DIR
     results: List[Dict[str, Any]] = []
-    if not d.is_dir():
+    if not d.is_dir() or is_link(d):
         return results
+    scanned = 0
     seen: Dict[Tuple[str, int, str, bool], Dict[str, Any]] = {}
     try:
         for p in sorted(d.iterdir()):
             m = _MEMDUMP_RX.match(p.name)
-            if not m or not p.is_file() or p.stat().st_size > _MEMDUMP_MAX_FILE:
+            if not m or not is_own_file(p) or p.stat().st_size > _MEMDUMP_MAX_FILE:
                 continue
+            scanned += 1
+            if scanned > _MEMDUMP_MAX_COUNT:
+                break
             proc = m.group("proc") + ".exe"
             pid = int(m.group("pid"))
             base = bool(m.group("base"))
@@ -2954,22 +2995,63 @@ def split_baseline_hits(hits: List[Dict[str, Any]]) -> Tuple[List[Dict[str, Any]
     return sample, base
 
 
+def _mark_from_internet(path: Path) -> None:
+    """Mark of the Web: Windows warns before the file is opened. Does nothing on a disk without NTFS streams."""
+    if os.name != "nt":
+        return
+    try:
+        with open(f"{path}:Zone.Identifier", "w", encoding="ascii") as ads:
+            ads.write("[ZoneTransfer]\r\nZoneId=3\r\n")
+    except OSError:
+        pass
+
+
+def _output_files(out: Path) -> Tuple[List[Path], List[Path]]:
+    """(files, links) anywhere under output/. Links are listed, never entered: a junction the sample left there could
+    lead to any folder of the host."""
+    files: List[Path] = []
+    links: List[Path] = []
+    for dirpath, dirs, names in os.walk(out):
+        here = Path(dirpath)
+        for d in list(dirs):
+            if is_link(here / d):
+                links.append(here / d)
+                dirs.remove(d)
+        for n in names:
+            (links if is_link(here / n) else files).append(here / n)
+    return files, links
+
+
+def _remove_link(p: Path) -> bool:
+    """Removes the link itself, never what it points to."""
+    for remove in (os.unlink, os.rmdir):
+        try:
+            remove(p)
+            return True
+        except OSError:
+            continue
+    return False
+
+
 def quarantine_output(out: Path) -> List[str]:
     """Renames every unexpected file in output/ to *.quarantine and marks it as downloaded from the internet (MOTW),
-    so a double-click cannot run something a sample dropped there."""
+    so a double-click cannot run something a sample dropped there. Links are removed."""
     moved: List[str] = []
-    if not out.exists():
+    if not out.exists() or is_link(out):
         return moved
     scr_dir = out / "screenshots"
     keep_shots: set = set()
-    if scr_dir.is_dir():
+    if scr_dir.is_dir() and not is_link(scr_dir):
         for sp in sorted(scr_dir.iterdir()):
             if is_valid_screenshot_file(sp, scr_dir):
                 keep_shots.add(sp)
                 if len(keep_shots) >= _MAX_SCREENSHOTS:
                     break
-    for p in sorted(out.rglob("*"), key=lambda x: len(x.parts), reverse=True):
-        if not p.is_file() or p.name.endswith(".quarantine"):
+    files, links = _output_files(out)
+    for p in links:
+        moved.append(f"{p.relative_to(out)} " + ("(bağlantı, silindi)" if _remove_link(p) else "(bağlantı, silinemedi)"))
+    for p in sorted(files, key=lambda x: len(x.parts), reverse=True):
+        if p.name.endswith(".quarantine"):
             continue
         if p.parent == out and p.name in OUTPUT_ALLOWLIST:
             continue
@@ -2978,15 +3060,52 @@ def quarantine_output(out: Path) -> List[str]:
         try:
             target = p.with_name(p.name + ".quarantine")
             p.rename(target)
-            try:
-                with open(f"{target}:Zone.Identifier", "w", encoding="ascii") as ads:
-                    ads.write("[ZoneTransfer]\r\nZoneId=3\r\n")
-            except OSError:
-                pass
+            _mark_from_internet(target)
             moved.append(str(p.relative_to(out)))
         except OSError:
             moved.append(f"{p.relative_to(out)} (yeniden adlandırılamadı)")
     return moved
+
+
+def output_flood(out: Path) -> Optional[Dict[str, Any]]:
+    """What a sample is filling the host disk with, or None. Called while the sandbox runs, so it stops counting early."""
+    size = count = 0
+    for dirpath, dirs, names in os.walk(out):
+        here = Path(dirpath)
+        dirs[:] = [d for d in dirs if not is_link(here / d)]
+        for n in names:
+            count += 1
+            if here == out and n in ("capture.pcapng", "procmon.pml"):
+                continue
+            try:
+                size += os.lstat(here / n).st_size
+            except OSError:
+                pass
+        if count > OUTPUT_FLOOD_FILES or size > OUTPUT_FLOOD_BYTES:
+            return {"reason": "size", "files": count, "bytes": size}
+    try:
+        if shutil.disk_usage(out).free < OUTPUT_MIN_FREE_BYTES:
+            return {"reason": "disk", "files": count, "bytes": size}
+    except OSError:
+        pass
+    return None
+
+
+def _clear_flood(out: Path) -> int:
+    """Gives the disk space back after the sandbox is closed: only files the monitor did not write are deleted."""
+    freed = 0
+    for p in _output_files(out)[0]:
+        if p.parent == out and p.name in OUTPUT_ALLOWLIST:
+            continue
+        if p.parent.parent == out and p.parent.name in ("screenshots", MEMDUMP_DIR, DROPPED_DIR, "downloads"):
+            continue
+        try:
+            size = os.lstat(p).st_size
+            p.unlink()
+            freed += size
+        except OSError:
+            continue
+    return freed
 
 
 def _timeline_has(out: Path, needles) -> bool:
