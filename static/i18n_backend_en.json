@@ -1346,6 +1346,10 @@
    "en": "The file run by an existing service was changed (service hijacking): {0}"
   },
   {
+   "tr": "Windows Defender izleme sırasında kendini yeni sürüme güncelledi: ",
+   "en": "Windows Defender updated itself to a new version during the run: "
+  },
+  {
    "tr": "{0} mevcut servisin başlatma türü değişti (Windows da yapabilir): ",
    "en": "The start type of {0} existing services changed (Windows can do this too): "
   },

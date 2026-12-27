@@ -833,6 +833,39 @@ def test_service_start_mode_change_and_windows_bits_job_are_not_red(tmp_path):
     assert mode_notes and "RemoteRegistry" in mode_notes[0] and "BITS" not in mode_notes[0]   # BITS flip = Windows Sandbox noise
 
 
+_WD = r"C:\ProgramData\Microsoft\Windows Defender\Platform"
+
+
+def test_defender_updating_itself_is_a_note(tmp_path):
+    """Seen on GitHub's Windows machine: Defender updated while the harmless demo package was watched."""
+    job = bare_job(tmp_path)
+    job.state["behavior"] = pipeline.sanitize_sandbox_json({
+        "Target": "demo.bat",
+        "Persistence": {"ServicesChanged": [
+            rf'MDCoreSvc | Auto | "{_WD}\4.18.26100.4-0\MpDefenderCoreService.exe" -> MDCoreSvc | Auto | "{_WD}\4.18.26110.10-0\MpDefenderCoreService.exe"']},
+        "Files": {"ModifiedExecutables": [r"C:\Windows\System32\drivers\wd\WdBoot.sys"]}})
+    pipeline.compute_verdict(job)
+    v = job.state["verdict"]
+    assert v["red"] == [], v["red"]
+    assert any("Defender izleme sırasında kendini" in n and "MDCoreSvc" in n for n in v["notes"])
+
+
+@pytest.mark.parametrize("new", [
+    rf'MDCoreSvc | Auto | "{_WD}\4.18.26110.10-0\other.exe"',                               # another program
+    r'MDCoreSvc | Auto | "C:\Users\Public\4.18.26110.10-0\MpDefenderCoreService.exe"',       # another folder
+    rf'MDCoreSvc | Auto | "{_WD}\4.18.26110.10-0\..\..\MpDefenderCoreService.exe"',
+])
+def test_defender_service_pointed_elsewhere_stays_red(tmp_path, new):
+    job = bare_job(tmp_path)
+    job.state["behavior"] = pipeline.sanitize_sandbox_json({
+        "Target": "x.exe",
+        "Persistence": {"ServicesChanged": [rf'MDCoreSvc | Auto | "{_WD}\4.18.26100.4-0\MpDefenderCoreService.exe" -> {new}']},
+        "Files": {"ModifiedExecutables": [r"C:\Windows\System32\drivers\wd\WdBoot.sys"]}})
+    pipeline.compute_verdict(job)
+    red = " ".join(job.state["verdict"]["red"])
+    assert "servis ele geçirme" in red and "WdBoot.sys" in red
+
+
 def test_service_binary_swap_and_foreign_bits_job_stay_red(tmp_path):
     job = bare_job(tmp_path)
     job.state["behavior"] = pipeline.sanitize_sandbox_json({

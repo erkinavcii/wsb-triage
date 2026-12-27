@@ -160,6 +160,20 @@ def _is_wsb_noise_mode_change(change: str) -> bool:
     return any(rx.match(old_l) and rx.match(new_l) for rx in (_WSB_NOISE_MODE_CHANGE_RX, _WSB_NOISE_SERVICE_RX))
 
 
+# Defender moves its services to the folder of its new version when it updates itself (seen live). Same service, same
+# program and arguments, only the version folder differs. A note, not noise: a program with admin rights can write there.
+_DEFENDER_UPDATE_RX = re.compile(
+    r'^(?P<name>\w+)\s*\|\s*\w+\s*\|\s*(?P<head>"?[A-Z]:\\ProgramData\\Microsoft\\Windows Defender\\Platform\\)\d[\d.]*(-\d+)?'
+    r'(?P<rest>\\\w+\.exe"?(\s[^\\]*)?)$', re.I)
+_DEFENDER_DRIVER_RX = re.compile(r"^[A-Z]:\\Windows\\System32\\drivers\\wd\\\w+\.sys$", re.I)
+
+
+def _is_defender_update(change: str) -> bool:
+    old_l, _, new_l = str(change or "").partition(" -> ")
+    old, new = _DEFENDER_UPDATE_RX.match(old_l.strip()), _DEFENDER_UPDATE_RX.match(new_l.strip())
+    return bool(old and new) and all(old[k].lower() == new[k].lower() for k in ("name", "head", "rest"))
+
+
 # Windows 11's own tip/notification tasks ("SoftLanding"): created per user, with no action. A task with an action
 # under the same folder is not noise.
 _WSB_NOISE_TASK_RX = re.compile(r"^\\SoftLanding\\S-1-5-21-[\d-]+\\SoftLanding\w*Task[\w{}-]*\s*\|?\s*$", re.I)
@@ -1238,14 +1252,20 @@ def _compute_verdict(job: Job) -> None:
         real_bits = [j for j in (P.get("BitsJobs") or []) if not _is_windows_bits_job(j)]
         if real_bits:
             red.append(f"BITS arka plan aktarım görevi oluşturuldu ({len(real_bits)} görev): {'; '.join(real_bits[:3])}")
-        hijacked, mode_only = [], []
+        hijacked, mode_only, defender = [], [], []
         for ch in [c for c in (P.get("ServicesChanged") or []) if not _is_wsb_noise_mode_change(c)]:
+            if _is_defender_update(ch):
+                defender.append(str(ch))
+                continue
             old_l, _, new_l = str(ch).partition(" -> ")
             old_path = old_l.split("|", 2)[-1].strip().lower() if old_l.count("|") >= 2 else ""
             new_path = new_l.split("|", 2)[-1].strip().lower() if new_l.count("|") >= 2 else ""
             (hijacked if old_path != new_path else mode_only).append(str(ch))
         if hijacked:
             red.append(f"Mevcut servisin çalıştırdığı dosya değiştirildi (servis ele geçirme): {'; '.join(hijacked[:3])}")
+        if defender:
+            notes.append("Windows Defender izleme sırasında kendini yeni sürüme güncelledi: "
+                         + "; ".join(c.split(" | ")[0] for c in defender[:4]))
         if mode_only:
             notes.append(f"{len(mode_only)} mevcut servisin başlatma türü değişti (Windows da yapabilir): "
                          + "; ".join(c.split(" | ")[0] for c in mode_only[:5]))
@@ -1279,7 +1299,7 @@ def _compute_verdict(job: Job) -> None:
         # also edits browser shortcuts (to add --load-extension ...), and the shortcut's new target is not recorded, so
         # this stays a note instead of disappearing.
         edge_lnk = [str(x) for x in mod_exec if _EDGE_SHORTCUT_RX.search(str(x))]
-        mod_exec = [x for x in mod_exec if str(x) not in edge_lnk]
+        mod_exec = [x for x in mod_exec if str(x) not in edge_lnk and not (defender and _DEFENDER_DRIVER_RX.match(str(x)))]
         if mod_exec:
             red.append(f"Mevcut {len(mod_exec)} çalıştırılabilir dosya değiştirildi: {', '.join(mod_exec[:4])}")
         if edge_lnk:
