@@ -12,6 +12,7 @@ import mail_inspect as mi
 import pipeline
 from analyzer import analyze_single_file
 from conftest import bare_job
+from test_extract import _locked_zip
 
 UNSIGNED = {"status": "NotSigned", "message": "", "signer": "", "issuer": ""}
 FAKE_EXE = b"MZ" + b"\x00" * 200
@@ -213,3 +214,16 @@ def test_an_inner_archive_is_opened_only_when_nothing_else_can_run(tmp_path):
     assert "paket.zip_content/setup.exe" in names(job.input_dir) and names(job.unpacked_dir) == []
     job = extract(tmp_path / "2", b)
     assert names(job.input_dir) == ["kur.bat", "paket.zip"] and [n.split("/")[-1] for n in names(job.unpacked_dir)] == ["setup.exe"]
+
+
+def test_a_locked_inner_archive_with_its_password_in_a_text_file_can_run(tmp_path, monkeypatch):
+    """The usual shape of a fake crack: Setup.zip holding a locked archive and "Password 2025.txt"."""
+    monkeypatch.setattr(pipeline.sbm, "seven_zip_path", lambda: "")
+    locked = _locked_zip(tmp_path / "Setup.zip", "Setup.bat", b"@echo off", "2025").read_bytes()
+    src = tmp_path / "Crack.zip"
+    with zipfile.ZipFile(src, "w") as zf:
+        zf.writestr("Setup.zip", locked)
+        zf.writestr("Password 2025.txt", "see file name")
+    job = extract(tmp_path / "1", src)
+    assert [Path(t).as_posix() for t in pipeline.list_runnable_targets(job)] == ["Setup.zip_content/Setup.bat"]
+    assert job.state["not_unpacked"] == []
