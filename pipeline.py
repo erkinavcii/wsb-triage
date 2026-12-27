@@ -25,6 +25,7 @@ import time
 import traceback
 import uuid
 import zipfile
+import zlib
 from datetime import datetime, timezone
 from pathlib import Path, PurePosixPath
 from typing import Any, Dict, List, Optional, Tuple
@@ -70,7 +71,7 @@ BASE_DIR = Path(__file__).parent.resolve()
 CASES_DIR = BASE_DIR / "cases"
 CASES_DIR.mkdir(parents=True, exist_ok=True)
 MONITOR_SCRIPT = BASE_DIR / "sandbox" / "Inside-Sandbox.ps1"
-NO_WINDOW = 0x08000000
+NO_WINDOW = 0x08000000 if os.name == "nt" else 0      # the flag exists only on Windows
 
 ARCHIVE_EXT = {".rar", ".zip", ".7z", ".001", ".cab", ".iso", ".gz", ".tgz", ".tar", ".xz", ".bz2"}
 SCRIPT_EXT = {".ps1", ".bat", ".cmd", ".vbs", ".vbe", ".js", ".jse", ".wsf", ".hta", ".lnk", ".jar", ".msi", ".scr", ".com", ".reg", ".pif"}
@@ -1151,7 +1152,13 @@ def _unpack_installers(job: Job, inp: Path) -> int:
         job.check_cancel()
         safe_cand = re.sub(r"[^\w.-]", "_", cand.name)[:40]
         sub = job.unpacked_dir / f"{idx}_{safe_cand}"
-        n = _unpack_one_installer(job, sz, cand, sub)
+        try:
+            n = _unpack_one_installer(job, sz, cand, sub)
+        except PipelineError as e:
+            # "would fill the disk": this installer is left packed, the rest of the analysis goes on
+            job.log(f"Kurulum paketinin içi açılmadı ({cand.name}): {e}")
+            _not_unpacked(job, cand, inp, "too_big")
+            n = 0
         if n > 0:
             unpacked_total += n
             job.log(f"Kurulum paketinin içi açıldı ({cand.name}): {n} dosya çıkarıldı -> static/VT envanterine eklenecek.")
@@ -1502,11 +1509,106 @@ def _unpack_large_nested(
     return _extract_7z_selected(job, sz, arc, dest_dir, [e["list_path"] for e in selected], pw)
 
 
+# ---------------------------------------------------------------- passwords of inner archives
+# "infected" is the convention for malware samples. Fake downloads and cracks carry their real content in a locked
+# archive (so scanners cannot look inside) and give the password next to it: "Pass 1234.txt", "Password: 2025".
+_USUAL_PASSWORDS = ("infected",)
+_PASSWORD_LINE_RX = re.compile(r"(?:pass(?:word|code|wd)?|pwd?|parola|(?:arşiv\s+)?şifre(?:si)?|sifre(?:si)?)\b\s*((?:is\b|:|=|-|–|→)*)\s*[\"'`]?"
+                               r"([^\s\"'`<>|]{2,40})", re.I)
+_PASSWORD_NAME_RX = re.compile(r"(?:pass(?:word|code|wd)?|pw|parola|şifre|sifre)[\s_=:-]*([^\s]{2,40})$", re.I)
+_NOT_PASSWORDS = {"is", "for", "the", "protected", "file", "files", "archive", "rar", "zip", "txt", "dosyası", "yok", "none"}
+_MAX_PASSWORD_TRIES = 8
+
+
+def _password_candidates(job: Job, inp: Path) -> List[str]:
+    """The password the user entered, the usual one, then what small text files of the download name as password."""
+    out: List[str] = [p for p in (job.password or "", *_USUAL_PASSWORDS) if p]
+    texts = 0
+    for p in sorted(x for x in inp.rglob("*") if x.suffix.lower() in {".txt", ".nfo", ".url", ".md"}):
+        if texts >= 20 or not p.is_file():
+            continue
+        texts += 1
+        found = _PASSWORD_NAME_RX.findall(p.stem)
+        try:
+            if p.stat().st_size <= 65536:
+                # "password required": without ":" or "is" only something with a digit counts
+                found += [word for sep, word in _PASSWORD_LINE_RX.findall(p.read_bytes().decode("utf-8", "replace"))
+                          if sep or any(c.isdigit() for c in word)]
+        except OSError:
+            pass
+        for f in found:
+            f = f.strip().rstrip(".,;")
+            if len(f) >= 2 and f.lower() not in _NOT_PASSWORDS and f.isprintable() and f not in out:
+                out.append(f)
+    return out[:_MAX_PASSWORD_TRIES]
+
+
+def _archive_opens(sz: str, arc: Path, pw: str) -> Optional[bool]:
+    """Whether the archive's content can be read with this password ("" = none): True / False, None = cannot tell (not
+    an archive, damaged, no 7-Zip). Reads one small member instead of everything."""
+    if arc.suffix.lower() == ".zip":
+        try:
+            with zipfile.ZipFile(arc) as zf:
+                locked = sorted((i for i in zf.infolist() if i.flag_bits & 1 and i.file_size), key=lambda i: i.file_size)
+                if not locked:
+                    return True
+                if not pw:
+                    return False
+                try:
+                    with zf.open(locked[0], pwd=pw.encode("utf-8")) as f:
+                        while f.read(1024 * 1024):       # to the end: the checksum tells a chance match apart
+                            pass
+                    return True
+                except NotImplementedError:              # AES: only 7-Zip can read it
+                    pass
+                except (RuntimeError, zipfile.BadZipFile, zlib.error, EOFError):
+                    return False
+        except (zipfile.BadZipFile, OSError):
+            return None
+    if not sz:
+        return None
+    use = f"-p{pw or 'no-password'}"
+    try:
+        lp = subprocess.run([sz, "l", "-slt", use, str(arc)], capture_output=True, text=True, timeout=120,
+                            errors="replace", creationflags=NO_WINDOW)
+        if lp.returncode != 0:
+            return False if re.search(r"encrypted|password", (lp.stdout or "") + (lp.stderr or ""), re.I) else None
+        body = (lp.stdout or "").split("\n----------", 1)[-1]
+        locked_names = []
+        for block in re.split(r"\r?\n\r?\n", body):
+            name_m = re.search(r"^Path = (.+?)\r?$", block, re.M)
+            if name_m and re.search(r"^Encrypted = \+", block, re.M):
+                size_m = re.search(r"^Size = (\d+)", block, re.M)
+                locked_names.append((int(size_m.group(1)) if size_m else 0, name_m.group(1)))
+        if not locked_names:
+            return True
+        name = min((x for x in locked_names if x[0] > 0), default=locked_names[0])[1]
+        if any(c in name for c in "*?@\r\n") or name.startswith("-"):
+            name = ""
+        tp = subprocess.run([sz, "t", use, str(arc)] + ([name] if name else []), capture_output=True, text=True,
+                            timeout=300, errors="replace", creationflags=NO_WINDOW)
+        return tp.returncode == 0
+    except (OSError, subprocess.SubprocessError):
+        return None
+
+
+def _not_unpacked(job: Job, arc: Path, inp: Path, why: str) -> None:
+    """Remembers a container whose content was not looked at, so the result does not read as if it had been."""
+    try:
+        name = str(arc.relative_to(inp))
+    except ValueError:
+        name = arc.name
+    job.state.setdefault("not_unpacked", []).append({"name": name, "why": why})
+
+
+_NEEDS_7ZIP = "{0} arşivini açmak için 7-Zip gerekli (https://www.7-zip.org, 25.01+). Kurup tekrar deneyin."
+
+
 def _unpack_nested_archives(job: Job, inp: Path, max_depth: int = 2) -> int:
     """Scans inp and existing unpacked_dir up to max_depth for nested archives and selectively unpacks them
     into job.unpacked_dir (never writing into inp, which may be a read-only user folder)."""
     sz = sbm.seven_zip_path()
-    pw = job.password or ""
+    passwords: Optional[List[str]] = None
     seen: set = set()
     unpacked_total = 0
     counter = 0
@@ -1545,6 +1647,18 @@ def _unpack_nested_archives(job: Job, inp: Path, max_depth: int = 2) -> int:
             safe_name = re.sub(r"[^\w.-]", "_", arc.name)[:40]
             dest = job.unpacked_dir / f"nested_{depth}_{counter}_{safe_name}"
             fsize = arc.stat().st_size
+            pw = ""
+            if _archive_opens(sz, arc, "") is False:
+                if passwords is None:
+                    passwords = _password_candidates(job, inp)
+                hit = next((c for c in passwords if _archive_opens(sz, arc, c)), None)
+                if hit is None:
+                    job.log(f"İç arşiv şifreli, içi incelenemedi: {arc.name}")
+                    _not_unpacked(job, arc, inp, "locked")
+                    continue
+                pw = hit
+                if pw != (job.password or ""):
+                    job.log(f"Şifreli iç arşiv, dosyaların yanında verilen ya da alışılmış bir şifreyle açıldı: {arc.name}")
             try:
                 if fsize <= NESTED_SMALL_ARCHIVE_BYTES:
                     n = _unpack_small_nested(job, sz, arc, dest, pw)
@@ -1554,6 +1668,7 @@ def _unpack_nested_archives(job: Job, inp: Path, max_depth: int = 2) -> int:
                     n = _unpack_large_nested(job, sz, arc, dest, pw, depth, max_depth)
             except PipelineError as e:
                 job.log(f"İç arşiv atlandı ({arc.name}): {e}")
+                _not_unpacked(job, arc, inp, "too_big")
                 n = 0
             if n > 0:
                 unpacked_total += n
@@ -1595,6 +1710,12 @@ def stage_extract(job: Job) -> None:
             ver = _seven_zip_version(sz)
             if ver is not None and ver < 25.0:
                 job.log(f"UYARI: 7-Zip {ver} eski. 25.00 öncesi sürümlerde arşiv yol aşımı açıkları var (CVE-2025-11001/11002); güncelleyin.")
+            if not pw and _archive_opens(sz, src, "") is False:
+                usual = (*_USUAL_PASSWORDS, *_PASSWORD_NAME_RX.findall(src.stem))
+                pw = next((c for c in usual if _archive_opens(sz, src, c)), "")
+                if pw:
+                    job.password = pw
+                    job.log("Şifre girilmedi; arşiv alışılmış ya da dosya adında verilen şifreyle açıldı.")
             job.stage("extract", "running", "Arşiv içeriği listeleniyor...")
             lp = subprocess.run([sz, "l", "-slt", f"-p{pw or 'no-password'}", str(src)], capture_output=True,
                                 text=True, timeout=600, errors="replace", creationflags=NO_WINDOW)
@@ -1614,20 +1735,30 @@ def stage_extract(job: Job) -> None:
         elif src.suffix.lower() == ".zip":
             job.log("7-Zip bulunamadı, Python zipfile ile açılıyor.")
             root = inp.resolve()
+            opens = _archive_opens("", src, pw)
+            if opens is False and not pw:
+                pw = next((c for c in _USUAL_PASSWORDS if _archive_opens("", src, c)), "")
+                opens = bool(pw)
+            if opens is False:
+                raise PipelineError("Arşiv şifresi yanlış veya girilmemiş.")
             with zipfile.ZipFile(src) as zf:
                 for name in zf.namelist():   # zipfile already strips '..'; this is an extra guard against path escapes
                     dest = (root / name).resolve()
                     if dest != root and root not in dest.parents:
                         raise PipelineError(f"Arşivde klasör dışına yazmaya çalışan dosya yolu var: {name}")
                 _check_unpacked_size(job, sum(i.file_size for i in zf.infolist()), src)
-                zf.extractall(inp, pwd=pw.encode() if pw else None)
+                try:
+                    zf.extractall(inp, pwd=pw.encode() if pw else None)
+                except (NotImplementedError, RuntimeError):      # AES encryption or a method zipfile does not know
+                    raise PipelineError(_NEEDS_7ZIP.format(src.suffix)) from None
         else:
-            raise PipelineError(f"{src.suffix} arşivini açmak için 7-Zip gerekli (https://www.7-zip.org, 25.01+). Kurup tekrar deneyin.")
+            raise PipelineError(_NEEDS_7ZIP.format(src.suffix))
     else:
         shutil.copy2(src, inp / src.name)
     count = sum(1 for _ in inp.rglob("*") if _.is_file())
     if count == 0:
         raise PipelineError("Hazırlanan klasörde hiç dosya yok (arşiv boş, şifre yanlış veya antivirüs hepsini silmiş olabilir).")
+    job.state["not_unpacked"] = []
     unpacked_count = _unpack_installers(job, inp) + _unpack_nested_archives(job, inp)
     msg = f"{count} dosya hazır" + (f" (+ kurulum içi {unpacked_count} dosya çıkarıldı)." if unpacked_count else ".")
     job.stage("extract", "done", msg)
@@ -1828,16 +1959,25 @@ def _candidate_score(r: Dict[str, Any]) -> int:
     return score
 
 
+STATIC_MAX_FILES = 200           # most suspicious first ...
+STATIC_ALWAYS_FILES = 40         # ... at least this many, then more while the time budget lasts
+STATIC_BUDGET_SEC = 180
+
+
 def stage_static(job: Job) -> None:
     job.stage("static", "running", "Şüpheli dosyalar seçiliyor...")
     inv = _load_inventory(job)
     ranked = sorted((r for r in inv["files"] if _candidate_score(r) > 0), key=lambda r: (-_candidate_score(r), r["size"]))
-    picks = ranked[:40]
+    picks = ranked[:STATIC_MAX_FILES]
     if not picks:
         picks = sorted((r for r in inv["files"] if r["is_pe"] and r["sha256"]), key=lambda r: -r["size"])[:5]
     results = []
+    started = time.time()
     for i, r in enumerate(picks, 1):
         job.check_cancel()
+        if i > STATIC_ALWAYS_FILES and time.time() - started > STATIC_BUDGET_SEC:
+            picks = picks[:i - 1]
+            break
         job.stage("static", "running", f"İnceleniyor ({i}/{len(picks)}): {r['rel']}")
         try:
             res = analyzer.analyze_single_file(r["path"], r["sig"] or {"status": "Unknown", "message": "", "signer": "", "issuer": ""})
@@ -1847,6 +1987,8 @@ def stage_static(job: Job) -> None:
             job.log(f"Statik analiz hatası {r['rel']}: {e}")
     results.sort(key=lambda x: -x["risk_score"])
     job.state["static"] = results
+    left_out = ranked[len(picks):]
+    job.state["static_left_out"] = {"files": len(left_out), "programs": sum(1 for r in left_out if r["is_pe"])}
     top = results[0]["risk_score"] if results else 0
     try:
         stage_families_static(job)
@@ -1854,7 +1996,8 @@ def stage_static(job: Job) -> None:
         job.log(f"Zararlı ailesi taraması hata verdi: {e}")
     fam = job.state.get("families") or {}
     fam_txt = f", {len(fam.get('static') or [])} dosyada zararlı ailesi imzası" if fam.get("static") else ""
-    job.stage("static", "done", f"{len(results)} dosya incelendi, en yüksek statik risk {top}/100{fam_txt}.")
+    left_txt = f" En şüpheli dosyalar seçildi; {len(left_out)} aday sınır yüzünden incelenmedi." if left_out else ""
+    job.stage("static", "done", f"{len(results)} dosya incelendi, en yüksek statik risk {top}/100{fam_txt}.{left_txt}")
 
 
 # ---------------------------------------------------------------- malware family + config (CAPE parsers)

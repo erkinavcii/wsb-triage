@@ -15,7 +15,7 @@ from typing import Any, Callable, Optional
 BASE_DIR = Path(__file__).parent.resolve()
 PORT = int(os.environ.get("SAFEBOX_PORT", "8765"))
 TOKEN_FILE = Path(os.environ.get("LOCALAPPDATA") or os.environ.get("XDG_RUNTIME_DIR") or tempfile.gettempdir()) / "SafeBox" / "session.token"
-NO_WINDOW = 0x08000000
+NO_WINDOW = 0x08000000 if os.name == "nt" else 0      # the flag exists only on Windows
 DETACHED_PROCESS = 0x00000008
 
 

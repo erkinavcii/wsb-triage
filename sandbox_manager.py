@@ -14,7 +14,7 @@ from xml.sax.saxutils import escape
 BASE_DIR = Path(__file__).parent.resolve()
 WSB_EXE = Path(os.environ.get("WINDIR", r"C:\Windows")) / "System32" / "WindowsSandbox.exe"
 VBOX_EXE = Path(r"C:\Program Files\Oracle\VirtualBox\VBoxManage.exe")
-NO_WINDOW = 0x08000000
+NO_WINDOW = 0x08000000 if os.name == "nt" else 0      # the flag exists only on Windows
 _GUID_RX = re.compile(r"[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}")
 
 

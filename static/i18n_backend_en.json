@@ -410,10 +410,6 @@
    "en": ", malware family signature in {0} files"
   },
   {
-   "tr": "{0} dosya incelendi, en yüksek statik risk {1}/100{2}.",
-   "en": "Analyzed {0} files, highest static risk {1}/100{2}."
-  },
-  {
    "tr": "aile/ayar ayıklayıcı kurulu değil",
    "en": "the family/config extractor is not installed"
   },
@@ -3156,6 +3152,42 @@
   {
    "tr": "(bağlantı, silinemedi)",
    "en": "(link, could not be removed)"
+  },
+  {
+   "tr": "{0} dosya incelendi, en yüksek statik risk {1}/100{2}.{3}",
+   "en": "Analyzed {0} files, highest static risk {1}/100{2}.{3}"
+  },
+  {
+   "tr": " En şüpheli dosyalar seçildi; {0} aday sınır yüzünden incelenmedi.",
+   "en": " The most suspicious files were chosen; {0} candidates were left out because of the limit."
+  },
+  {
+   "tr": "Kurulum paketinin içi açılmadı ({0}): {1}",
+   "en": "The installer package was not unpacked ({0}): {1}"
+  },
+  {
+   "tr": "İç arşiv şifreli, içi incelenemedi: {0}",
+   "en": "The inner archive is password-protected, its content could not be analyzed: {0}"
+  },
+  {
+   "tr": "Şifreli iç arşiv, dosyaların yanında verilen ya da alışılmış bir şifreyle açıldı: {0}",
+   "en": "A password-protected inner archive was opened with a usual password or one given next to the files: {0}"
+  },
+  {
+   "tr": "Şifre girilmedi; arşiv alışılmış ya da dosya adında verilen şifreyle açıldı.",
+   "en": "No password was entered; the archive was opened with a usual password or the one in its file name."
+  },
+  {
+   "tr": "{0} iç arşiv şifreli olduğu için açılamadı, içindekiler incelenmedi: {1}. Zararlılar taranmamak için sık sık şifreli arşivle dağıtılır; şifreyi biliyorsanız o arşivi ayrıca inceleyin.",
+   "en": "{0} inner archive(s) could not be opened because they are password-protected, so their content was not analyzed: {1}. Malware is often spread in locked archives to avoid scanning; if you know the password, analyze that archive separately."
+  },
+  {
+   "tr": "{0} iç paket açılınca çok büyüdüğü için açılmadı, içindekiler incelenmedi: {1}.",
+   "en": "{0} inner package(s) were not unpacked because they would grow too large, so their content was not analyzed: {1}."
+  },
+  {
+   "tr": "Statik inceleme en şüpheli dosyalarla sınırlı kaldı: {0} imzasız program dosyası incelenmedi.",
+   "en": "Static analysis was limited to the most suspicious files: {0} unsigned program files were not analyzed."
   }
  ],
  "internal": [
@@ -3187,6 +3219,10 @@
   "SafeBox analiz oncesi temiz yedek",
   "SafeBox ile analiz et",
   "SafeBox Analiz Raporu",
-  "SONUÇ"
+  "SONUÇ",
+  "(?:pass(?:word|code|wd)?|pw|parola|şifre|sifre)[\\s_=:-]*([^\\s]{2,40})$",
+  "(?:pass(?:word|code|wd)?|pwd?|parola|(?:arşiv\\s+)?şifre(?:si)?|sifre(?:si)?)\\b\\s*((?:is\\b|:|=|-|–|→)*)\\s*[\\\"'`]?([^\\s\\\"'`<>|]{2,40})",
+  "dosyası",
+  "yok"
  ]
 }

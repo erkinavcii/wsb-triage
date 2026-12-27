@@ -37,7 +37,7 @@ FLOSS_MAX_BYTES = 1 * 1024 * 1024
 TOOL_TIMEOUT_SEC = 420            # per tool and file
 MAX_OUTPUT_BYTES = 64 * 1024 * 1024
 MAX_STRINGS = 300                 # per FLOSS kind
-NO_WINDOW = 0x08000000
+NO_WINDOW = 0x08000000 if os.name == "nt" else 0      # the flag exists only on Windows
 
 # Capability groups carried into the verdict. Prefixes are capa rule namespaces (capa-rules v10.0.0 layout).
 CAPA_GROUPS: List[Tuple[str, str, Tuple[str, ...]]] = [

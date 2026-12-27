@@ -1014,6 +1014,17 @@ def _compute_verdict(job: Job) -> None:
     if inv.get("sig_errors"):
         notes.append(f"{inv['sig_errors']} dosyanın dijital imzası kontrol edilemedi, bu yüzden imzasız sayıldı "
                      f"(imza sonuçları güvenilir değil): {inv.get('sig_error_msg', '')}")
+    closed = [x for x in s.get("not_unpacked") or [] if isinstance(x, dict)]
+    locked = [str(x.get("name")) for x in closed if x.get("why") == "locked"]
+    if locked:
+        notes.append(f"{len(locked)} iç arşiv şifreli olduğu için açılamadı, içindekiler incelenmedi: {', '.join(locked[:4])}. "
+                     "Zararlılar taranmamak için sık sık şifreli arşivle dağıtılır; şifreyi biliyorsanız o arşivi ayrıca inceleyin.")
+    too_big = [str(x.get("name")) for x in closed if x.get("why") == "too_big"]
+    if too_big:
+        notes.append(f"{len(too_big)} iç paket açılınca çok büyüdüğü için açılmadı, içindekiler incelenmedi: {', '.join(too_big[:4])}.")
+    left_out = (s.get("static_left_out") or {}).get("programs") or 0
+    if left_out:
+        notes.append(f"Statik inceleme en şüpheli dosyalarla sınırlı kaldı: {left_out} imzasız program dosyası incelenmedi.")
     url_mode = s.get("mode") == "url"
     if url_mode and not s.get("behavior"):
         _url_findings(s, {}, red, notes)
